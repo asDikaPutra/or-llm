@@ -1,0 +1,80 @@
+[
+  {
+    "file": "valid/production.json",
+    "schema": "valid",
+    "semantic": "valid",
+    "model_class": "LP"
+  },
+  {
+    "file": "valid/shift_assignment.json",
+    "schema": "valid",
+    "semantic": "valid",
+    "model_class": "IP"
+  },
+  {
+    "file": "valid/inventory.json",
+    "schema": "valid",
+    "semantic": "valid",
+    "model_class": "MILP"
+  },
+  {
+    "file": "valid/integer_empty_sum.json",
+    "schema": "valid",
+    "semantic": "valid",
+    "model_class": "IP"
+  },
+  {
+    "file": "invalid/unknown_operator.json",
+    "schema": "invalid",
+    "semantic": "not_checked",
+    "error": "MIR_SCHEMA"
+  },
+  {
+    "file": "invalid/unbound_index.json",
+    "schema": "valid",
+    "semantic": "invalid",
+    "error": "MIR_INDEX_SCOPE"
+  },
+  {
+    "file": "invalid/absent_tuple.json",
+    "schema": "valid",
+    "semantic": "invalid",
+    "error": "MIR_INDEX_SUPPORT"
+  },
+  {
+    "file": "invalid/non_affine_product.json",
+    "schema": "valid",
+    "semantic": "invalid",
+    "error": "MIR_NON_AFFINE"
+  },
+  {
+    "file": "invalid/unit_mismatch.json",
+    "schema": "valid",
+    "semantic": "invalid",
+    "error": "MIR_UNIT_MISMATCH"
+  },
+  {
+    "file": "invalid/zero_divisor.json",
+    "schema": "valid",
+    "semantic": "invalid",
+    "error": "MIR_ZERO_DIVISOR"
+  },
+  {
+    "file": "invalid/missing_parameter_key.json",
+    "schema": "valid",
+    "semantic": "invalid",
+    "error": "MIR_PARAMETER_KEYS"
+  },
+  {
+    "file": "invalid/decision_bound.json",
+    "schema": "valid",
+    "semantic": "invalid",
+    "error": "MIR_BOUND_DEPENDENCY"
+  },
+  {
+    "file": "invalid/reversed_bounds.json",
+    "schema": "valid",
+    "semantic": "invalid",
+    "error": "MIR_BOUND_ORDER"
+  }
+]

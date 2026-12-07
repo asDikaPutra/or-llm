@@ -1,0 +1,302 @@
+{
+  "verification_spec_version": "0.1.0",
+  "profile_set_id": "phase3_examples",
+  "traceability": "fixtures/problem_spec/traceability.md",
+  "profiles": [
+    {
+      "id": "production_fixed",
+      "problem": {"file": "production.json", "problem_id": "production", "revision": 1,"instance_id": "production_phase1"},
+      "candidate": {"file": "fixtures/mir/valid/production.json", "model_id": "production", "mir_version": "0.1.0"},
+      "scope": {"mode": "fixed_instance", "method": "explicit_cases"},
+      "oracle": {"id": "production_reference", "version": "0.1.0"},
+      "decision_mapping": [{"field": "quantity_kg", "variable": "production_kg", "mode": "direct"}],
+      "checks": [
+        {"id": "PROD-FEAS", "kind": "feasibility", "references": ["PROD-NONNEG", "PROD-LIMIT", "PROD-CAPACITY"]},
+        {"id": "PROD-PREF", "kind": "objective_order", "references": ["PROD-MARGIN"]},
+        {"id": "PROD-VALUE", "kind": "objective_value", "references": ["PROD-MARGIN"]}
+      ],
+      "cases": [
+        {
+          "id": "fractional",
+          "decision": {"quantity_kg": {"A": "5/2", "B": "5/2"}},
+          "expected": {"feasible": true,"violations": [], "objective": "17500", "observations": {}}
+        },
+        {
+          "id": "capacity_boundary",
+          "decision": {"quantity_kg": {"A": "2", "B": "3"}},
+          "expected": {"feasible": true,"violations": [], "objective": "17000", "observations": {}}
+        },
+        {
+          "id": "above_product_limit",
+          "decision": {"quantity_kg": {"A": "4", "B": "0"}},
+          "expected": {"feasible": false,"violations": ["PROD-LIMIT"], "objective": null,"observations": {}}
+        },
+        {
+          "id": "above_capacity",
+          "decision": {"quantity_kg": {"A": "3", "B": "3"}},
+          "expected": {"feasible": false,"violations": ["PROD-CAPACITY"], "objective": null,"observations": {}}
+        },
+        {
+          "id": "negative",
+          "decision": {"quantity_kg": {"A": "-1", "B": "0"}},
+          "expected": {"feasible": false,"violations": ["PROD-NONNEG"], "objective": null,"observations": {}}
+        },
+        {
+          "id": "tie_A",
+          "decision": {"quantity_kg": {"A": "3", "B": "0"}},
+          "expected": {"feasible": true,"violations": [], "objective": "12000", "observations": {}}
+        },
+        {
+          "id": "tie_B",
+          "decision": {"quantity_kg": {"A": "0", "B": "4"}},
+          "expected": {"feasible": true,"violations": [], "objective": "12000", "observations": {}}
+        }
+      ],
+      "preferences": [
+        {
+          "id": "production_order",
+          "left": "fractional",
+          "right": "capacity_boundary",
+          "expected": "prefer_left"
+        },
+        {"id": "production_tie", "left": "tie_A", "right": "tie_B", "expected": "tie"}
+      ],
+      "mutations": [
+        {
+          "id": "widen_limit_A",
+          "edit": [{"op": "replace", "path": "/parameters/2/values/0/value", "value": "4"}],
+          "case": "above_product_limit",
+          "check": "PROD-FEAS",
+          "expected_disagreement": "candidate_accepts_forbidden"
+        },
+        {
+          "id": "tighten_limit_A",
+          "edit": [{"op": "replace", "path": "/parameters/2/values/0/value", "value": "2"}],
+          "case": "fractional",
+          "check": "PROD-FEAS",
+          "expected_disagreement": "candidate_rejects_allowed"
+        },
+        {
+          "id": "shift_reported_margin",
+          "edit": [
+            {
+              "op": "replace",
+              "path": "/objective/expression",
+              "value": {
+                "op": "add",
+                "args": [
+                  {
+                    "op": "sum",
+                    "over": {"set": "products", "as": ["i"]},
+                    "body": {
+                      "op": "mul",
+                      "left": {"op": "parameter", "id": "margin", "indices": [{"index": "i"}]},
+                      "right": {"op": "variable", "id": "production_kg", "indices": [{"index": "i"}]}
+                    }
+                  },
+                  {"op": "literal", "value": "1", "unit": {"idr": 1}}
+                ]
+              }
+            }
+          ],
+          "case": "fractional",
+          "preference": "production_order",
+          "check": "PROD-VALUE",
+          "expected_disagreement": "reported_value_mismatch"
+        }
+      ]
+    },
+    {
+      "id": "shift_assignment_fixed",
+      "problem": {
+        "file": "shift_assignment.json",
+        "problem_id": "shift_assignment",
+        "revision": 1,
+        "instance_id": "shift_assignment_phase1"
+      },
+      "candidate": {
+        "file": "fixtures/mir/valid/shift_assignment.json",
+        "model_id": "shift_assignment",
+        "mir_version": "0.1.0"
+      },
+      "scope": {"mode": "fixed_instance", "method": "explicit_cases"},
+      "oracle": {"id": "shift_assignment_reference", "version": "0.1.0"},
+      "decision_mapping": [{"field": "assignment_share", "variable": "assign", "mode": "zero_outside_support"}],
+      "checks": [
+        {
+          "id": "SHIFT-FEAS",
+          "kind": "feasibility",
+          "references": ["SHIFT-INTEGRAL", "SHIFT-AVAILABLE", "SHIFT-COVER", "SHIFT-ONE"]
+        },
+        {"id": "SHIFT-PREF", "kind": "objective_order", "references": ["SHIFT-COST"]},
+        {"id": "SHIFT-VALUE", "kind": "objective_value", "references": ["SHIFT-COST"]}
+      ],
+      "cases": [
+        {
+          "id": "low_cost",
+          "decision": {
+            "assignment_share": [{"key": ["B", "morning"], "value": "1"}, {"key": ["A", "evening"], "value": "1"}]
+          },
+          "expected": {"feasible": true,"violations": [], "objective": "3000", "observations": {}}
+        },
+        {
+          "id": "high_cost",
+          "decision": {
+            "assignment_share": [{"key": ["A", "morning"], "value": "1"}, {"key": ["C", "evening"], "value": "1"}]
+          },
+          "expected": {"feasible": true,"violations": [], "objective": "7000", "observations": {}}
+        },
+        {
+          "id": "unavailable",
+          "decision": {
+            "assignment_share": [{"key": ["C", "morning"], "value": "1"}, {"key": ["B", "evening"], "value": "1"}]
+          },
+          "expected": {"feasible": false,"violations": ["SHIFT-AVAILABLE"], "objective": null,"observations": {}}
+        },
+        {
+          "id": "same_worker",
+          "decision": {
+            "assignment_share": [{"key": ["A", "morning"], "value": "1"}, {"key": ["A", "evening"], "value": "1"}]
+          },
+          "expected": {"feasible": false,"violations": ["SHIFT-ONE"], "objective": null,"observations": {}}
+        },
+        {
+          "id": "fractional_shifts",
+          "decision": {
+            "assignment_share": [
+              {"key": ["A", "morning"], "value": "1/2"},
+              {"key": ["A", "evening"], "value": "1/2"},
+              {"key": ["B", "morning"], "value": "1/2"},
+              {"key": ["C", "evening"], "value": "1/2"}
+            ]
+          },
+          "expected": {"feasible": false,"violations": ["SHIFT-INTEGRAL"], "objective": null,"observations": {}}
+        },
+        {
+          "id": "missing_shift",
+          "decision": {"assignment_share": [{"key": ["B", "morning"], "value": "1"}]},
+          "expected": {"feasible": false,"violations": ["SHIFT-COVER"], "objective": null,"observations": {}}
+        }
+      ],
+      "preferences": [{"id": "shift_cost_order", "left": "low_cost", "right": "high_cost", "expected": "prefer_left"}],
+      "mutations": [
+        {
+          "id": "relax_binary_assign",
+          "edit": [
+            {"op": "replace", "path": "/variables/0/domain", "value": "real"},
+            {"op": "add", "path": "/variables/0/lower", "value": {"op": "literal", "value": "0", "unit": {}}},
+            {"op": "add", "path": "/variables/0/upper", "value": {"op": "literal", "value": "1", "unit": {}}}
+          ],
+          "case": "fractional_shifts",
+          "check": "SHIFT-FEAS",
+          "expected_disagreement": "candidate_accepts_forbidden"
+        }
+      ]
+    },
+    {
+      "id": "inventory_fixed",
+      "problem": {"file": "inventory.json", "problem_id": "inventory", "revision": 1,"instance_id": "inventory_phase1"},
+      "candidate": {"file": "fixtures/mir/valid/inventory.json", "model_id": "inventory", "mir_version": "0.1.0"},
+      "scope": {"mode": "fixed_instance", "method": "explicit_cases"},
+      "oracle": {"id": "inventory_reference", "version": "0.1.0"},
+      "decision_mapping": [
+        {"field": "order_kg", "variable": "order_kg", "mode": "direct"},
+        {"field": "slot_open", "variable": "open_slot", "mode": "direct"},
+        {"field": "stock_end_kg", "variable": "stock_kg", "mode": "derived_observation"}
+      ],
+      "checks": [
+        {
+          "id": "INV-FEAS",
+          "kind": "feasibility",
+          "references": ["INV-NONNEG", "INV-SLOT", "INV-CLOSED", "INV-CAPACITY", "INV-DEMAND"]
+        },
+        {"id": "INV-STOCK", "kind": "derived_value", "references": ["stock_end_kg"]},
+        {"id": "INV-PREF", "kind": "objective_order", "references": ["INV-COST"]},
+        {"id": "INV-VALUE", "kind": "objective_value", "references": ["INV-COST"]}
+      ],
+      "cases": [
+        {
+          "id": "carry",
+          "decision": {"order_kg": {"P1": "4", "P2": "2"}, "slot_open": {"P1": "1", "P2": "1"}},
+          "expected": {
+            "feasible": true,
+            "violations": [],
+            "objective": "25000",
+            "observations": {"stock_end_kg": {"P1": "2", "P2": "0"}}
+          }
+        },
+        {
+          "id": "no_carry",
+          "decision": {"order_kg": {"P1": "2", "P2": "4"}, "slot_open": {"P1": "1", "P2": "1"}},
+          "expected": {
+            "feasible": true,
+            "violations": [],
+            "objective": "23000",
+            "observations": {"stock_end_kg": {"P1": "0", "P2": "0"}}
+          }
+        },
+        {
+          "id": "positive_final_stock",
+          "decision": {"order_kg": {"P1": "3", "P2": "4"}, "slot_open": {"P1": "1", "P2": "1"}},
+          "expected": {
+            "feasible": true,
+            "violations": [],
+            "objective": "27000",
+            "observations": {"stock_end_kg": {"P1": "1", "P2": "1"}}
+          }
+        },
+        {
+          "id": "closed_slot",
+          "decision": {"order_kg": {"P1": "2", "P2": "4"}, "slot_open": {"P1": "1", "P2": "0"}},
+          "expected": {"feasible": false,"violations": ["INV-CLOSED"], "objective": null,"observations": {}}
+        },
+        {
+          "id": "early_shortage",
+          "decision": {"order_kg": {"P1": "1", "P2": "4"}, "slot_open": {"P1": "1", "P2": "1"}},
+          "expected": {"feasible": false,"violations": ["INV-DEMAND"], "objective": null,"observations": {}}
+        },
+        {
+          "id": "over_capacity",
+          "decision": {"order_kg": {"P1": "2", "P2": "5"}, "slot_open": {"P1": "1", "P2": "1"}},
+          "expected": {"feasible": false,"violations": ["INV-CAPACITY"], "objective": null,"observations": {}}
+        },
+        {
+          "id": "fractional_slot",
+          "decision": {"order_kg": {"P1": "2", "P2": "4"}, "slot_open": {"P1": "1", "P2": "1/2"}},
+          "expected": {"feasible": false,"violations": ["INV-SLOT"], "objective": null,"observations": {}}
+        },
+        {
+          "id": "negative_order",
+          "decision": {"order_kg": {"P1": "-1", "P2": "4"}, "slot_open": {"P1": "1", "P2": "1"}},
+          "expected": {"feasible": false,"violations": ["INV-NONNEG", "INV-DEMAND"], "objective": null,"observations": {}}
+        }
+      ],
+      "preferences": [{"id": "inventory_cost_order", "left": "no_carry", "right": "carry", "expected": "prefer_left"}],
+      "mutations": [
+        {
+          "id": "drop_activation",
+          "edit": [{"op": "remove", "path": "/constraints/2"}],
+          "case": "closed_slot",
+          "candidate_observations": {"stock_end_kg": {"P1": "0", "P2": "0"}},
+          "check": "INV-FEAS",
+          "expected_disagreement": "candidate_accepts_forbidden"
+        },
+        {
+          "id": "reverse_goal",
+          "edit": [{"op": "replace", "path": "/objective/sense", "value": "max"}],
+          "preference": "inventory_cost_order",
+          "check": "INV-PREF",
+          "expected_disagreement": "opposite_preference"
+        },
+        {
+          "id": "drop_second_balance",
+          "edit": [{"op": "remove", "path": "/constraints/1"}],
+          "case": "no_carry",
+          "candidate_observations": {"stock_end_kg": {"P1": "0", "P2": "1"}},
+          "check": "INV-STOCK",
+          "expected_disagreement": "derived_value_mismatch"
+        }
+      ]
+    }
+  ]
+}

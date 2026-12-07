@@ -1,0 +1,23 @@
+{
+  "mir_version": "0.1.0",
+  "model_id": "missing_parameter_key",
+  "base_units": [],
+  "sets": [
+    {"id": "items", "members": ["A", "B"]}
+  ],
+  "parameters": [
+    {
+      "id": "cost",
+      "for_each": [{"set": "items", "as": ["i"]}],
+      "unit": {},
+      "values": [{"key": ["A"], "value": "1"}]
+    }
+  ],
+  "variables": [],
+  "constraints": [],
+  "objective": {
+    "id": "objective",
+    "sense": "min",
+    "expression": {"op": "literal", "value": "0", "unit": {}}
+  }
+}

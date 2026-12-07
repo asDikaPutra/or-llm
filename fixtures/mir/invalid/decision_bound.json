@@ -1,0 +1,23 @@
+{
+  "mir_version": "0.1.0",
+  "model_id": "decision_bound",
+  "base_units": [],
+  "sets": [],
+  "parameters": [],
+  "variables": [
+    {"id": "x", "for_each": [], "unit": {}, "domain": "real"},
+    {
+      "id": "y",
+      "for_each": [],
+      "unit": {},
+      "domain": "real",
+      "upper": {"op": "variable", "id": "x", "indices": []}
+    }
+  ],
+  "constraints": [],
+  "objective": {
+    "id": "objective",
+    "sense": "min",
+    "expression": {"op": "literal", "value": "0", "unit": {}}
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "mir_version": "0.1.0",
+  "model_id": "integer_empty_sum",
+  "base_units": [],
+  "sets": [
+    {"id": "empty", "members": []}
+  ],
+  "parameters": [],
+  "variables": [
+    {"id": "free_integer", "for_each": [], "unit": {}, "domain": "integer"},
+    {"id": "empty_family", "for_each": [{"set": "empty", "as": ["i"]}], "unit": {}, "domain": "real"}
+  ],
+  "constraints": [
+    {
+      "id": "empty_sum_equals_one",
+      "for_each": [],
+      "relation": "eq",
+      "left": {
+        "op": "sum",
+        "over": {"set": "empty", "as": ["j"]},
+        "body": {"op": "variable", "id": "empty_family", "indices": [{"index": "j"}]}
+      },
+      "right": {"op": "literal", "value": "1", "unit": {}}
+    },
+    {
+      "id": "no_generated_row",
+      "for_each": [{"set": "empty", "as": ["j"]}],
+      "relation": "le",
+      "left": {"op": "variable", "id": "empty_family", "indices": [{"index": "j"}]},
+      "right": {"op": "literal", "value": "0", "unit": {}}
+    }
+  ],
+  "objective": {
+    "id": "objective",
+    "sense": "min",
+    "expression": {
+      "op": "div",
+      "left": {"op": "variable", "id": "free_integer", "indices": []},
+      "right": {"op": "literal", "value": "2", "unit": {}}
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "mir_version": "0.1.0",
+  "model_id": "unit_mismatch",
+  "base_units": [
+    "kg",
+    "hour"
+  ],
+  "sets": [],
+  "parameters": [],
+  "variables": [],
+  "constraints": [],
+  "objective": {
+    "id": "objective",
+    "sense": "min",
+    "expression": {
+      "op": "add",
+      "args": [
+        {"op": "literal", "value": "1", "unit": {"kg": 1}},
+        {"op": "literal", "value": "1", "unit": {"hour": 1}}
+      ]
+    }
+  }
+}

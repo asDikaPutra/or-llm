@@ -1,0 +1,230 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mathematical Model IR 0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["mir_version", "model_id", "base_units", "sets", "parameters", "variables", "constraints", "objective"],
+  "properties": {
+    "mir_version": { "const": "0.1.0" },
+    "model_id": { "$ref": "#/$defs/identifier" },
+    "base_units": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/identifier" }
+    },
+    "sets": { "type": "array", "items": { "$ref": "#/$defs/set" } },
+    "parameters": { "type": "array", "items": { "$ref": "#/$defs/parameter" } },
+    "variables": { "type": "array", "items": { "$ref": "#/$defs/variable" } },
+    "constraints": { "type": "array", "items": { "$ref": "#/$defs/constraint" } },
+    "objective": { "$ref": "#/$defs/objective" }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_]*$",
+      "not": { "pattern": "[^A-Za-z0-9_]" }
+    },
+    "rational": {
+      "type": "string",
+      "pattern": "^(0|-?[1-9][0-9]*)(/[1-9][0-9]*)?$",
+      "not": { "pattern": "[^0-9/-]" }
+    },
+    "unit": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/identifier" },
+      "additionalProperties": { "type": "integer", "not": { "const": 0 } }
+    },
+    "set": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "members"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "axes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/identifier" }
+        },
+        "members": { "type": "array", "uniqueItems": true }
+      },
+      "if": { "required": ["axes"] },
+      "then": {
+        "properties": {
+          "members": {
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/identifier" }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "members": { "items": { "$ref": "#/$defs/identifier" } }
+        }
+      }
+    },
+    "binder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["set", "as"],
+      "properties": {
+        "set": { "$ref": "#/$defs/identifier" },
+        "as": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/identifier" }
+        }
+      }
+    },
+    "binders": { "type": "array", "items": { "$ref": "#/$defs/binder" } },
+    "indexTerm": {
+      "type": "object",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "required": ["index"],
+          "properties": { "index": { "$ref": "#/$defs/identifier" } }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["member"],
+          "properties": { "member": { "$ref": "#/$defs/identifier" } }
+        }
+      ]
+    },
+    "indexEquality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["left", "right"],
+      "properties": {
+        "left": { "$ref": "#/$defs/indexTerm" },
+        "right": { "$ref": "#/$defs/indexTerm" }
+      }
+    },
+    "parameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "for_each", "unit", "values"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "for_each": { "$ref": "#/$defs/binders" },
+        "unit": { "$ref": "#/$defs/unit" },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key", "value"],
+            "properties": {
+              "key": { "type": "array", "items": { "$ref": "#/$defs/identifier" } },
+              "value": { "$ref": "#/$defs/rational" }
+            }
+          }
+        }
+      }
+    },
+    "variable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "for_each", "unit", "domain"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "for_each": { "$ref": "#/$defs/binders" },
+        "unit": { "$ref": "#/$defs/unit" },
+        "domain": { "enum": ["real", "integer", "binary"] },
+        "lower": { "$ref": "#/$defs/expression" },
+        "upper": { "$ref": "#/$defs/expression" }
+      }
+    },
+    "constraint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "for_each", "relation", "left", "right"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "for_each": { "$ref": "#/$defs/binders" },
+        "relation": { "enum": ["le", "eq", "ge"] },
+        "left": { "$ref": "#/$defs/expression" },
+        "right": { "$ref": "#/$defs/expression" }
+      }
+    },
+    "objective": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "sense", "expression"],
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "sense": { "enum": ["min", "max"] },
+        "expression": { "$ref": "#/$defs/expression" }
+      }
+    },
+    "expression": {
+      "type": "object",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "required": ["op", "value", "unit"],
+          "properties": {
+            "op": { "const": "literal" },
+            "value": { "$ref": "#/$defs/rational" },
+            "unit": { "$ref": "#/$defs/unit" }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["op", "id", "indices"],
+          "properties": {
+            "op": { "enum": ["parameter", "variable"] },
+            "id": { "$ref": "#/$defs/identifier" },
+            "indices": { "type": "array", "items": { "$ref": "#/$defs/indexTerm" } }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["op", "args"],
+          "properties": {
+            "op": { "const": "add" },
+            "args": {
+              "type": "array",
+              "minItems": 2,
+              "items": { "$ref": "#/$defs/expression" }
+            }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["op", "arg"],
+          "properties": {
+            "op": { "const": "neg" },
+            "arg": { "$ref": "#/$defs/expression" }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["op", "left", "right"],
+          "properties": {
+            "op": { "enum": ["mul", "div"] },
+            "left": { "$ref": "#/$defs/expression" },
+            "right": { "$ref": "#/$defs/expression" }
+          }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["op", "over", "body"],
+          "properties": {
+            "op": { "const": "sum" },
+            "over": { "$ref": "#/$defs/binder" },
+            "where": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/indexEquality" }
+            },
+            "body": { "$ref": "#/$defs/expression" }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,105 @@
+# Research & Development Roadmap — OR + LLM
+
+## Tujuan dan status
+Riset Fase 1, rancangan MIR 0.1.0, dan spesifikasi masalah untuk tiga contoh telah didokumentasikan. Cakupan awal yang disetujui meliputi LP, IP, dan MILP deterministik, satu fungsi objektif skalar, himpunan indeks berhingga, dan data tetap pada setiap instans. Belum ada penetapan domain produk atau estimasi waktu.
+
+## Fase 1 — Mathematical Model Anatomy
+- [x] Telaah literatur OR dan mathematical programming.
+- [x] Definisikan mathematical core, semantic context, verification metadata.
+- [x] Definisikan hubungan antar-komponen dan batas cakupan matematika.
+- [x] Uji metamodel secara konseptual dengan contoh kecil dari beberapa domain.
+
+Output: [Metamodel matematis LP, IP, dan MILP](docs/mathematical_model_metamodel.md).
+
+Acceptance gate: setiap komponen memiliki definisi, fungsi, hubungan, contoh dan dasar literatur; cakupan awal disetujui. Belum perlu menulis kode produksi.
+
+## Fase 2 — Mathematical Intermediate Representation
+- [x] Definisikan grammar AST, symbol table, tipe, domain, bounds, indeks dan binding.
+- [x] Definisikan semantik operator, agregasi, angka eksak, satuan dan linearitas.
+- [x] Rancang schema serialisasi, versioning dan contoh valid/invalid.
+- [x] Pisahkan MIR dari API solver dan metadata bukti.
+
+Output: [Spesifikasi MIR 0.1.0](docs/mir_specification.md), [skema JSON](schemas/mir/0.1.0.schema.json), dan [manifest fixture](fixtures/mir/expectations.json).
+
+Acceptance gate: model contoh dapat direpresentasikan tanpa kehilangan semantik; ekspresi ambigu atau tidak didukung memiliki aturan penolakan eksplisit.
+
+## Fase 3 — Formal Problem Specification
+- [x] Rancang Problem Specification IR yang terpisah dari MIR.
+- [x] Definisikan requirement ID, scope, asumsi, data provenance, hard constraints dan tujuan.
+- [x] Definisikan mapping keputusan, requirement traceability dan proses konfirmasi pengguna.
+- [x] Rancang Verification Specification serta oracle independen.
+
+Output: [Spesifikasi masalah](docs/problem_specification.md), [contoh dan Verification Specification](fixtures/problem_spec/verification.json), [matriks keterlacakan](fixtures/problem_spec/traceability.md), dan [oracle contoh](fixtures/problem_spec/reference_oracles.py).
+
+Acceptance gate: requirement dapat dipetakan ke properti yang dapat diuji; ambiguitas dan asumsi yang belum disetujui terlihat; oracle tidak hanya menyalin kandidat model.
+
+## Fase 4 — Mathematical Model Correctness
+- [ ] Formalisasikan soundness, completeness dan objective correctness.
+- [ ] Definisikan proyeksi auxiliary variables, cakupan parameter dan semantik numerik.
+- [ ] Bedakan kebenaran formulasi, feasibility, boundedness dan optimalitas.
+- [ ] Tentukan teori logika yang didukung serta kasus yang tidak dapat diputuskan dalam batas sumber daya.
+
+Output: `docs/mathematical_correctness.md`.
+
+Acceptance gate: proof obligations memiliki definisi formal, asumsi, contoh positif/negatif, dan batas jaminan; status UNKNOWN tidak dianggap bukti.
+
+## Fase 5 — Verification Methodology
+- [ ] Susun katalog aturan structural, mathematical, dimensional, traceability, semantic dan behavioral.
+- [ ] Rancang counterexample search dan evaluasi backend seperti Z3.
+- [ ] Rancang report, status per aturan, proof scope, timeout, dan gate policy.
+- [ ] Siapkan test oracle, benchmark dan mutation operators independen.
+
+Output: `docs/verification_rule_catalog.md`, `docs/formal_verification_protocol.md`, `docs/test_strategy.md`.
+
+Acceptance gate: setiap aturan mempunyai ID, prasyarat, algoritma, status, bukti yang diharapkan dan contoh uji; kebijakan gate membedakan formal proof dari testing.
+
+## Fase 6 — MMVE Implementation
+- [ ] Implementasikan MIR parser, schema dan symbol/type analysis.
+- [ ] Implementasikan validator deterministik, dimensional dan traceability.
+- [ ] Implementasikan evaluator AST, behavioral testing dan adapter formal verification.
+- [ ] Implementasikan report, counterexample validation, resource limits dan gate.
+- [ ] Uji tanpa LLM menggunakan model yang dibuat manual.
+
+Output: library MMVE, automated tests dan dokumentasi API.
+
+Acceptance gate: fixtures valid/invalid menghasilkan status yang diharapkan; unsupported, timeout dan unknown tidak lolos sebagai terbukti benar; counterexample dapat direproduksi. Teknologi dan struktur package ditetapkan setelah desain disetujui.
+
+## Fase 7 — Engine Evaluation
+- [ ] Bangun benchmark lintas domain dalam cakupan matematika yang dipilih.
+- [ ] Buat mutasi seperti operator terbalik, constraint hilang, indeks salah, domain salah dan objective terbalik.
+- [ ] Ukur false acceptance, false rejection, mutation detection rate, inconclusive rate, runtime dan proof coverage.
+- [ ] Analisis kasus gagal, oracle yang keliru dan keterbatasan backend.
+
+Output: benchmark suite dan evaluation report yang reproducible.
+
+Acceptance gate: target metrik ditetapkan sebelum evaluasi; hasil dilaporkan terpisah berdasarkan jenis kesalahan dan cakupan; tidak ada klaim akurasi tanpa data. Mutasi ekuivalen dipisahkan dari kesalahan semantik.
+
+## Fase 8 — LLM Integration
+- [ ] Bangun ekstraksi requirement dan klarifikasi asumsi.
+- [ ] Bangun generator MIR dengan output terstruktur.
+- [ ] Integrasikan verification gate, bounded repair loop dan human review.
+- [ ] Evaluasi model LLM dengan dan tanpa verifier pada benchmark yang sama.
+
+Output: model generation engine dan evaluasi end-to-end formulasi.
+
+Acceptance gate: kandidat yang gagal atau inconclusive tidak otomatis diteruskan sebagai model terverifikasi; perubahan requirement membutuhkan konfirmasi; perbaikan model memicu verifikasi ulang.
+
+## Fase 9 — Compiler, Solver & Solution Verification
+- [ ] Rancang compiler deterministik dari MIR ke backend optimasi.
+- [ ] Uji preservation of semantics dengan fixture dan differential testing.
+- [ ] Integrasikan solver dan status feasibility/optimality/gap.
+- [ ] Implementasikan pemeriksaan solusi independen: domain, constraint, objective, toleransi dan aturan bisnis.
+
+Output: compiler, solver adapter, solution verifier dan pipeline end-to-end.
+
+Acceptance gate: model yang dikompilasi sesuai dengan MIR dalam cakupan yang diuji; solusi diperiksa ulang; status optimalitas tidak dilebih-lebihkan. Pemilihan domain produk dilakukan secara terpisah.
+
+## Aturan lintas fase
+- Fase dapat diiterasi; perubahan semantik pada fase awal memerlukan peninjauan ulang fase terkait.
+- Simpan keputusan desain, referensi, asumsi dan keterbatasan dalam decision log.
+- Jangan menganggap lolos schema, lolos testing, atau hasil optimal solver sebagai bukti kebenaran semantik.
+- Verifikasi formal berlaku terhadap spesifikasi dan cakupan yang dinyatakan, bukan seluruh maksud pengguna.
+
+## Kelanjutan desain kebenaran formulasi
+
+Fase 4 memakai [spesifikasi masalah](docs/problem_specification.md) dan [MIR 0.1.0](docs/mir_specification.md) untuk mendefinisikan soundness, completeness, dan kesesuaian objektif. Gunakan contoh penerimaan, penolakan, perubahan preferensi, serta observasi turunan untuk memeriksa ruang keputusan, cakupan klaim, dan kebutuhan proyeksi.

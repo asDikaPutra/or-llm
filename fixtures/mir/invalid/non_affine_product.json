@@ -1,0 +1,21 @@
+{
+  "mir_version": "0.1.0",
+  "model_id": "non_affine_product",
+  "base_units": [],
+  "sets": [],
+  "parameters": [],
+  "variables": [
+    {"id": "x", "for_each": [], "unit": {}, "domain": "real"},
+    {"id": "on", "for_each": [], "unit": {}, "domain": "binary"}
+  ],
+  "constraints": [],
+  "objective": {
+    "id": "objective",
+    "sense": "min",
+    "expression": {
+      "op": "mul",
+      "left": {"op": "variable", "id": "x", "indices": []},
+      "right": {"op": "variable", "id": "on", "indices": []}
+    }
+  }
+}

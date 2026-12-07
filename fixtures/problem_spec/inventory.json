@@ -1,0 +1,140 @@
+{
+  "problem_spec_version": "0.1.0",
+  "problem_id": "inventory",
+  "revision": 1,
+  "contract": "inventory",
+  "scope": {
+    "instance_id": "inventory_phase1",
+    "mode": "fixed_instance",
+    "description": "Pemesanan satu barang pada dua periode berurutan.",
+    "exclusions": ["Permintaan tertunda", "Waktu tunggu antarperiode", "Kewajiban stok akhir tertentu"]
+  },
+  "baseline": {
+    "status": "confirmed",
+    "authority": "fixture_author"
+  },
+  "sources": [
+    {
+      "id": "inventory_phase1",
+      "kind": "synthetic_fixture",
+      "document": "docs/mathematical_model_metamodel.md",
+      "anchor": "persediaan-dengan-biaya-tetap-milp",
+      "section": "Aturan acuan"
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "INV-A1",
+      "statement": "Pesanan periode yang sama tiba sebelum permintaan dipenuhi.",
+      "status": "confirmed",
+      "source_ids": ["inventory_phase1"]
+    },
+    {
+      "id": "INV-A2",
+      "statement": "Sisa stok dibawa ke periode berikutnya, termasuk ke stok akhir horizon. Tidak ada kehilangan stok.",
+      "status": "confirmed",
+      "source_ids": ["inventory_phase1"]
+    }
+  ],
+  "open_questions": [],
+  "data": {
+    "periods": ["P1", "P2"],
+    "initial_stock_kg": "1",
+    "demand_kg": {"P1": "3", "P2": "4"},
+    "capacity_kg": {"P1": "5", "P2": "4"},
+    "setup_idr": {"P1": "5000", "P2": "6000"},
+    "purchase_idr_per_kg": {"P1": "2000", "P2": "2000"},
+    "holding_idr_per_kg": {"P1": "1000", "P2": "1000"}
+  },
+  "data_provenance": [
+    {
+      "pointer": "/data/periods",
+      "source_id": "inventory_phase1",
+      "transformation": "Periode 1 dan 2 diberi label P1 dan P2. Urutan kronologis dipertahankan."
+    },
+    {
+      "pointer": "/data/initial_stock_kg",
+      "source_id": "inventory_phase1",
+      "transformation": "Stok sebelum periode pertama disalin dalam kilogram."
+    },
+    {
+      "pointer": "/data/demand_kg",
+      "source_id": "inventory_phase1",
+      "transformation": "Permintaan disalin dalam kilogram."
+    },
+    {
+      "pointer": "/data/capacity_kg",
+      "source_id": "inventory_phase1",
+      "transformation": "Kapasitas disalin dalam kilogram."
+    },
+    {
+      "pointer": "/data/setup_idr",
+      "source_id": "inventory_phase1",
+      "transformation": "Biaya tetap dikalikan seribu agar dinyatakan dalam rupiah."
+    },
+    {
+      "pointer": "/data/purchase_idr_per_kg",
+      "source_id": "inventory_phase1",
+      "transformation": "Biaya beli dikalikan seribu agar dinyatakan dalam rupiah per kilogram."
+    },
+    {
+      "pointer": "/data/holding_idr_per_kg",
+      "source_id": "inventory_phase1",
+      "transformation": "Biaya stok akhir tiap periode dikalikan seribu agar dinyatakan dalam rupiah per kilogram."
+    }
+  ],
+  "decision_space": [
+    {"id": "order_kg", "shape": "total_map", "value_type": "real", "unit": "kg", "axes": ["/data/periods"]},
+    {"id": "slot_open", "shape": "total_map", "value_type": "real", "unit": "one", "axes": ["/data/periods"]}
+  ],
+  "observations": [
+    {
+      "id": "stock_end_kg",
+      "value_type": "real",
+      "unit": "kg",
+      "axes": ["/data/periods"],
+      "rule": "remaining_stock"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "INV-NONNEG",
+      "rule": "nonnegative_order",
+      "statement": "Kuantitas pesanan setiap periode minimal nol.",
+      "source_ids": ["inventory_phase1"]
+    },
+    {
+      "id": "INV-SLOT",
+      "rule": "binary_slot",
+      "statement": "Status slot adalah 0 jika tertutup dan 1 jika dibuka.",
+      "source_ids": ["inventory_phase1"]
+    },
+    {
+      "id": "INV-CLOSED",
+      "rule": "closed_slot_has_no_order",
+      "statement": "Periode dengan slot tertutup tidak boleh memiliki pesanan.",
+      "source_ids": ["inventory_phase1"]
+    },
+    {
+      "id": "INV-CAPACITY",
+      "rule": "within_order_capacity",
+      "statement": "Kuantitas pesanan setiap periode tidak melebihi kapasitas periode tersebut.",
+      "source_ids": ["inventory_phase1"]
+    },
+    {
+      "id": "INV-DEMAND",
+      "rule": "demand_satisfied_on_time",
+      "statement": "Stok yang tersedia setelah penerimaan harus cukup untuk memenuhi permintaan periode yang sama.",
+      "source_ids": ["inventory_phase1"]
+    }
+  ],
+  "objective": {
+    "id": "INV-COST",
+    "metric": "total_inventory_cost",
+    "direction": "min",
+    "unit": "idr",
+    "require_reported_value": true,
+    "statement": "Biaya mencakup biaya tetap setiap slot terbuka, biaya beli kuantitas pesanan, dan biaya stok akhir setiap periode. Slot terbuka tetap dikenai biaya tetap saat pesanan nol. Biaya lebih kecil lebih disukai.",
+    "source_ids": ["inventory_phase1"]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "mir_version": "0.1.0",
+  "model_id": "unknown_operator",
+  "base_units": [],
+  "sets": [],
+  "parameters": [],
+  "variables": [],
+  "constraints": [],
+  "objective": {
+    "id": "objective",
+    "sense": "min",
+    "expression": {
+      "op": "pow",
+      "left": {"op": "literal", "value": "2", "unit": {}},
+      "right": {"op": "literal", "value": "3", "unit": {}}
+    }
+  }
+}

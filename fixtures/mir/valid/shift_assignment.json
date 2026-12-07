@@ -1,0 +1,71 @@
+{
+  "mir_version": "0.1.0",
+  "model_id": "shift_assignment",
+  "base_units": [
+    "idr"
+  ],
+  "sets": [
+    {"id": "workers", "members": ["A", "B", "C"]},
+    {"id": "shifts", "members": ["morning", "evening"]},
+    {
+      "id": "eligible",
+      "axes": ["workers", "shifts"],
+      "members": [["A", "morning"],["A", "evening"],["B", "morning"],["C", "evening"]]
+    }
+  ],
+  "parameters": [
+    {
+      "id": "shift_cost",
+      "for_each": [{"set": "eligible", "as": ["w", "s"]}],
+      "unit": {"idr": 1},
+      "values": [
+        {"key": ["A", "morning"], "value": "3000"},
+        {"key": ["A", "evening"], "value": "1000"},
+        {"key": ["B", "morning"], "value": "2000"},
+        {"key": ["C", "evening"], "value": "4000"}
+      ]
+    }
+  ],
+  "variables": [
+    {"id": "assign", "for_each": [{"set": "eligible", "as": ["w", "s"]}], "unit": {}, "domain": "binary"}
+  ],
+  "constraints": [
+    {
+      "id": "cover_shift",
+      "for_each": [{"set": "shifts", "as": ["required_shift"]}],
+      "relation": "eq",
+      "left": {
+        "op": "sum",
+        "over": {"set": "eligible", "as": ["w", "s"]},
+        "where": [{"left": {"index": "s"}, "right": {"index": "required_shift"}}],
+        "body": {"op": "variable", "id": "assign", "indices": [{"index": "w"}, {"index": "s"}]}
+      },
+      "right": {"op": "literal", "value": "1", "unit": {}}
+    },
+    {
+      "id": "one_shift_per_worker",
+      "for_each": [{"set": "workers", "as": ["worker"]}],
+      "relation": "le",
+      "left": {
+        "op": "sum",
+        "over": {"set": "eligible", "as": ["w", "s"]},
+        "where": [{"left": {"index": "w"}, "right": {"index": "worker"}}],
+        "body": {"op": "variable", "id": "assign", "indices": [{"index": "w"}, {"index": "s"}]}
+      },
+      "right": {"op": "literal", "value": "1", "unit": {}}
+    }
+  ],
+  "objective": {
+    "id": "objective",
+    "sense": "min",
+    "expression": {
+      "op": "sum",
+      "over": {"set": "eligible", "as": ["w", "s"]},
+      "body": {
+        "op": "mul",
+        "left": {"op": "parameter", "id": "shift_cost", "indices": [{"index": "w"}, {"index": "s"}]},
+        "right": {"op": "variable", "id": "assign", "indices": [{"index": "w"}, {"index": "s"}]}
+      }
+    }
+  }
+}

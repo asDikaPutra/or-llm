@@ -1,0 +1,84 @@
+{
+  "mir_version": "0.1.0",
+  "model_id": "production",
+  "base_units": [
+    "kg",
+    "hour",
+    "idr"
+  ],
+  "sets": [
+    {"id": "products", "members": ["A", "B"]},
+    {"id": "resources", "members": ["machine", "labor"]}
+  ],
+  "parameters": [
+    {
+      "id": "usage",
+      "for_each": [{"set": "resources", "as": ["r"]}, {"set": "products", "as": ["i"]}],
+      "unit": {"hour": 1, "kg": -1},
+      "values": [
+        {"key": ["machine", "A"], "value": "2"},
+        {"key": ["machine", "B"], "value": "1"},
+        {"key": ["labor", "A"], "value": "1"},
+        {"key": ["labor", "B"], "value": "2"}
+      ]
+    },
+    {
+      "id": "capacity",
+      "for_each": [{"set": "resources", "as": ["r"]}],
+      "unit": {"hour": 1},
+      "values": [{"key": ["machine"], "value": "8"}, {"key": ["labor"], "value": "8"}]
+    },
+    {
+      "id": "limit",
+      "for_each": [{"set": "products", "as": ["i"]}],
+      "unit": {"kg": 1},
+      "values": [{"key": ["A"], "value": "3"}, {"key": ["B"], "value": "4"}]
+    },
+    {
+      "id": "margin",
+      "for_each": [{"set": "products", "as": ["i"]}],
+      "unit": {"idr": 1, "kg": -1},
+      "values": [{"key": ["A"], "value": "4000"}, {"key": ["B"], "value": "3000"}]
+    }
+  ],
+  "variables": [
+    {
+      "id": "production_kg",
+      "for_each": [{"set": "products", "as": ["i"]}],
+      "unit": {"kg": 1},
+      "domain": "real",
+      "lower": {"op": "literal", "value": "0", "unit": {"kg": 1}},
+      "upper": {"op": "parameter", "id": "limit", "indices": [{"index": "i"}]}
+    }
+  ],
+  "constraints": [
+    {
+      "id": "capacity_limit",
+      "for_each": [{"set": "resources", "as": ["r"]}],
+      "relation": "le",
+      "left": {
+        "op": "sum",
+        "over": {"set": "products", "as": ["i"]},
+        "body": {
+          "op": "mul",
+          "left": {"op": "parameter", "id": "usage", "indices": [{"index": "r"}, {"index": "i"}]},
+          "right": {"op": "variable", "id": "production_kg", "indices": [{"index": "i"}]}
+        }
+      },
+      "right": {"op": "parameter", "id": "capacity", "indices": [{"index": "r"}]}
+    }
+  ],
+  "objective": {
+    "id": "objective",
+    "sense": "max",
+    "expression": {
+      "op": "sum",
+      "over": {"set": "products", "as": ["i"]},
+      "body": {
+        "op": "mul",
+        "left": {"op": "parameter", "id": "margin", "indices": [{"index": "i"}]},
+        "right": {"op": "variable", "id": "production_kg", "indices": [{"index": "i"}]}
+      }
+    }
+  }
+}

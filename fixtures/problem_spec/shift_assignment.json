@@ -1,0 +1,107 @@
+{
+  "problem_spec_version": "0.1.0",
+  "problem_id": "shift_assignment",
+  "revision": 1,
+  "contract": "shift_assignment",
+  "scope": {
+    "instance_id": "shift_assignment_phase1",
+    "mode": "fixed_instance",
+    "description": "Penugasan tiga pekerja ke dua sif pada satu hari.",
+    "exclusions": ["Penggantian pekerja saat sif berjalan", "Perubahan tarif menurut durasi"]
+  },
+  "baseline": {
+    "status": "confirmed",
+    "authority": "fixture_author"
+  },
+  "sources": [
+    {
+      "id": "shift_assignment_phase1",
+      "kind": "synthetic_fixture",
+      "document": "docs/mathematical_model_metamodel.md",
+      "anchor": "penugasan-sif-ip-biner",
+      "section": "Aturan acuan"
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "SHIFT-A1",
+      "statement": "Daftar ketersediaan dan tarif berlaku untuk satu hari. Penugasan adalah pilihan utuh.",
+      "status": "confirmed",
+      "source_ids": ["shift_assignment_phase1"]
+    }
+  ],
+  "open_questions": [],
+  "data": {
+    "workers": ["A", "B", "C"],
+    "shifts": ["morning", "evening"],
+    "available_shifts": {"A": ["morning", "evening"], "B": ["morning"], "C": ["evening"]},
+    "fee_idr": {"A": {"morning": "3000", "evening": "1000"}, "B": {"morning": "2000"}, "C": {"evening": "4000"}}
+  },
+  "data_provenance": [
+    {
+      "pointer": "/data/workers",
+      "source_id": "shift_assignment_phase1",
+      "transformation": "Label pekerja dipertahankan."
+    },
+    {
+      "pointer": "/data/shifts",
+      "source_id": "shift_assignment_phase1",
+      "transformation": "Pagi dan sore diberi label morning dan evening."
+    },
+    {
+      "pointer": "/data/available_shifts",
+      "source_id": "shift_assignment_phase1",
+      "transformation": "Ketersediaan disalin dari tabel aturan acuan."
+    },
+    {
+      "pointer": "/data/fee_idr",
+      "source_id": "shift_assignment_phase1",
+      "transformation": "Tarif dari tabel dikalikan seribu agar dinyatakan dalam rupiah."
+    }
+  ],
+  "decision_space": [
+    {
+      "id": "assignment_share",
+      "shape": "sparse_tuple",
+      "value_type": "real",
+      "unit": "one",
+      "axes": ["/data/workers", "/data/shifts"]
+    }
+  ],
+  "observations": [],
+  "requirements": [
+    {
+      "id": "SHIFT-INTEGRAL",
+      "rule": "whole_assignment",
+      "statement": "Setiap bagian penugasan adalah nol atau satu.",
+      "source_ids": ["shift_assignment_phase1"]
+    },
+    {
+      "id": "SHIFT-AVAILABLE",
+      "rule": "worker_available",
+      "statement": "Pasangan pekerja dan sif yang tidak tersedia harus bernilai nol.",
+      "source_ids": ["shift_assignment_phase1"]
+    },
+    {
+      "id": "SHIFT-COVER",
+      "rule": "one_worker_per_shift",
+      "statement": "Setiap sif mendapat tepat satu pekerja.",
+      "source_ids": ["shift_assignment_phase1"]
+    },
+    {
+      "id": "SHIFT-ONE",
+      "rule": "at_most_one_shift",
+      "statement": "Setiap pekerja mendapat paling banyak satu sif.",
+      "source_ids": ["shift_assignment_phase1"]
+    }
+  ],
+  "objective": {
+    "id": "SHIFT-COST",
+    "metric": "total_shift_fee",
+    "direction": "min",
+    "unit": "idr",
+    "require_reported_value": true,
+    "statement": "Biaya adalah jumlah tarif penugasan yang dipilih. Biaya lebih kecil lebih disukai.",
+    "source_ids": ["shift_assignment_phase1"]
+  }
+}

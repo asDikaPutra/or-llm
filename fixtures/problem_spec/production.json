@@ -1,0 +1,105 @@
+{
+  "problem_spec_version": "0.1.0",
+  "problem_id": "production",
+  "revision": 1,
+  "contract": "production",
+  "scope": {
+    "instance_id": "production_phase1",
+    "mode": "fixed_instance",
+    "description": "Produksi A dan B dalam satu periode dengan dua sumber daya.",
+    "exclusions": ["Perubahan kapasitas antarperiode", "Kebutuhan minimum produksi"]
+  },
+  "baseline": {
+    "status": "confirmed",
+    "authority": "fixture_author"
+  },
+  "sources": [
+    {
+      "id": "production_phase1",
+      "kind": "synthetic_fixture",
+      "document": "docs/mathematical_model_metamodel.md",
+      "anchor": "alokasi-produksi-lp",
+      "section": "Aturan acuan"
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "PROD-A1",
+      "statement": "Produk dapat dibagi dalam kilogram. Kapasitas dan tarif tetap sepanjang periode.",
+      "status": "confirmed",
+      "source_ids": ["production_phase1"]
+    }
+  ],
+  "open_questions": [],
+  "data": {
+    "products": ["A", "B"],
+    "resources": ["machine", "labor"],
+    "capacity_hours": {"machine": "8", "labor": "8"},
+    "hours_per_kg": {"A": {"machine": "2", "labor": "1"}, "B": {"machine": "1", "labor": "2"}},
+    "max_output_kg": {"A": "3", "B": "4"},
+    "margin_idr_per_kg": {"A": "4000", "B": "3000"}
+  },
+  "data_provenance": [
+    {
+      "pointer": "/data/products",
+      "source_id": "production_phase1",
+      "transformation": "Label produk dipertahankan."
+    },
+    {
+      "pointer": "/data/resources",
+      "source_id": "production_phase1",
+      "transformation": "Jam mesin dan jam kerja diberi label machine dan labor."
+    },
+    {
+      "pointer": "/data/capacity_hours",
+      "source_id": "production_phase1",
+      "transformation": "Kapasitas disalin dalam jam."
+    },
+    {
+      "pointer": "/data/hours_per_kg",
+      "source_id": "production_phase1",
+      "transformation": "Kebutuhan per kilogram dikelompokkan menurut produk."
+    },
+    {
+      "pointer": "/data/max_output_kg",
+      "source_id": "production_phase1",
+      "transformation": "Batas disalin dalam kilogram."
+    },
+    {
+      "pointer": "/data/margin_idr_per_kg",
+      "source_id": "production_phase1",
+      "transformation": "Margin disalin dalam rupiah per kilogram."
+    }
+  ],
+  "decision_space": [{"id": "quantity_kg", "shape": "total_map", "value_type": "real", "unit": "kg", "axes": ["/data/products"]}],
+  "observations": [],
+  "requirements": [
+    {
+      "id": "PROD-NONNEG",
+      "rule": "nonnegative_quantity",
+      "statement": "Kuantitas setiap produk minimal nol.",
+      "source_ids": ["production_phase1"]
+    },
+    {
+      "id": "PROD-LIMIT",
+      "rule": "within_product_limit",
+      "statement": "Kuantitas produk tidak melebihi batas produk masing-masing.",
+      "source_ids": ["production_phase1"]
+    },
+    {
+      "id": "PROD-CAPACITY",
+      "rule": "within_resource_capacity",
+      "statement": "Total jam yang dipakai untuk setiap sumber daya tidak melebihi kapasitas sumber daya itu.",
+      "source_ids": ["production_phase1"]
+    }
+  ],
+  "objective": {
+    "id": "PROD-MARGIN",
+    "metric": "total_margin",
+    "direction": "max",
+    "unit": "idr",
+    "require_reported_value": true,
+    "statement": "Margin adalah jumlah pendapatan bersih per kg dikalikan kuantitas tiap produk. Margin lebih besar lebih disukai.",
+    "source_ids": ["production_phase1"]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "mir_version": "0.1.0",
+  "model_id": "unbound_index",
+  "base_units": [],
+  "sets": [
+    {"id": "items", "members": ["A"]}
+  ],
+  "parameters": [],
+  "variables": [
+    {"id": "x", "for_each": [{"set": "items", "as": ["i"]}], "unit": {}, "domain": "real"}
+  ],
+  "constraints": [],
+  "objective": {
+    "id": "objective",
+    "sense": "min",
+    "expression": {"op": "variable", "id": "x", "indices": [{"index": "i"}]}
+  }
+}

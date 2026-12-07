@@ -1,0 +1,131 @@
+{
+  "mir_version": "0.1.0",
+  "model_id": "inventory",
+  "base_units": [
+    "kg",
+    "idr"
+  ],
+  "sets": [
+    {"id": "periods", "members": ["P1", "P2"]},
+    {"id": "precedence", "axes": ["periods", "periods"], "members": [["P1", "P2"]]}
+  ],
+  "parameters": [
+    {"id": "initial_stock", "for_each": [], "unit": {"kg": 1}, "values": [{"key": [], "value": "1"}]},
+    {
+      "id": "demand",
+      "for_each": [{"set": "periods", "as": ["t"]}],
+      "unit": {"kg": 1},
+      "values": [{"key": ["P1"], "value": "3"}, {"key": ["P2"], "value": "4"}]
+    },
+    {
+      "id": "order_capacity",
+      "for_each": [{"set": "periods", "as": ["t"]}],
+      "unit": {"kg": 1},
+      "values": [{"key": ["P1"], "value": "5"}, {"key": ["P2"], "value": "4"}]
+    },
+    {
+      "id": "setup_cost",
+      "for_each": [{"set": "periods", "as": ["t"]}],
+      "unit": {"idr": 1},
+      "values": [{"key": ["P1"], "value": "5000"}, {"key": ["P2"], "value": "6000"}]
+    },
+    {
+      "id": "purchase_cost",
+      "for_each": [{"set": "periods", "as": ["t"]}],
+      "unit": {"idr": 1, "kg": -1},
+      "values": [{"key": ["P1"], "value": "2000"}, {"key": ["P2"], "value": "2000"}]
+    },
+    {
+      "id": "holding_cost",
+      "for_each": [{"set": "periods", "as": ["t"]}],
+      "unit": {"idr": 1, "kg": -1},
+      "values": [{"key": ["P1"], "value": "1000"}, {"key": ["P2"], "value": "1000"}]
+    }
+  ],
+  "variables": [
+    {
+      "id": "order_kg",
+      "for_each": [{"set": "periods", "as": ["t"]}],
+      "unit": {"kg": 1},
+      "domain": "real",
+      "lower": {"op": "literal", "value": "0", "unit": {"kg": 1}}
+    },
+    {
+      "id": "stock_kg",
+      "for_each": [{"set": "periods", "as": ["t"]}],
+      "unit": {"kg": 1},
+      "domain": "real",
+      "lower": {"op": "literal", "value": "0", "unit": {"kg": 1}}
+    },
+    {"id": "open_slot", "for_each": [{"set": "periods", "as": ["t"]}], "unit": {}, "domain": "binary"}
+  ],
+  "constraints": [
+    {
+      "id": "initial_balance",
+      "for_each": [],
+      "relation": "eq",
+      "left": {
+        "op": "add",
+        "args": [
+          {"op": "parameter", "id": "initial_stock", "indices": []},
+          {"op": "variable", "id": "order_kg", "indices": [{"member": "P1"}]},
+          {"op": "neg", "arg": {"op": "parameter", "id": "demand", "indices": [{"member": "P1"}]}}
+        ]
+      },
+      "right": {"op": "variable", "id": "stock_kg", "indices": [{"member": "P1"}]}
+    },
+    {
+      "id": "subsequent_balance",
+      "for_each": [{"set": "precedence", "as": ["prev", "t"]}],
+      "relation": "eq",
+      "left": {
+        "op": "add",
+        "args": [
+          {"op": "variable", "id": "stock_kg", "indices": [{"index": "prev"}]},
+          {"op": "variable", "id": "order_kg", "indices": [{"index": "t"}]},
+          {"op": "neg", "arg": {"op": "parameter", "id": "demand", "indices": [{"index": "t"}]}}
+        ]
+      },
+      "right": {"op": "variable", "id": "stock_kg", "indices": [{"index": "t"}]}
+    },
+    {
+      "id": "order_when_open",
+      "for_each": [{"set": "periods", "as": ["t"]}],
+      "relation": "le",
+      "left": {"op": "variable", "id": "order_kg", "indices": [{"index": "t"}]},
+      "right": {
+        "op": "mul",
+        "left": {"op": "parameter", "id": "order_capacity", "indices": [{"index": "t"}]},
+        "right": {"op": "variable", "id": "open_slot", "indices": [{"index": "t"}]}
+      }
+    }
+  ],
+  "objective": {
+    "id": "objective",
+    "sense": "min",
+    "expression": {
+      "op": "sum",
+      "over": {"set": "periods", "as": ["t"]},
+      "body": {
+        "op": "add",
+        "args": [
+          {
+            "op": "mul",
+            "left": {"op": "parameter", "id": "purchase_cost", "indices": [{"index": "t"}]},
+            "right": {"op": "variable", "id": "order_kg", "indices": [{"index": "t"}]}
+          },
+          {
+            "op": "mul",
+            "left": {"op": "parameter", "id": "setup_cost", "indices": [{"index": "t"}]},
+            "right": {"op": "variable", "id": "open_slot", "indices": [{"index": "t"}]}
+          },
+          {
+            "op": "mul",
+            "left": {"op": "parameter", "id": "holding_cost", "indices": [{"index": "t"}]},
+            "right": {"op": "variable", "id": "stock_kg", "indices": [{"index": "t"}]}
+          }
+        ]
+      }
+    }
+  }
+}

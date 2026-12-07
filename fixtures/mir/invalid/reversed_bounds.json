@@ -1,0 +1,23 @@
+{
+  "mir_version": "0.1.0",
+  "model_id": "reversed_bounds",
+  "base_units": [],
+  "sets": [],
+  "parameters": [],
+  "variables": [
+    {
+      "id": "x",
+      "for_each": [],
+      "unit": {},
+      "domain": "integer",
+      "lower": {"op": "literal", "value": "2", "unit": {}},
+      "upper": {"op": "literal", "value": "1", "unit": {}}
+    }
+  ],
+  "constraints": [],
+  "objective": {
+    "id": "objective",
+    "sense": "min",
+    "expression": {"op": "literal", "value": "0", "unit": {}}
+  }
+}
