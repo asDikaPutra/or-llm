@@ -1,7 +1,7 @@
 # Research & Development Roadmap — OR + LLM
 
 ## Tujuan dan status
-Riset Fase 1, rancangan MIR 0.1.0, spesifikasi masalah untuk tiga contoh, serta formalisasi kebenaran formulasi Fase 4 telah didokumentasikan. Cakupan awal yang disetujui meliputi LP, IP, dan MILP deterministik, satu fungsi objektif skalar, himpunan indeks berhingga, dan data tetap pada setiap instans. Belum ada penetapan domain produk atau estimasi waktu.
+Riset Fase 1, rancangan MIR 0.1.0, spesifikasi masalah untuk tiga contoh, formalisasi kebenaran formulasi Fase 4, serta metodologi verifikasi Fase 5 telah didokumentasikan. Cakupan awal yang disetujui meliputi LP, IP, dan MILP deterministik, satu fungsi objektif skalar, himpunan indeks berhingga, dan data tetap pada setiap instans. Belum ada penetapan domain produk atau estimasi waktu.
 
 ## Fase 1 — Mathematical Model Anatomy
 - [x] Telaah literatur OR dan mathematical programming.
@@ -44,12 +44,12 @@ Output: [Formalisasi kebenaran model matematis](docs/mathematical_correctness.md
 Acceptance gate: proof obligations memiliki definisi formal, asumsi, contoh positif/negatif, dan batas jaminan; status UNKNOWN tidak dianggap bukti.
 
 ## Fase 5 — Verification Methodology
-- [ ] Susun katalog aturan structural, mathematical, dimensional, traceability, semantic dan behavioral.
-- [ ] Rancang counterexample search dan evaluasi backend seperti Z3.
-- [ ] Rancang report, status per aturan, proof scope, timeout, dan gate policy.
-- [ ] Siapkan test oracle, benchmark dan mutation operators independen.
+- [x] Susun katalog aturan structural, mathematical, dimensional, traceability, semantic dan behavioral.
+- [x] Rancang counterexample search dan evaluasi backend seperti Z3.
+- [x] Rancang report, status per aturan, proof scope, timeout, dan gate policy.
+- [x] Siapkan test oracle, benchmark dan mutation operators independen.
 
-Output: `docs/verification_rule_catalog.md`, `docs/formal_verification_protocol.md`, `docs/test_strategy.md`.
+Output: [Katalog aturan dan gate](docs/verification_rule_catalog.md), [Protokol verifikasi formal](docs/formal_verification_protocol.md), dan [Strategi pengujian dan mutasi](docs/test_strategy.md).
 
 Acceptance gate: setiap aturan mempunyai ID, prasyarat, algoritma, status, bukti yang diharapkan dan contoh uji; kebijakan gate membedakan formal proof dari testing.
 
@@ -100,6 +100,6 @@ Acceptance gate: model yang dikompilasi sesuai dengan MIR dalam cakupan yang diu
 - Jangan menganggap lolos schema, lolos testing, atau hasil optimal solver sebagai bukti kebenaran semantik.
 - Verifikasi formal berlaku terhadap spesifikasi dan cakupan yang dinyatakan, bukan seluruh maksud pengguna.
 
-## Kelanjutan metodologi verifikasi
+## Kelanjutan implementasi MMVE
 
-Fase 5 memakai [formalisasi kebenaran model matematis](docs/mathematical_correctness.md), [spesifikasi masalah](docs/problem_specification.md), dan [MIR 0.1.0](docs/mir_specification.md) untuk menyusun katalog aturan verifikasi, protokol pengkodean ke backend formal (beserta re-validasi rasional eksak dan batas sumber daya), kebijakan gate, serta strategi pengujian dan mutasi.
+Fase 6 mengimplementasikan library MMVE tanpa LLM sesuai [katalog aturan](docs/verification_rule_catalog.md), [protokol verifikasi formal](docs/formal_verification_protocol.md), dan [strategi pengujian](docs/test_strategy.md) setelah pilihan teknologi (mis. Python, Pydantic, Z3) serta struktur package disetujui.

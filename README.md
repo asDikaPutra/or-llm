@@ -10,7 +10,7 @@ Fokus saat ini adalah riset fondasi matematis, representasi perantara (IR), dan 
 
 ## Status Proyek & Cakupan
 
-- **Status saat ini:** Riset **Fase 1**, rancangan **Fase 2 (MIR 0.1.0)**, rancangan **Fase 3 (Problem Specification IR & Verification Specification)**, dan rancangan **Fase 4 (Mathematical Model Correctness)** telah didokumentasikan beserta skema JSON dan fixture uji. Tahap berikutnya adalah **Fase 5 — Verification Methodology**.
+- **Status saat ini:** Riset **Fase 1**, rancangan **Fase 2 (MIR 0.1.0)**, **Fase 3 (PSIR & Verification Specification)**, **Fase 4 (Mathematical Model Correctness)**, dan **Fase 5 (Verification Methodology)** telah didokumentasikan beserta skema JSON dan fixture uji. Tahap berikutnya adalah **Fase 6 — MMVE Implementation**.
 - **Belum tersedia:** Implementasi library MMVE, adapter backend formal (mis. Z3), compiler/solver, integrasi LLM, dan hasil benchmark. Pemilihan stack teknologi (kandidat: Python, Pydantic, Z3, Pyomo, HiGHS) belum final.
 - **Cakupan matematika awal (disetujui):**
   - Kelas model: **LP**, **IP** (termasuk biner), dan **MILP** deterministik.
@@ -59,7 +59,10 @@ flowchart TD
 │   ├── mathematical_model_metamodel.md    # Fase 1: Metamodel matematis LP, IP, dan MILP
 │   ├── mir_specification.md               # Fase 2: Spesifikasi MIR 0.1.0, AST, satuan, & kode error
 │   ├── problem_specification.md           # Fase 3: Kontrak PSIR 0.1.0, oracle, & Verification Spec
-│   └── mathematical_correctness.md        # Fase 4: Proof obligations, proyeksi, & logika SMT-LIB
+│   ├── mathematical_correctness.md        # Fase 4: Proof obligations, proyeksi, & logika SMT-LIB
+│   ├── verification_rule_catalog.md       # Fase 5: Katalog aturan 7 modul, report, & kebijakan gate
+│   ├── formal_verification_protocol.md    # Fase 5: Protokol SMT-LIB, reduksi saksi, & evaluasi backend
+│   └── test_strategy.md                   # Fase 5: Oracle independen, metamorfik, mutasi, & benchmark
 ├── schemas/
 │   └── mir/
 │       └── 0.1.0.schema.json              # JSON Schema Draft 2020-12 untuk MIR 0.1.0
@@ -102,7 +105,7 @@ Detail acceptance gate tiap fase tersedia di [ROADMAP.md](ROADMAP.md).
 - [x] **Fase 2 — Mathematical Intermediate Representation:** Grammar AST, tabel simbol, tipe, domain, satuan, linearitas, skema JSON, dan 13 fixture valid/invalid ([docs/mir_specification.md](docs/mir_specification.md), [schemas/mir/0.1.0.schema.json](schemas/mir/0.1.0.schema.json)).
 - [x] **Fase 3 — Formal Problem Specification:** PSIR 0.1.0, alur klarifikasi & konfirmasi, pemetaan keputusan, matriks keterlacakan, Verification Specification, dan oracle independen ([docs/problem_specification.md](docs/problem_specification.md)).
 - [x] **Fase 4 — Mathematical Model Correctness:** Formalisasi *soundness*, *completeness*, *objective correctness*, proyeksi variabel bantu, cakupan parameter, semantik numerik, pemisahan sifat optimasi, dan teori logika SMT-LIB ([docs/mathematical_correctness.md](docs/mathematical_correctness.md)).
-- [ ] **Fase 5 — Verification Methodology:** Katalog aturan validasi, protokol verifikasi formal, strategi pengujian, dan kebijakan gate.
+- [x] **Fase 5 — Verification Methodology:** Katalog aturan 7 modul, protokol verifikasi formal & evaluasi backend (Z3/cvc5/SMT-LIB), strategi pengujian & mutasi, serta kebijakan gate ([docs/verification_rule_catalog.md](docs/verification_rule_catalog.md), [docs/formal_verification_protocol.md](docs/formal_verification_protocol.md), [docs/test_strategy.md](docs/test_strategy.md)).
 - [ ] **Fase 6 — MMVE Implementation:** Implementasi parser, validator deterministik/dimensional/traceability, evaluator AST, adapter verifikasi formal, dan pelaporan bukti.
 - [ ] **Fase 7 — Engine Evaluation:** Benchmark lintas domain, mutation testing, serta pengukuran *false acceptance/rejection* dan *proof coverage*.
 - [ ] **Fase 8 — LLM Integration:** Ekstraksi kebutuhan, generator MIR terstruktur, verification gate, dan *bounded repair loop*.
@@ -123,7 +126,7 @@ Detail acceptance gate tiap fase tersedia di [ROADMAP.md](ROADMAP.md).
 
 ## Urutan Baca yang Disarankan
 
-Untuk memahami konteks dan melanjutkan riset (misalnya ke Fase 5), baca dokumen secara berurutan:
+Untuk memahami konteks dan melanjutkan ke implementasi (Fase 6), baca dokumen secara berurutan:
 
 1. [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md)
 2. [ROADMAP.md](ROADMAP.md)
@@ -131,3 +134,4 @@ Untuk memahami konteks dan melanjutkan riset (misalnya ke Fase 5), baca dokumen 
 4. [docs/mir_specification.md](docs/mir_specification.md)
 5. [docs/problem_specification.md](docs/problem_specification.md)
 6. [docs/mathematical_correctness.md](docs/mathematical_correctness.md)
+7. [docs/verification_rule_catalog.md](docs/verification_rule_catalog.md), [docs/formal_verification_protocol.md](docs/formal_verification_protocol.md), dan [docs/test_strategy.md](docs/test_strategy.md)

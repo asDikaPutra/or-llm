@@ -13,6 +13,7 @@ Fokus saat ini adalah penelitian dan pengembangan Mathematical Model Verificatio
 - Rancangan Fase 2 tersedia di [Spesifikasi MIR 0.1.0](docs/mir_specification.md), dengan skema JSON dan fixture valid serta invalid.
 - Rancangan Fase 3 tersedia di [Spesifikasi masalah dan acuan verifikasi](docs/problem_specification.md), dengan tiga spesifikasi contoh, oracle, dan matriks keterlacakan.
 - Rancangan Fase 4 tersedia di [Formalisasi kebenaran model matematis](docs/mathematical_correctness.md), meliputi proof obligations, proyeksi variabel bantu, cakupan parameter, semantik numerik, pemisahan sifat optimasi, dan teori logika SMT-LIB.
+- Rancangan Fase 5 tersedia di [Katalog aturan verifikasi](docs/verification_rule_catalog.md), [Protokol verifikasi formal](docs/formal_verification_protocol.md), dan [Strategi pengujian dan mutasi](docs/test_strategy.md).
 - Kandidat teknologi: Python, Pydantic, Z3, Pyomo, HiGHS. Pemilihan teknologi belum final.
 - Belum ada implementasi atau hasil benchmark yang dikonfirmasi.
 
