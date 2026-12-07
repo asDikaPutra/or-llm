@@ -1,7 +1,7 @@
 # Research & Development Roadmap — OR + LLM
 
 ## Tujuan dan status
-Riset Fase 1, rancangan MIR 0.1.0, dan spesifikasi masalah untuk tiga contoh telah didokumentasikan. Cakupan awal yang disetujui meliputi LP, IP, dan MILP deterministik, satu fungsi objektif skalar, himpunan indeks berhingga, dan data tetap pada setiap instans. Belum ada penetapan domain produk atau estimasi waktu.
+Riset Fase 1, rancangan MIR 0.1.0, spesifikasi masalah untuk tiga contoh, serta formalisasi kebenaran formulasi Fase 4 telah didokumentasikan. Cakupan awal yang disetujui meliputi LP, IP, dan MILP deterministik, satu fungsi objektif skalar, himpunan indeks berhingga, dan data tetap pada setiap instans. Belum ada penetapan domain produk atau estimasi waktu.
 
 ## Fase 1 — Mathematical Model Anatomy
 - [x] Telaah literatur OR dan mathematical programming.
@@ -34,12 +34,12 @@ Output: [Spesifikasi masalah](docs/problem_specification.md), [contoh dan Verifi
 Acceptance gate: requirement dapat dipetakan ke properti yang dapat diuji; ambiguitas dan asumsi yang belum disetujui terlihat; oracle tidak hanya menyalin kandidat model.
 
 ## Fase 4 — Mathematical Model Correctness
-- [ ] Formalisasikan soundness, completeness dan objective correctness.
-- [ ] Definisikan proyeksi auxiliary variables, cakupan parameter dan semantik numerik.
-- [ ] Bedakan kebenaran formulasi, feasibility, boundedness dan optimalitas.
-- [ ] Tentukan teori logika yang didukung serta kasus yang tidak dapat diputuskan dalam batas sumber daya.
+- [x] Formalisasikan soundness, completeness dan objective correctness.
+- [x] Definisikan proyeksi auxiliary variables, cakupan parameter dan semantik numerik.
+- [x] Bedakan kebenaran formulasi, feasibility, boundedness dan optimalitas.
+- [x] Tentukan teori logika yang didukung serta kasus yang tidak dapat diputuskan dalam batas sumber daya.
 
-Output: `docs/mathematical_correctness.md`.
+Output: [Formalisasi kebenaran model matematis](docs/mathematical_correctness.md).
 
 Acceptance gate: proof obligations memiliki definisi formal, asumsi, contoh positif/negatif, dan batas jaminan; status UNKNOWN tidak dianggap bukti.
 
@@ -100,6 +100,6 @@ Acceptance gate: model yang dikompilasi sesuai dengan MIR dalam cakupan yang diu
 - Jangan menganggap lolos schema, lolos testing, atau hasil optimal solver sebagai bukti kebenaran semantik.
 - Verifikasi formal berlaku terhadap spesifikasi dan cakupan yang dinyatakan, bukan seluruh maksud pengguna.
 
-## Kelanjutan desain kebenaran formulasi
+## Kelanjutan metodologi verifikasi
 
-Fase 4 memakai [spesifikasi masalah](docs/problem_specification.md) dan [MIR 0.1.0](docs/mir_specification.md) untuk mendefinisikan soundness, completeness, dan kesesuaian objektif. Gunakan contoh penerimaan, penolakan, perubahan preferensi, serta observasi turunan untuk memeriksa ruang keputusan, cakupan klaim, dan kebutuhan proyeksi.
+Fase 5 memakai [formalisasi kebenaran model matematis](docs/mathematical_correctness.md), [spesifikasi masalah](docs/problem_specification.md), dan [MIR 0.1.0](docs/mir_specification.md) untuk menyusun katalog aturan verifikasi, protokol pengkodean ke backend formal (beserta re-validasi rasional eksak dan batas sumber daya), kebijakan gate, serta strategi pengujian dan mutasi.
