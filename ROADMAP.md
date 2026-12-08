@@ -1,7 +1,7 @@
 # Research & Development Roadmap — OR + LLM
 
 ## Tujuan dan status
-Riset Fase 1, rancangan MIR 0.1.0, spesifikasi masalah, formalisasi kebenaran Fase 4, metodologi verifikasi Fase 5, implementasi library MMVE Fase 6, evaluasi benchmark Fase 7, serta integrasi LLM berbasis LangChain & LangGraph Fase 8 telah selesai dan teruji. Cakupan awal yang disetujui meliputi LP, IP, dan MILP deterministik, satu fungsi objektif skalar, himpunan indeks berhingga, dan data tetap pada setiap instans. Belum ada penetapan domain produk atau estimasi waktu.
+Seluruh Fase 1–9 — riset metamodel Fase 1, rancangan MIR 0.1.0, spesifikasi masalah, formalisasi kebenaran Fase 4, metodologi verifikasi Fase 5, implementasi library MMVE Fase 6, evaluasi benchmark Fase 7, integrasi LLM berbasis LangChain & LangGraph Fase 8, serta compiler deterministik, adapter HiGHS (`highspy`), dan *independent solution verifier* Fase 9 — telah selesai dan teruji. Cakupan awal yang disetujui meliputi LP, IP, dan MILP deterministik, satu fungsi objektif skalar, himpunan indeks berhingga, dan data tetap pada setiap instans. Belum ada penetapan domain produk atau estimasi waktu.
 
 ## Fase 1 — Mathematical Model Anatomy
 - [x] Telaah literatur OR dan mathematical programming.
@@ -85,12 +85,12 @@ Output: modul [mmve.llm](src/mmve/llm/__init__.py) (LangChain + LangGraph), [eva
 Acceptance gate: kandidat yang gagal atau inconclusive tidak otomatis diteruskan sebagai model terverifikasi; perubahan requirement membutuhkan konfirmasi; perbaikan model memicu verifikasi ulang.
 
 ## Fase 9 — Compiler, Solver & Solution Verification
-- [ ] Rancang compiler deterministik dari MIR ke backend optimasi.
-- [ ] Uji preservation of semantics dengan fixture dan differential testing.
-- [ ] Integrasikan solver dan status feasibility/optimality/gap.
-- [ ] Implementasikan pemeriksaan solusi independen: domain, constraint, objective, toleransi dan aturan bisnis.
+- [x] Rancang compiler deterministik dari MIR ke backend optimasi.
+- [x] Uji preservation of semantics dengan fixture dan differential testing.
+- [x] Integrasikan solver dan status feasibility/optimality/gap.
+- [x] Implementasikan pemeriksaan solusi independen: domain, constraint, objective, toleransi dan aturan bisnis.
 
-Output: compiler, solver adapter, solution verifier dan pipeline end-to-end.
+Output: paket [mmve.solver](src/mmve/solver/__init__.py) (compiler deterministik, adapter HiGHS/`highspy`, *independent solution verifier*, pipeline end-to-end), [evaluasi diferensial & end-to-end](benchmarks/run_phase9_solver_eval.py), [hasil terukur](benchmarks/results/phase9_solver_eval.json), dan [dokumentasi Fase 9](docs/compiler_and_solver.md).
 
 Acceptance gate: model yang dikompilasi sesuai dengan MIR dalam cakupan yang diuji; solusi diperiksa ulang; status optimalitas tidak dilebih-lebihkan. Pemilihan domain produk dilakukan secara terpisah.
 
@@ -100,6 +100,6 @@ Acceptance gate: model yang dikompilasi sesuai dengan MIR dalam cakupan yang diu
 - Jangan menganggap lolos schema, lolos testing, atau hasil optimal solver sebagai bukti kebenaran semantik.
 - Verifikasi formal berlaku terhadap spesifikasi dan cakupan yang dinyatakan, bukan seluruh maksud pengguna.
 
-## Kelanjutan compiler, solver, dan verifikasi solusi
+## Status pasca Fase 9
 
-Fase 9 mengompilasi MIR yang telah lulus gate [mmve](src/mmve/__init__.py) secara deterministik ke backend solver optimasi (kandidat HiGHS / Pyomo), melaporkan status kelayakan/optimalitas/gap secara jujur, lalu memeriksa ulang solusi solver terhadap oracle PSIR dengan toleransi eksplisit.
+Seluruh Fase 1–9 dalam peta jalan riset dan pengembangan MMVE telah selesai dan teruji untuk cakupan awal (LP, IP, dan MILP deterministik, satu fungsi objektif skalar, himpunan indeks berhingga, dan data tetap per instans). Langkah lanjutan di luar peta jalan awal dapat mencakup pemilihan domain bisnis tertentu, ekstensi antarmuka aplikasi/CLI, atau perluasan cakupan matematika (mis. multi-objektif, ketidakpastian, atau verifikasi parametrik).

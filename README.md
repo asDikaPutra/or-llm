@@ -10,9 +10,8 @@ Fokus saat ini adalah riset fondasi matematis, representasi perantara (IR), dan 
 
 ## Status Proyek & Cakupan
 
-- **Status saat ini:** **Fase 1–8** telah selesai — mulai dari fondasi metamodel, MIR 0.1.0, PSIR, formalisasi kebenaran, metodologi verifikasi, implementasi library **MMVE (`src/mmve/`)**, **evaluasi benchmark 44 kasus** ([docs/evaluation_report.md](docs/evaluation_report.md)), hingga **integrasi LLM berbasis LangChain & LangGraph** (`src/mmve/llm/`, [docs/llm_integration.md](docs/llm_integration.md)). Tahap berikutnya adalah **Fase 9 — Compiler, Solver & Solution Verification**.
-- **Belum tersedia:** Compiler deterministik, solver optimasi pasca-gate (kandidat HiGHS/Pyomo), dan *independent solution verifier* (Fase 9).
-- **Teknologi MMVE (disetujui hingga Fase 8):** Python 3.12, `jsonschema` (Draft 2020-12), `pydantic` v2, `z3-solver` (subproses OS terisolasi persisten), `langchain-core`, `langgraph`, dan `pytest`.
+- **Status saat ini:** **Fase 1–9** telah selesai — mulai dari fondasi metamodel, MIR 0.1.0, PSIR, formalisasi kebenaran, metodologi verifikasi, implementasi library **MMVE (`src/mmve/`)**, **evaluasi benchmark 44 kasus** ([docs/evaluation_report.md](docs/evaluation_report.md)), **integrasi LLM berbasis LangChain & LangGraph** (`src/mmve/llm/`, [docs/llm_integration.md](docs/llm_integration.md)), hingga **compiler deterministik, adapter HiGHS (`highspy`), dan *independent solution verifier*** (`src/mmve/solver/`, [docs/compiler_and_solver.md](docs/compiler_and_solver.md)).
+- **Teknologi MMVE (disetujui hingga Fase 9):** Python 3.12, `jsonschema` (Draft 2020-12), `pydantic` v2, `z3-solver` (subproses OS terisolasi persisten), `langchain-core`, `langgraph`, `highspy` (HiGHS langsung), dan `pytest`.
 - **Cakupan matematika awal (disetujui):**
   - Kelas model: **LP**, **IP** (termasuk biner), dan **MILP** deterministik.
   - Satu fungsi objektif skalar (`min` atau `max`).
@@ -54,16 +53,17 @@ flowchart TD
 
 ```text
 .
-├── pyproject.toml                         # Konfigurasi package mmve (core + LangChain/LangGraph + pytest)
+├── pyproject.toml                         # Konfigurasi package mmve (core + LangChain/LangGraph + highspy)
 ├── PROJECT_CONTEXT.md                     # Visi, keputusan, prinsip desain, dan batas jaminan
 ├── ROADMAP.md                             # Peta jalan riset & pengembangan Fase 1–9
-├── src/mmve/                              # Fase 6 & 8: Library MMVE core + mmve.llm (LangChain/LangGraph)
-├── tests/                                 # Suite automated tests (51 uji: fixture, mutasi, formal, LLM, benchmark)
-├── benchmarks/                            # Fase 7 & 8: Benchmark suite lintas domain, runner, & hasil terukur
+├── src/mmve/                              # Fase 6, 8 & 9: MMVE core, mmve.llm, dan mmve.solver (HiGHS)
+├── tests/                                 # Suite automated tests (59 uji: fixture, mutasi, formal, LLM, solver)
+├── benchmarks/                            # Fase 7–9: Benchmark suite lintas domain, runner, & hasil terukur
 │   ├── suite.py                           # 44 kasus (LP, IP biner/umum, MILP, Epigraph, MUT-01..14, kontrol)
 │   ├── run_evaluation.py                  # Runner evaluasi MMVE Fase 7
 │   ├── run_phase8_llm_eval.py             # Runner evaluasi LLM dengan vs tanpa verifier Fase 8
-│   └── results/                           # Artefak hasil terukur (phase7_results.json, phase8_llm_eval.json)
+│   ├── run_phase9_solver_eval.py          # Runner differential testing & E2E solver Fase 9
+│   └── results/                           # Artefak terukur (phase7, phase8_llm_eval, phase9_solver_eval)
 ├── docs/
 │   ├── mathematical_model_metamodel.md    # Fase 1: Metamodel matematis LP, IP, dan MILP
 │   ├── mir_specification.md               # Fase 2: Spesifikasi MIR 0.1.0, AST, satuan, & kode error
@@ -74,7 +74,8 @@ flowchart TD
 │   ├── test_strategy.md                   # Fase 5: Oracle independen, metamorfik, mutasi, & benchmark
 │   ├── api_reference.md                   # Fase 6: Dokumentasi API library mmve
 │   ├── evaluation_report.md               # Fase 7: Laporan evaluasi empiris & analisis keterbatasan
-│   └── llm_integration.md                 # Fase 8: Arsitektur LangChain/LangGraph & evaluasi LLM
+│   ├── llm_integration.md                 # Fase 8: Arsitektur LangChain/LangGraph & evaluasi LLM
+│   └── compiler_and_solver.md             # Fase 9: Compiler deterministik, HiGHS, & solution verifier
 ├── schemas/
 │   └── mir/
 │       └── 0.1.0.schema.json              # JSON Schema Draft 2020-12 untuk MIR 0.1.0
@@ -96,25 +97,28 @@ flowchart TD
 
 ## Menjalankan MMVE, Pengujian & Benchmark
 
-### 1. Suite lengkap library `mmve` (Fase 6 & 8)
+### 1. Suite lengkap library `mmve` (Fase 6, 8 & 9)
 
 ```bash
 pip install -e ".[dev]"
 pytest -v
 ```
 
-Detail API tersedia di [docs/api_reference.md](docs/api_reference.md) dan panduan penyambungan provider LangChain di [docs/llm_integration.md](docs/llm_integration.md).
+Detail API tersedia di [docs/api_reference.md](docs/api_reference.md), integrasi LangChain/LangGraph di [docs/llm_integration.md](docs/llm_integration.md), dan compiler/solver HiGHS di [docs/compiler_and_solver.md](docs/compiler_and_solver.md).
 
-### 2. Reproduksi Benchmark Evaluasi (Fase 7 & 8)
+### 2. Reproduksi Benchmark Evaluasi (Fase 7–9)
 
 ```bash
 python3 benchmarks/run_evaluation.py --output benchmarks/results/phase7_results.json
 python3 benchmarks/run_phase8_llm_eval.py --output benchmarks/results/phase8_llm_eval.json
+python3 benchmarks/run_phase9_solver_eval.py
 ```
 
 Hasil ringkas Fase 7 pada 44 kasus (lihat [docs/evaluation_report.md](docs/evaluation_report.md)): `FAR = 0,0%`, `FRR = 0,0%`, `MDR Full MMVE = 100,0%` vs `MDR Behavioral+Static = 90,9%`, `Inconclusive (didukung) = 0,0%`, `Inconclusive (kontrol) = 100,0%`, `Proof Coverage = 100,0% (168/168)`, median runtime `45,3 ms` (`p95 = 95,4 ms`).
 
 Hasil ringkas Fase 8 pada 15 skenario LangGraph (lihat [docs/llm_integration.md](docs/llm_integration.md)): **0% *false acceptance*** dengan MMVE Gate (vs 11 *false acceptances* tanpa verifier), **8/8** formulasi cacat *recoverable* berhasil diperbaiki dan diverifikasi ulang.
+
+Hasil ringkas Fase 9 pada 12 model lintas domain (lihat [docs/compiler_and_solver.md](docs/compiler_and_solver.md)): **12/12** kompilasi deterministik, **575/575** *assignment* ekuivalen MIR vs Compiled (`0` mismatch), **12/12** paritas HiGHS `presolve` on/off, **12/12** kesesuaian lintas-cek HiGHS vs Z3 `Optimize()` eksak, **11/11** pipeline end-to-end lolos verifikasi solusi independen, **2/2** kontrol gate diblokir, dan **7/7** audit *fault-injection* terdeteksi.
 
 ### 3. Pemeriksaan mandiri oracle fixture (Fase 3, tanpa dependensi eksternal)
 
@@ -138,7 +142,7 @@ Detail acceptance gate tiap fase tersedia di [ROADMAP.md](ROADMAP.md).
 - [x] **Fase 6 — MMVE Implementation:** Library `mmve`, automated tests, serta [dokumentasi API](docs/api_reference.md).
 - [x] **Fase 7 — Engine Evaluation:** Benchmark lintas domain 44 kasus (14 operator mutasi + 6 kontrol ekuivalen + 5 kontrol `INCONCLUSIVE`) dan [laporan evaluasi reproducible](docs/evaluation_report.md).
 - [x] **Fase 8 — LLM Integration:** Ekstraksi kebutuhan & konfirmasi PSIR, generator MIR terstruktur berbasis LangChain, *bounded repair loop* & human review berbasis LangGraph, serta evaluasi dengan vs tanpa verifier ([docs/llm_integration.md](docs/llm_integration.md)).
-- [ ] **Fase 9 — Compiler, Solver & Solution Verification:** Compiler deterministik, integrasi solver, dan pemeriksaan solusi independen.
+- [x] **Fase 9 — Compiler, Solver & Solution Verification:** Compiler deterministik, adapter HiGHS (`highspy`), pemeriksaan solusi independen, *differential testing*, dan pipeline end-to-end ([docs/compiler_and_solver.md](docs/compiler_and_solver.md)).
 
 ---
 
@@ -155,7 +159,7 @@ Detail acceptance gate tiap fase tersedia di [ROADMAP.md](ROADMAP.md).
 
 ## Urutan Baca yang Disarankan
 
-Untuk memahami konteks dan melanjutkan ke compiler & solver (Fase 9), baca dokumen secara berurutan:
+Untuk memahami keseluruhan arsitektur MMVE dari fondasi hingga eksekusi solver, baca dokumen secara berurutan:
 
 1. [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md)
 2. [ROADMAP.md](ROADMAP.md)
@@ -164,4 +168,4 @@ Untuk memahami konteks dan melanjutkan ke compiler & solver (Fase 9), baca dokum
 5. [docs/problem_specification.md](docs/problem_specification.md)
 6. [docs/mathematical_correctness.md](docs/mathematical_correctness.md)
 7. [docs/verification_rule_catalog.md](docs/verification_rule_catalog.md), [docs/formal_verification_protocol.md](docs/formal_verification_protocol.md), dan [docs/test_strategy.md](docs/test_strategy.md)
-8. [docs/api_reference.md](docs/api_reference.md), [docs/evaluation_report.md](docs/evaluation_report.md), dan [docs/llm_integration.md](docs/llm_integration.md)
+8. [docs/api_reference.md](docs/api_reference.md), [docs/evaluation_report.md](docs/evaluation_report.md), [docs/llm_integration.md](docs/llm_integration.md), dan [docs/compiler_and_solver.md](docs/compiler_and_solver.md)

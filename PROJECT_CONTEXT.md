@@ -17,8 +17,9 @@ Fokus saat ini adalah penelitian dan pengembangan Mathematical Model Verificatio
 - Implementasi Fase 6 tersedia pada package [mmve](src/mmve/__init__.py) dengan dokumentasi API di [docs/api_reference.md](docs/api_reference.md) dan automated tests di `tests/`.
 - Evaluasi Fase 7 tersedia pada [benchmark suite](benchmarks/suite.py), [artefak hasil](benchmarks/results/phase7_results.json), dan [laporan evaluasi](docs/evaluation_report.md) (44 kasus lintas LP/IP/MILP/Epigraph; `FAR=0%`, `FRR=0%`, `MDR=100%` vs `90,9%` behavioral-only, `Proof Coverage=100%`, median runtime `45,3 ms` dalam cakupan instans tetap yang diuji).
 - Integrasi LLM Fase 8 tersedia pada package [mmve.llm](src/mmve/llm/__init__.py) berbasis **LangChain** (`langchain-core`) dan **LangGraph** (`langgraph`) dengan dokumentasi di [docs/llm_integration.md](docs/llm_integration.md) serta evaluasi reproducible di [benchmarks/results/phase8_llm_eval.json](benchmarks/results/phase8_llm_eval.json).
-- Teknologi yang disetujui hingga Fase 8: Python 3.12, `jsonschema` (Draft 2020-12), `pydantic` v2, `z3-solver` (subproses terisolasi persisten), `langchain-core`, `langgraph`, dan `pytest`. Pemilihan compiler/solver optimasi (kandidat `highspy`/HiGHS, Pyomo) dijadwalkan di Fase 9.
-- Belum ada compiler/solver optimasi pasca-gate maupun independent solution verifier (Fase 9).
+- Compiler deterministik, adapter solver **HiGHS (`highspy`)**, dan *independent solution verifier* Fase 9 tersedia pada package [mmve.solver](src/mmve/solver/__init__.py) dengan dokumentasi di [docs/compiler_and_solver.md](docs/compiler_and_solver.md) serta hasil *differential testing* dan end-to-end di [benchmarks/results/phase9_solver_eval.json](benchmarks/results/phase9_solver_eval.json) (`12/12` deterministik, `575/575` *assignment* ekuivalen, `12/12` paritas `presolve` & Z3 eksak, `11/11` end-to-end, `7/7` audit *fault-injection*, `2/2` *gate-blocked*).
+- Teknologi yang disetujui hingga Fase 9: Python 3.12, `jsonschema` (Draft 2020-12), `pydantic` v2, `z3-solver` (subproses terisolasi persisten), `langchain-core`, `langgraph`, `highspy` (HiGHS langsung), dan `pytest`.
+- Pemilihan domain produk bisnis dan antarmuka aplikasi tetap terpisah dari inti MMVE.
 
 ## 3. Tiga pertanyaan fundamental
 ### A. Mathematical Model Anatomy
