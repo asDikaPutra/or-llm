@@ -1,0 +1,420 @@
+{
+  "summary": {
+    "total_cases": 14,
+    "passed_cases": 14,
+    "failed_cases": 0,
+    "equivalent_verified_count": 8,
+    "equivalent_total": 8,
+    "adversarial_rejected_count": 2,
+    "adversarial_total": 2,
+    "audit_cases_passed": 4,
+    "audit_cases_total": 4,
+    "false_acceptances": 0,
+    "false_rejections": 0,
+    "inconclusive_count": 0,
+    "solver_gate_bypass_count": 0,
+    "average_formal_runtime_ms": 11.118,
+    "all_passed": true
+  },
+  "cases": [
+    {
+      "id": "N01",
+      "category": "repeating_binary_rationals",
+      "description": "Repeating binary fractions (1/3, 1/7, 10/11): quantization audit + exact rational snap (130/11)",
+      "psir_sha256": "2026044f64d961bd5a707e3dcd94012e9becd74c1e299e8afaa691e4d8655e16",
+      "expected_gate": "PASSED_FORMALLY_VERIFIED",
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "frm_01_sound": "PASSED",
+      "frm_02_comp": "PASSED",
+      "frm_05_pref": "PASSED",
+      "frm_06_val": "PASSED",
+      "solver_invoked": true,
+      "quantization_loss_detected": true,
+      "max_float_representation_error": 1.4802973661668753e-16,
+      "solver_status": "OPTIMAL",
+      "solver_objective": 11.81818181818182,
+      "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "exact_rational_feasible": true,
+      "reported_business_objective_exact": "130/11",
+      "business_decision": {
+        "qty": {
+          "A": "21/11",
+          "B": "21/11"
+        }
+      },
+      "violations": [],
+      "caveats": [
+        "Solution verification applies to the fixed instance only and distinguishes floating-point solver tolerances from exact rational semantics.",
+        "MIR-to-float compilation incurred IEEE-754 quantization error (max_abs=1.480e-16)."
+      ],
+      "formal_runtime_ms": 24.771,
+      "verdict": "PASS"
+    },
+    {
+      "id": "N02",
+      "category": "sub_tolerance_rhs_drift",
+      "description": "Adversarial: 1e-9 RHS drift (100 -> 100 + 10^-9) below float tol -> Z3 FRM-01 catches!",
+      "psir_sha256": "029e70a4a88dcc32dd6990f5d2a5581f7d6c5256c7e26679947e3cb38b82ac4c",
+      "expected_gate": "FAILED",
+      "actual_gate": "FAILED",
+      "frm_01_sound": "FAILED",
+      "frm_02_comp": "PASSED",
+      "frm_05_pref": "PASSED",
+      "frm_06_val": "PASSED",
+      "solver_invoked": false,
+      "quantization_loss_detected": null,
+      "max_float_representation_error": null,
+      "solver_status": null,
+      "solver_objective": null,
+      "solution_verification_status": null,
+      "exact_rational_feasible": null,
+      "reported_business_objective_exact": null,
+      "business_decision": null,
+      "violations": [],
+      "caveats": [],
+      "formal_runtime_ms": 14.027,
+      "verdict": "PASS"
+    },
+    {
+      "id": "N03",
+      "category": "sub_tolerance_objective_drift",
+      "description": "Adversarial: 1e-10 profit drift (40000 -> 40000 + 10^-10) -> Z3 FRM-05 & FRM-06 catch!",
+      "psir_sha256": "bc8b8d326bc903183cabe62e733ab7a92050ce68bb2472c12bf44a70af6ff054",
+      "expected_gate": "FAILED",
+      "actual_gate": "FAILED",
+      "frm_01_sound": "PASSED",
+      "frm_02_comp": "PASSED",
+      "frm_05_pref": "FAILED",
+      "frm_06_val": "FAILED",
+      "solver_invoked": false,
+      "quantization_loss_detected": null,
+      "max_float_representation_error": null,
+      "solver_status": null,
+      "solver_objective": null,
+      "solution_verification_status": null,
+      "exact_rational_feasible": null,
+      "reported_business_objective_exact": null,
+      "business_decision": null,
+      "violations": [],
+      "caveats": [],
+      "formal_runtime_ms": 12.056,
+      "verdict": "PASS"
+    },
+    {
+      "id": "N04",
+      "category": "prime_denominator_scaling_preference_only",
+      "description": "Prime-denominator scaling (1/7, 1/13, obj*3/13 under preference_only) -> reports exact PSIR 2200000",
+      "psir_sha256": "e5da0c89c2fc2d66e55bfdab746ee185566a543d842e140b68b6589db4e0e674",
+      "expected_gate": "PASSED_FORMALLY_VERIFIED",
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "frm_01_sound": "PASSED",
+      "frm_02_comp": "PASSED",
+      "frm_05_pref": "PASSED",
+      "frm_06_val": "NOT_APPLICABLE",
+      "solver_invoked": true,
+      "quantization_loss_detected": true,
+      "max_float_representation_error": 2.7984452362243947e-13,
+      "solver_status": "OPTIMAL",
+      "solver_objective": 507692.3076923077,
+      "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "exact_rational_feasible": true,
+      "reported_business_objective_exact": "2200000",
+      "business_decision": {
+        "qty": {
+          "A": "40",
+          "B": "20"
+        }
+      },
+      "violations": [],
+      "caveats": [
+        "Solution verification applies to the fixed instance only and distinguishes floating-point solver tolerances from exact rational semantics.",
+        "MIR-to-float compilation incurred IEEE-754 quantization error (max_abs=2.798e-13).",
+        "Objective contract is 'preference_only': MIR optimized a preference-equivalent raw objective (6600000/13 vs PSIR 2200000); authoritative business objective is reported from PSIR (2200000)."
+      ],
+      "formal_runtime_ms": 7.708,
+      "verdict": "PASS"
+    },
+    {
+      "id": "N05",
+      "category": "dynamic_range_10_orders",
+      "description": "10-order dynamic range (1e-5..1e5 coeffs, xA=1e9, xB=9/10) -> exact Obj=1090000",
+      "psir_sha256": "7c17982f6e16af62addad89570db4a21b5f133ee005e6b032bc5456ce6997b82",
+      "expected_gate": "PASSED_FORMALLY_VERIFIED",
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "frm_01_sound": "PASSED",
+      "frm_02_comp": "PASSED",
+      "frm_05_pref": "PASSED",
+      "frm_06_val": "PASSED",
+      "solver_invoked": true,
+      "quantization_loss_detected": true,
+      "max_float_representation_error": 2.0816681711721686e-20,
+      "solver_status": "OPTIMAL",
+      "solver_objective": 1090000.0,
+      "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "exact_rational_feasible": true,
+      "reported_business_objective_exact": "1090000",
+      "business_decision": {
+        "qty": {
+          "A": "1000000000",
+          "B": "9/10"
+        }
+      },
+      "violations": [],
+      "caveats": [
+        "Solution verification applies to the fixed instance only and distinguishes floating-point solver tolerances from exact rational semantics.",
+        "MIR-to-float compilation incurred IEEE-754 quantization error (max_abs=2.082e-20)."
+      ],
+      "formal_runtime_ms": 8.067,
+      "verdict": "PASS"
+    },
+    {
+      "id": "N06",
+      "category": "ill_conditioned_near_parallel",
+      "description": "Ill-conditioned near-parallel 2x2 LP (kappa~4e5, vertex (50,50)) -> exact Obj=400001/2000",
+      "psir_sha256": "0fb4c11778bbb4f8c213682cc2b0c5b2eb84d3998a387aa436a7c238b26d179b",
+      "expected_gate": "PASSED_FORMALLY_VERIFIED",
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "frm_01_sound": "PASSED",
+      "frm_02_comp": "PASSED",
+      "frm_05_pref": "PASSED",
+      "frm_06_val": "PASSED",
+      "solver_invoked": true,
+      "quantization_loss_detected": true,
+      "max_float_representation_error": 2.3874235921539368e-15,
+      "solver_status": "OPTIMAL",
+      "solver_objective": 200.0005,
+      "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "exact_rational_feasible": true,
+      "reported_business_objective_exact": "400001/2000",
+      "business_decision": {
+        "qty": {
+          "A": "50",
+          "B": "50"
+        }
+      },
+      "violations": [],
+      "caveats": [
+        "Solution verification applies to the fixed instance only and distinguishes floating-point solver tolerances from exact rational semantics.",
+        "MIR-to-float compilation incurred IEEE-754 quantization error (max_abs=2.387e-15)."
+      ],
+      "formal_runtime_ms": 7.83,
+      "verdict": "PASS"
+    },
+    {
+      "id": "N07",
+      "category": "large_integer_1e12",
+      "description": "Large integer IP (10^12 objective scale, exact tie-break 1000003 vs 999999) -> Obj=1000003000000",
+      "psir_sha256": "37d79e20b91ce8728947b25c063d3b235fd3f100cedf0809fbf4ba4bc37d43ce",
+      "expected_gate": "PASSED_FORMALLY_VERIFIED",
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "frm_01_sound": "PASSED",
+      "frm_02_comp": "PASSED",
+      "frm_05_pref": "PASSED",
+      "frm_06_val": "PASSED",
+      "solver_invoked": true,
+      "quantization_loss_detected": false,
+      "max_float_representation_error": 0.0,
+      "solver_status": "OPTIMAL",
+      "solver_objective": 1000003000000.0,
+      "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "exact_rational_feasible": true,
+      "reported_business_objective_exact": "1000003000000",
+      "business_decision": {
+        "qty": {
+          "A": "1000000",
+          "B": "0"
+        }
+      },
+      "violations": [],
+      "caveats": [
+        "Solution verification applies to the fixed instance only and distinguishes floating-point solver tolerances from exact rational semantics."
+      ],
+      "formal_runtime_ms": 12.85,
+      "verdict": "PASS"
+    },
+    {
+      "id": "N08",
+      "category": "micro_scale_1e_5",
+      "description": "Micro-scale LP (optimal A=1/25000, B=1/50000) -> exact Obj=11/50000",
+      "psir_sha256": "fbd44246f39cbd04b1dc562bcb8e2d2de62cde3d29da64befb6426b677190f02",
+      "expected_gate": "PASSED_FORMALLY_VERIFIED",
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "frm_01_sound": "PASSED",
+      "frm_02_comp": "PASSED",
+      "frm_05_pref": "PASSED",
+      "frm_06_val": "PASSED",
+      "solver_invoked": true,
+      "quantization_loss_detected": true,
+      "max_float_representation_error": 6.5442443131225044e-21,
+      "solver_status": "OPTIMAL",
+      "solver_objective": 0.00022,
+      "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "exact_rational_feasible": true,
+      "reported_business_objective_exact": "11/50000",
+      "business_decision": {
+        "qty": {
+          "A": "1/25000",
+          "B": "1/50000"
+        }
+      },
+      "violations": [],
+      "caveats": [
+        "Solution verification applies to the fixed instance only and distinguishes floating-point solver tolerances from exact rational semantics.",
+        "MIR-to-float compilation incurred IEEE-754 quantization error (max_abs=6.544e-21)."
+      ],
+      "formal_runtime_ms": 7.596,
+      "verdict": "PASS"
+    },
+    {
+      "id": "N09",
+      "category": "oversized_bigm_equivalent",
+      "description": "Oversized Big-M (M=1e8) with explicit x <= 100 -> formally equivalent & verified optimal (Obj=800)",
+      "psir_sha256": "6b887089a2ef7e56c89daadcc63d0536dcff52ea623c3aa74db511b5a9d234dc",
+      "expected_gate": "PASSED_FORMALLY_VERIFIED",
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "frm_01_sound": "PASSED",
+      "frm_02_comp": "PASSED",
+      "frm_05_pref": "PASSED",
+      "frm_06_val": "PASSED",
+      "solver_invoked": true,
+      "quantization_loss_detected": false,
+      "max_float_representation_error": 0.0,
+      "solver_status": "OPTIMAL",
+      "solver_objective": 800.0,
+      "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "exact_rational_feasible": true,
+      "reported_business_objective_exact": "800",
+      "business_decision": {
+        "qty": {
+          "A": "100"
+        },
+        "open": {
+          "L1": "1"
+        }
+      },
+      "violations": [],
+      "caveats": [
+        "Solution verification applies to the fixed instance only and distinguishes floating-point solver tolerances from exact rational semantics."
+      ],
+      "formal_runtime_ms": 9.073,
+      "verdict": "PASS"
+    },
+    {
+      "id": "N10",
+      "category": "bigm_integrality_trickling_exploit",
+      "description": "Audit: Big-M trickling (y=5e-8, M=1e9, x=50) passes float tol but exact snap REJECTS!",
+      "expected_gate": "AUDIT_REJECTED_MISMATCH",
+      "actual_gate": "REJECTED_SOLUTION_MISMATCH",
+      "checks": {
+        "float_sol_dom_passed": true,
+        "float_sol_con_passed": true,
+        "exact_rational_feasible": false,
+        "sol_psir_rules_caught_violation": true,
+        "final_status_rejected": true
+      },
+      "violations": [
+        "psir_rule_violations:['R-LINK']"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "id": "N11",
+      "category": "tolerance_threshold_audit",
+      "description": "Audit: primal_tol (2e-6), integrality_tol (2e-5), objective_tol (0.05) violations all REJECTED",
+      "expected_gate": "AUDIT_PASS",
+      "actual_gate": "AUDIT_PASS",
+      "checks": {
+        "primal_tol_violation_rejected": true,
+        "integrality_tol_violation_rejected": true,
+        "objective_tol_violation_rejected": true
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "N12",
+      "category": "nonfinite_solver_output_guard",
+      "description": "Audit: NaN primal coordinate & Inf solver objective safely REJECTED without crash",
+      "expected_gate": "AUDIT_PASS",
+      "actual_gate": "AUDIT_PASS",
+      "checks": {
+        "nan_primal_rejected": true,
+        "inf_objective_rejected": true
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "N13",
+      "category": "prime_denominator_gt_1e9",
+      "description": "Prime denominator > 10^9 (1000000007*xA <= 1): tests rational_max_denominator snap boundary",
+      "psir_sha256": "82f6bc240ed9f26aeb94647cb34decbb996c1bfacd58f7d75ce2168ea2f6812d",
+      "expected_gate": "PASSED_FORMALLY_VERIFIED",
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "frm_01_sound": "PASSED",
+      "frm_02_comp": "PASSED",
+      "frm_05_pref": "PASSED",
+      "frm_06_val": "PASSED",
+      "solver_invoked": true,
+      "quantization_loss_detected": false,
+      "max_float_representation_error": 0.0,
+      "solver_status": "OPTIMAL",
+      "solver_objective": 1.0,
+      "solution_verification_status": "REJECTED_SOLUTION_MISMATCH",
+      "exact_rational_feasible": false,
+      "reported_business_objective_exact": null,
+      "business_decision": {
+        "qty": {
+          "A": "1/1000000000"
+        }
+      },
+      "violations": [
+        "psir_rule_violations:['R-PRIME']"
+      ],
+      "caveats": [
+        "Solution verification applies to the fixed instance only and distinguishes floating-point solver tolerances from exact rational semantics.",
+        "Primal vector satisfies MIR within numerical tolerances, but reconstructed rational vector does not have exact zero residual."
+      ],
+      "formal_runtime_ms": 7.205,
+      "raised_max_denom_1e10": {
+        "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+        "exact_rational_feasible": true,
+        "business_decision": {
+          "qty": {
+            "A": "1/1000000007"
+          }
+        },
+        "reported_business_objective_exact": "1"
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "N14",
+      "category": "z3_optimize_exact_differential_crosscheck",
+      "description": "Exact Z3 Optimize() differential cross-check vs HiGHS + Solution Verifier on N01, N05, N06, N08",
+      "expected_gate": "AUDIT_PASS",
+      "actual_gate": "AUDIT_PASS",
+      "pairs": {
+        "N01": {
+          "z3_exact_objective": "130/11",
+          "highs_verified_exact_objective": "130/11",
+          "exact_match": true
+        },
+        "N05": {
+          "z3_exact_objective": "1090000",
+          "highs_verified_exact_objective": "1090000",
+          "exact_match": true
+        },
+        "N06": {
+          "z3_exact_objective": "400001/2000",
+          "highs_verified_exact_objective": "400001/2000",
+          "exact_match": true
+        },
+        "N08": {
+          "z3_exact_objective": "11/50000",
+          "highs_verified_exact_objective": "11/50000",
+          "exact_match": true
+        }
+      },
+      "verdict": "PASS"
+    }
+  ]
+}
