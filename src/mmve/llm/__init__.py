@@ -6,6 +6,7 @@ from mmve.llm.extractor import (
     extract_draft_psir,
     revise_psir_requirement,
 )
+from mmve.llm.gemini_rest import DEFAULT_GEMINI_MODEL, GeminiAIStudioChatModel
 from mmve.llm.generator import build_repair_feedback, generate_candidate_bundle
 from mmve.llm.graph import MMVEGraphState, build_mmve_langgraph, run_llm_verification_pipeline
 from mmve.llm.guardrails import (
@@ -62,9 +63,11 @@ __all__ = [
     "BrainstormProposal",
     "CandidateBundle",
     "ClarificationReport",
+    "DEFAULT_GEMINI_MODEL",
     "DraftPSIRProposal",
     "EXTRACTION_PROMPT",
     "GENERATION_PROMPT",
+    "GeminiAIStudioChatModel",
     "GuardrailAudit",
     "GuardrailConfig",
     "GuardrailViolation",

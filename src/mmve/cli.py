@@ -74,11 +74,17 @@ def _load_chat_model(provider: str, model_name: str | None) -> Any:
             raise RuntimeError("Install provider package first: pip install 'mmve[openai]'") from exc
         return ChatOpenAI(model=model_name or "gpt-4o-mini", temperature=0)
     if provider == "gemini":
+        import os
+
+        resolved_model = model_name or os.environ.get("MMVE_GEMINI_MODEL", "gemini-3.5-flash")
         try:
             from langchain_google_genai import ChatGoogleGenerativeAI
-        except ImportError as exc:
-            raise RuntimeError("Install provider package first: pip install 'mmve[gemini]'") from exc
-        return ChatGoogleGenerativeAI(model=model_name or "gemini-2.5-flash", temperature=0)
+
+            return ChatGoogleGenerativeAI(model=resolved_model, temperature=0)
+        except ImportError:
+            from mmve.llm.gemini_rest import GeminiAIStudioChatModel
+
+            return GeminiAIStudioChatModel(model=resolved_model, temperature=0.0)
     if provider == "anthropic":
         try:
             from langchain_anthropic import ChatAnthropic
