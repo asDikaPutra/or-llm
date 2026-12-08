@@ -57,7 +57,7 @@ flowchart TD
 ├── PROJECT_CONTEXT.md                     # Visi, keputusan, prinsip desain, dan batas jaminan
 ├── ROADMAP.md                             # Peta jalan riset & pengembangan Fase 1–9
 ├── src/mmve/                              # Fase 6, 8 & 9: MMVE core, mmve.llm, dan mmve.solver (HiGHS)
-├── tests/                                 # Suite automated tests (59 uji: fixture, mutasi, formal, LLM, solver)
+├── tests/                                 # Suite automated tests (63 uji: fixture, mutasi, formal, LLM, solver, CLI)
 ├── benchmarks/                            # Fase 7–9: Benchmark suite lintas domain, runner, & hasil terukur
 │   ├── suite.py                           # 44 kasus (LP, IP biner/umum, MILP, Epigraph, MUT-01..14, kontrol)
 │   ├── run_evaluation.py                  # Runner evaluasi MMVE Fase 7
@@ -95,18 +95,34 @@ flowchart TD
 
 ---
 
-## Menjalankan MMVE, Pengujian & Benchmark
+## Menjalankan MMVE, Demo CLI, Pengujian & Benchmark
 
-### 1. Suite lengkap library `mmve` (Fase 6, 8 & 9)
+### 1. Demo CLI & Pemakaian Langsung
 
 ```bash
 pip install -e ".[dev]"
+
+# Demo end-to-end offline (tanpa API key): LLM fault -> MMVE repair -> HiGHS -> Solution Verifier
+mmve demo
+mmve demo --scenario inventory
+
+# Verifikasi atau solve profil bawaan / file sendiri
+mmve verify --profile production_fixed
+mmve solve --profile inventory_fixed
+
+# Jalankan dengan provider LLM sungguhan (opsional: pip install 'mmve[gemini]' / 'mmve[openai]')
+mmve llm-solve --profile production_fixed --provider gemini
+```
+
+### 2. Suite Lengkap Automated Tests (`pytest`)
+
+```bash
 pytest -v
 ```
 
 Detail API tersedia di [docs/api_reference.md](docs/api_reference.md), integrasi LangChain/LangGraph di [docs/llm_integration.md](docs/llm_integration.md), dan compiler/solver HiGHS di [docs/compiler_and_solver.md](docs/compiler_and_solver.md).
 
-### 2. Reproduksi Benchmark Evaluasi (Fase 7–9)
+### 3. Reproduksi Benchmark Evaluasi (Fase 7–9)
 
 ```bash
 python3 benchmarks/run_evaluation.py --output benchmarks/results/phase7_results.json
@@ -120,7 +136,7 @@ Hasil ringkas Fase 8 pada 15 skenario LangGraph (lihat [docs/llm_integration.md]
 
 Hasil ringkas Fase 9 pada 12 model lintas domain (lihat [docs/compiler_and_solver.md](docs/compiler_and_solver.md)): **12/12** kompilasi deterministik, **575/575** *assignment* ekuivalen MIR vs Compiled (`0` mismatch), **12/12** paritas HiGHS `presolve` on/off, **12/12** kesesuaian lintas-cek HiGHS vs Z3 `Optimize()` eksak, **11/11** pipeline end-to-end lolos verifikasi solusi independen, **2/2** kontrol gate diblokir, dan **7/7** audit *fault-injection* terdeteksi.
 
-### 3. Pemeriksaan mandiri oracle fixture (Fase 3, tanpa dependensi eksternal)
+### 4. Pemeriksaan mandiri oracle fixture (Fase 3, tanpa dependensi eksternal)
 
 ```bash
 python3 fixtures/problem_spec/reference_oracles.py

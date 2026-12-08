@@ -26,6 +26,9 @@ gemini = ["langchain-google-genai>=2.0"]
 anthropic = ["langchain-anthropic>=0.3"]
 ollama = ["langchain-ollama>=0.3"]
 
+[project.scripts]
+mmve = "mmve.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
