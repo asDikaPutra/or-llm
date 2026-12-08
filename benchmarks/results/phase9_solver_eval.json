@@ -24,7 +24,7 @@
       "assignment_mismatches": 0,
       "highs_presolve_on_status": "OPTIMAL",
       "highs_presolve_on_obj": 18666.666666666668,
-      "highs_presolve_on_ms": 1.096,
+      "highs_presolve_on_ms": 1.197,
       "highs_presolve_off_status": "OPTIMAL",
       "highs_presolve_off_obj": 18666.666666666668,
       "presolve_differential_match": true,
@@ -42,7 +42,7 @@
       "assignment_mismatches": 0,
       "highs_presolve_on_status": "OPTIMAL",
       "highs_presolve_on_obj": 42181.818181818184,
-      "highs_presolve_on_ms": 0.634,
+      "highs_presolve_on_ms": 0.586,
       "highs_presolve_off_status": "OPTIMAL",
       "highs_presolve_off_obj": 42181.818181818184,
       "presolve_differential_match": true,
@@ -60,7 +60,7 @@
       "assignment_mismatches": 0,
       "highs_presolve_on_status": "OPTIMAL",
       "highs_presolve_on_obj": 3000.0,
-      "highs_presolve_on_ms": 0.673,
+      "highs_presolve_on_ms": 0.728,
       "highs_presolve_off_status": "OPTIMAL",
       "highs_presolve_off_obj": 3000.0,
       "presolve_differential_match": true,
@@ -78,7 +78,7 @@
       "assignment_mismatches": 0,
       "highs_presolve_on_status": "OPTIMAL",
       "highs_presolve_on_obj": 5300.0,
-      "highs_presolve_on_ms": 2.628,
+      "highs_presolve_on_ms": 3.343,
       "highs_presolve_off_status": "OPTIMAL",
       "highs_presolve_off_obj": 5300.0,
       "presolve_differential_match": true,
@@ -96,7 +96,7 @@
       "assignment_mismatches": 0,
       "highs_presolve_on_status": "OPTIMAL",
       "highs_presolve_on_obj": 35000.0,
-      "highs_presolve_on_ms": 1.787,
+      "highs_presolve_on_ms": 1.524,
       "highs_presolve_off_status": "OPTIMAL",
       "highs_presolve_off_obj": 35000.0,
       "presolve_differential_match": true,
@@ -114,7 +114,7 @@
       "assignment_mismatches": 0,
       "highs_presolve_on_status": "OPTIMAL",
       "highs_presolve_on_obj": 23000.0,
-      "highs_presolve_on_ms": 0.68,
+      "highs_presolve_on_ms": 0.617,
       "highs_presolve_off_status": "OPTIMAL",
       "highs_presolve_off_obj": 23000.0,
       "presolve_differential_match": true,
@@ -132,7 +132,7 @@
       "assignment_mismatches": 0,
       "highs_presolve_on_status": "OPTIMAL",
       "highs_presolve_on_obj": 13000.0,
-      "highs_presolve_on_ms": 0.702,
+      "highs_presolve_on_ms": 0.824,
       "highs_presolve_off_status": "OPTIMAL",
       "highs_presolve_off_obj": 13000.0,
       "presolve_differential_match": true,
@@ -150,7 +150,7 @@
       "assignment_mismatches": 0,
       "highs_presolve_on_status": "OPTIMAL",
       "highs_presolve_on_obj": 43500.0,
-      "highs_presolve_on_ms": 12.199,
+      "highs_presolve_on_ms": 14.867,
       "highs_presolve_off_status": "OPTIMAL",
       "highs_presolve_off_obj": 43500.0,
       "presolve_differential_match": true,
@@ -168,7 +168,7 @@
       "assignment_mismatches": 0,
       "highs_presolve_on_status": "OPTIMAL",
       "highs_presolve_on_obj": 91000.0,
-      "highs_presolve_on_ms": 46.738,
+      "highs_presolve_on_ms": 42.444,
       "highs_presolve_off_status": "OPTIMAL",
       "highs_presolve_off_obj": 91000.00000000003,
       "presolve_differential_match": true,
@@ -186,7 +186,7 @@
       "assignment_mismatches": 0,
       "highs_presolve_on_status": "INFEASIBLE",
       "highs_presolve_on_obj": null,
-      "highs_presolve_on_ms": 0.769,
+      "highs_presolve_on_ms": 0.696,
       "highs_presolve_off_status": "INFEASIBLE",
       "highs_presolve_off_obj": null,
       "presolve_differential_match": true,
@@ -204,7 +204,7 @@
       "assignment_mismatches": 0,
       "highs_presolve_on_status": "OPTIMAL",
       "highs_presolve_on_obj": 0.0,
-      "highs_presolve_on_ms": 0.581,
+      "highs_presolve_on_ms": 0.562,
       "highs_presolve_off_status": "OPTIMAL",
       "highs_presolve_off_obj": 0.0,
       "presolve_differential_match": true,
@@ -222,7 +222,7 @@
       "assignment_mismatches": 0,
       "highs_presolve_on_status": "INFEASIBLE",
       "highs_presolve_on_obj": null,
-      "highs_presolve_on_ms": 0.211,
+      "highs_presolve_on_ms": 0.21,
       "highs_presolve_off_status": "INFEASIBLE",
       "highs_presolve_off_obj": null,
       "presolve_differential_match": true,
@@ -242,7 +242,7 @@
       "recomputed_mir_obj_exact": "56000/3",
       "recomputed_psir_obj_exact": "56000/3",
       "violations": [],
-      "total_e2e_ms": 793.49
+      "total_e2e_ms": 478.77
     },
     {
       "case_id": "base_prod_4x3",
@@ -254,7 +254,7 @@
       "recomputed_mir_obj_exact": "464000/11",
       "recomputed_psir_obj_exact": "464000/11",
       "violations": [],
-      "total_e2e_ms": 78.69
+      "total_e2e_ms": 73.3
     },
     {
       "case_id": "base_shift_3x2",
@@ -266,7 +266,7 @@
       "recomputed_mir_obj_exact": "3000",
       "recomputed_psir_obj_exact": "3000",
       "violations": [],
-      "total_e2e_ms": 61.2
+      "total_e2e_ms": 54.33
     },
     {
       "case_id": "base_shift_4x3",
@@ -278,7 +278,7 @@
       "recomputed_mir_obj_exact": "5300",
       "recomputed_psir_obj_exact": "5300",
       "violations": [],
-      "total_e2e_ms": 84.44
+      "total_e2e_ms": 73.78
     },
     {
       "case_id": "base_batch_integer",
@@ -290,7 +290,7 @@
       "recomputed_mir_obj_exact": "35000",
       "recomputed_psir_obj_exact": "35000",
       "violations": [],
-      "total_e2e_ms": 58.98
+      "total_e2e_ms": 51.8
     },
     {
       "case_id": "base_inv_T2",
@@ -302,7 +302,7 @@
       "recomputed_mir_obj_exact": "23000",
       "recomputed_psir_obj_exact": "23000",
       "violations": [],
-      "total_e2e_ms": 98.99
+      "total_e2e_ms": 94.9
     },
     {
       "case_id": "base_inv_T2_open_slot_zero_order",
@@ -314,7 +314,7 @@
       "recomputed_mir_obj_exact": "13000",
       "recomputed_psir_obj_exact": "13000",
       "violations": [],
-      "total_e2e_ms": 97.0
+      "total_e2e_ms": 89.14
     },
     {
       "case_id": "base_inv_T4",
@@ -326,7 +326,7 @@
       "recomputed_mir_obj_exact": "43500",
       "recomputed_psir_obj_exact": "43500",
       "violations": [],
-      "total_e2e_ms": 145.02
+      "total_e2e_ms": 148.75
     },
     {
       "case_id": "base_inv_T8",
@@ -338,7 +338,7 @@
       "recomputed_mir_obj_exact": "91000",
       "recomputed_psir_obj_exact": "91000",
       "violations": [],
-      "total_e2e_ms": 228.5
+      "total_e2e_ms": 223.81
     },
     {
       "case_id": "base_inv_T2_infeasible_vacuous",
@@ -350,7 +350,7 @@
       "recomputed_mir_obj_exact": null,
       "recomputed_psir_obj_exact": null,
       "violations": [],
-      "total_e2e_ms": 88.26
+      "total_e2e_ms": 85.28
     },
     {
       "case_id": "base_epigraph_abs_dev",
@@ -362,7 +362,7 @@
       "recomputed_mir_obj_exact": "0",
       "recomputed_psir_obj_exact": "0",
       "violations": [],
-      "total_e2e_ms": 57.51
+      "total_e2e_ms": 40.16
     }
   ],
   "gate_blocked_controls": [
@@ -432,7 +432,7 @@
       "violations": [
         "constraint:subsequent_balance[P1,P2] (lhs=-2 !eq 0, viol=2.000e+00)",
         "objective_mismatch: solver=23000 vs recomputed=25000 (diff=2.000e+03 > 2.500e-02)",
-        "psir_objective_mismatch: mir=25000 vs psir*scale=23000 (diff=2.000e+03)",
+        "psir_objective_mismatch: kappa*mir=25000 vs psir=23000 (kappa=1, diff=2.000e+03)",
         "observation_mismatch:stock_end_kg[P2] mir=2 vs oracle=0"
       ]
     },

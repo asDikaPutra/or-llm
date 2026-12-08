@@ -729,6 +729,21 @@ def run_adversarial_suite(*, save_path: Path | None = DEFAULT_OUTPUT) -> dict[st
                         if e2e.solution_verification
                         else None
                     ),
+                    "reported_business_objective_exact": (
+                        e2e.solution_verification.reported_business_objective_exact
+                        if e2e.solution_verification
+                        else None
+                    ),
+                    "objective_contract": (
+                        e2e.solution_verification.objective_contract
+                        if e2e.solution_verification
+                        else None
+                    ),
+                    "objective_value_matches_mir": (
+                        e2e.solution_verification.objective_value_matches_mir
+                        if e2e.solution_verification
+                        else None
+                    ),
                     "recomputed_mir_objective_exact": (
                         e2e.solution_verification.recomputed_mir_objective_exact
                         if e2e.solution_verification

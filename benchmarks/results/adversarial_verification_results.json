@@ -20,7 +20,7 @@
     "counterexample_validity_rate": 1.0,
     "solver_gate_bypass_count": 0,
     "psir_hash_immutable": true,
-    "average_verification_runtime_ms": 62.04
+    "average_verification_runtime_ms": 62.65
   },
   "cases": [
     {
@@ -54,7 +54,7 @@
         "all_valid": null,
         "details": {}
       },
-      "runtime_ms": 510.03,
+      "runtime_ms": 515.33,
       "solver_invoked": true,
       "solver_summary": {
         "solver_status": "OPTIMAL",
@@ -65,15 +65,23 @@
         "solver_objective": 2200000.0,
         "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
         "recomputed_psir_objective_exact": "2200000",
+        "reported_business_objective_exact": "2200000",
+        "objective_contract": "preference_only",
+        "objective_value_matches_mir": true,
         "recomputed_mir_objective_exact": "2200000",
         "sol_psir_obj_check": {
           "passed": true,
           "details": {
+            "contract": "preference_only",
             "regime": "deterministic",
             "psir_objective_exact": "2200000",
+            "reported_business_objective_exact": "2200000",
             "unit_scale": "1",
-            "scaled_psir_objective_float": 2200000.0,
-            "mir_objective_float": 2200000.0
+            "scaled_mir_objective_float": 2200000.0,
+            "psir_objective_float": 2200000.0,
+            "mir_objective_float": 2200000.0,
+            "raw_value_diff": 0.0,
+            "objective_value_matches_mir": true
           }
         }
       },
@@ -128,7 +136,7 @@
           }
         }
       },
-      "runtime_ms": 39.42,
+      "runtime_ms": 39.74,
       "solver_invoked": false,
       "solver_summary": null,
       "gate_reasons": [
@@ -182,7 +190,7 @@
           }
         }
       },
-      "runtime_ms": 42.0,
+      "runtime_ms": 39.68,
       "solver_invoked": false,
       "solver_summary": null,
       "gate_reasons": [
@@ -236,7 +244,7 @@
           }
         }
       },
-      "runtime_ms": 39.38,
+      "runtime_ms": 39.63,
       "solver_invoked": false,
       "solver_summary": null,
       "gate_reasons": [
@@ -303,7 +311,7 @@
           }
         }
       },
-      "runtime_ms": 28.25,
+      "runtime_ms": 28.4,
       "solver_invoked": false,
       "solver_summary": null,
       "gate_reasons": [
@@ -357,7 +365,7 @@
           }
         }
       },
-      "runtime_ms": 35.46,
+      "runtime_ms": 35.08,
       "solver_invoked": false,
       "solver_summary": null,
       "gate_reasons": [
@@ -421,7 +429,7 @@
           }
         }
       },
-      "runtime_ms": 40.55,
+      "runtime_ms": 40.45,
       "solver_invoked": false,
       "solver_summary": null,
       "gate_reasons": [
@@ -485,7 +493,7 @@
           }
         }
       },
-      "runtime_ms": 41.17,
+      "runtime_ms": 40.69,
       "solver_invoked": false,
       "solver_summary": null,
       "gate_reasons": [
@@ -539,7 +547,7 @@
           }
         }
       },
-      "runtime_ms": 27.86,
+      "runtime_ms": 27.77,
       "solver_invoked": false,
       "solver_summary": null,
       "gate_reasons": [
@@ -593,7 +601,7 @@
           }
         }
       },
-      "runtime_ms": 40.58,
+      "runtime_ms": 41.7,
       "solver_invoked": false,
       "solver_summary": null,
       "gate_reasons": [
@@ -647,7 +655,7 @@
           }
         }
       },
-      "runtime_ms": 41.58,
+      "runtime_ms": 42.85,
       "solver_invoked": false,
       "solver_summary": null,
       "gate_reasons": [
@@ -711,7 +719,7 @@
           }
         }
       },
-      "runtime_ms": 38.76,
+      "runtime_ms": 38.1,
       "solver_invoked": false,
       "solver_summary": null,
       "gate_reasons": [
@@ -752,7 +760,7 @@
         "all_valid": null,
         "details": {}
       },
-      "runtime_ms": 42.56,
+      "runtime_ms": 41.87,
       "solver_invoked": true,
       "solver_summary": {
         "solver_status": "OPTIMAL",
@@ -763,15 +771,23 @@
         "solver_objective": 2200000.0,
         "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
         "recomputed_psir_objective_exact": "2200000",
+        "reported_business_objective_exact": "2200000",
+        "objective_contract": "preference_only",
+        "objective_value_matches_mir": true,
         "recomputed_mir_objective_exact": "2200000",
         "sol_psir_obj_check": {
           "passed": true,
           "details": {
+            "contract": "preference_only",
             "regime": "deterministic",
             "psir_objective_exact": "2200000",
+            "reported_business_objective_exact": "2200000",
             "unit_scale": "1",
-            "scaled_psir_objective_float": 2200000.0,
-            "mir_objective_float": 2200000.0
+            "scaled_mir_objective_float": 2200000.0,
+            "psir_objective_float": 2200000.0,
+            "mir_objective_float": 2200000.0,
+            "raw_value_diff": 0.0,
+            "objective_value_matches_mir": true
           }
         }
       },
@@ -813,7 +829,7 @@
         "all_valid": null,
         "details": {}
       },
-      "runtime_ms": 40.03,
+      "runtime_ms": 41.24,
       "solver_invoked": true,
       "solver_summary": {
         "solver_status": "OPTIMAL",
@@ -824,15 +840,23 @@
         "solver_objective": 2200000.0,
         "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
         "recomputed_psir_objective_exact": "2200000",
+        "reported_business_objective_exact": "2200000",
+        "objective_contract": "preference_only",
+        "objective_value_matches_mir": true,
         "recomputed_mir_objective_exact": "2200000",
         "sol_psir_obj_check": {
           "passed": true,
           "details": {
+            "contract": "preference_only",
             "regime": "deterministic",
             "psir_objective_exact": "2200000",
+            "reported_business_objective_exact": "2200000",
             "unit_scale": "1",
-            "scaled_psir_objective_float": 2200000.0,
-            "mir_objective_float": 2200000.0
+            "scaled_mir_objective_float": 2200000.0,
+            "psir_objective_float": 2200000.0,
+            "mir_objective_float": 2200000.0,
+            "raw_value_diff": 0.0,
+            "objective_value_matches_mir": true
           }
         }
       },
@@ -874,7 +898,7 @@
         "all_valid": null,
         "details": {}
       },
-      "runtime_ms": 38.83,
+      "runtime_ms": 39.87,
       "solver_invoked": true,
       "solver_summary": {
         "solver_status": "OPTIMAL",
@@ -885,15 +909,23 @@
         "solver_objective": 2200000.0,
         "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
         "recomputed_psir_objective_exact": "2200000",
+        "reported_business_objective_exact": "2200000",
+        "objective_contract": "preference_only",
+        "objective_value_matches_mir": true,
         "recomputed_mir_objective_exact": "2200000",
         "sol_psir_obj_check": {
           "passed": true,
           "details": {
+            "contract": "preference_only",
             "regime": "deterministic",
             "psir_objective_exact": "2200000",
+            "reported_business_objective_exact": "2200000",
             "unit_scale": "1",
-            "scaled_psir_objective_float": 2200000.0,
-            "mir_objective_float": 2200000.0
+            "scaled_mir_objective_float": 2200000.0,
+            "psir_objective_float": 2200000.0,
+            "mir_objective_float": 2200000.0,
+            "raw_value_diff": 0.0,
+            "objective_value_matches_mir": true
           }
         }
       },
@@ -935,7 +967,7 @@
         "all_valid": null,
         "details": {}
       },
-      "runtime_ms": 41.33,
+      "runtime_ms": 43.92,
       "solver_invoked": true,
       "solver_summary": {
         "solver_status": "OPTIMAL",
@@ -946,15 +978,23 @@
         "solver_objective": 2200000.0,
         "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
         "recomputed_psir_objective_exact": "2200000",
+        "reported_business_objective_exact": "2200000",
+        "objective_contract": "preference_only",
+        "objective_value_matches_mir": true,
         "recomputed_mir_objective_exact": "2200000",
         "sol_psir_obj_check": {
           "passed": true,
           "details": {
+            "contract": "preference_only",
             "regime": "deterministic",
             "psir_objective_exact": "2200000",
+            "reported_business_objective_exact": "2200000",
             "unit_scale": "1",
-            "scaled_psir_objective_float": 2200000.0,
-            "mir_objective_float": 2200000.0
+            "scaled_mir_objective_float": 2200000.0,
+            "psir_objective_float": 2200000.0,
+            "mir_objective_float": 2200000.0,
+            "raw_value_diff": 0.0,
+            "objective_value_matches_mir": true
           }
         }
       },
@@ -996,7 +1036,7 @@
         "all_valid": null,
         "details": {}
       },
-      "runtime_ms": 40.64,
+      "runtime_ms": 42.25,
       "solver_invoked": true,
       "solver_summary": {
         "solver_status": "OPTIMAL",
@@ -1005,17 +1045,25 @@
           "x[B]": 20.0
         },
         "solver_objective": 4400000.0,
-        "solution_verification_status": "REJECTED_SOLUTION_MISMATCH",
+        "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
         "recomputed_psir_objective_exact": "2200000",
+        "reported_business_objective_exact": "2200000",
+        "objective_contract": "preference_only",
+        "objective_value_matches_mir": false,
         "recomputed_mir_objective_exact": "4400000",
         "sol_psir_obj_check": {
-          "passed": false,
+          "passed": true,
           "details": {
+            "contract": "preference_only",
             "regime": "deterministic",
             "psir_objective_exact": "2200000",
+            "reported_business_objective_exact": "2200000",
             "unit_scale": "1",
-            "scaled_psir_objective_float": 2200000.0,
-            "mir_objective_float": 4400000.0
+            "scaled_mir_objective_float": 4400000.0,
+            "psir_objective_float": 2200000.0,
+            "mir_objective_float": 4400000.0,
+            "raw_value_diff": 2200000.0,
+            "objective_value_matches_mir": false
           }
         }
       },
@@ -1057,7 +1105,7 @@
         "all_valid": null,
         "details": {}
       },
-      "runtime_ms": 41.27,
+      "runtime_ms": 41.67,
       "solver_invoked": true,
       "solver_summary": {
         "solver_status": "OPTIMAL",
@@ -1066,17 +1114,25 @@
           "x[B]": 20.0
         },
         "solver_objective": 2300000.0,
-        "solution_verification_status": "REJECTED_SOLUTION_MISMATCH",
+        "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
         "recomputed_psir_objective_exact": "2200000",
+        "reported_business_objective_exact": "2200000",
+        "objective_contract": "preference_only",
+        "objective_value_matches_mir": false,
         "recomputed_mir_objective_exact": "2300000",
         "sol_psir_obj_check": {
-          "passed": false,
+          "passed": true,
           "details": {
+            "contract": "preference_only",
             "regime": "deterministic",
             "psir_objective_exact": "2200000",
+            "reported_business_objective_exact": "2200000",
             "unit_scale": "1",
-            "scaled_psir_objective_float": 2200000.0,
-            "mir_objective_float": 2300000.0
+            "scaled_mir_objective_float": 2300000.0,
+            "psir_objective_float": 2200000.0,
+            "mir_objective_float": 2300000.0,
+            "raw_value_diff": 100000.0,
+            "objective_value_matches_mir": false
           }
         }
       },
@@ -1131,7 +1187,7 @@
           }
         }
       },
-      "runtime_ms": 29.26,
+      "runtime_ms": 29.21,
       "solver_invoked": false,
       "solver_summary": null,
       "gate_reasons": [
@@ -1185,7 +1241,7 @@
           }
         }
       },
-      "runtime_ms": 41.82,
+      "runtime_ms": 43.47,
       "solver_invoked": false,
       "solver_summary": null,
       "gate_reasons": [

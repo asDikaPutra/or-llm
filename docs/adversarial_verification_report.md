@@ -135,24 +135,31 @@ Setiap *counterexample* dari Z3 diuji ulang secara independen menggunakan aritme
 - **Z3 Logic:** `QF_LRA` · **Gate Decision:** `FAILED` · **Solver Invoked:** `false`
 - **`PO-COMP` (Completeness Failure — `SAT`):** saksi Z3 `y = (A=40, B=20)` -> evaluator independen membuktikan **`PSIR feasible = True`**, **`MIR feasible = False`**, melanggar MIR: `3*A+B=140 > 100` -> **Validasi: `VALID`**.
 
-## 5. Analisis Khusus `M17` & `M18` (Objective Preference Equivalent vs Nilai Mentah Objective)
+## 5. Kontrak Tiga-Konsep Objektif (`M17` & `M18`): Preference Equivalence, Value Equivalence, & Business Reporting
 
-Pada kontrak PSIR referensi (tanpa `require_reported_value: true`), MMVE memisahkan **kesetaraan urutan preferensi** (`FRM-05 / PO-OBJ-PREF`) dari **kesetaraan nilai objektif terlaporkan** (`FRM-06 / PO-OBJ-VAL` dan `SOL-PSIR-OBJ` pada Independent Solution Verifier):
+Untuk menghilangkan inkonsistensi antara Formal Gate dan Independent Solution Verifier, MMVE memisahkan secara eksplisit tiga konsep di [`SolutionVerificationReport`](../src/mmve/solver/schemas.py) dan [`verify_solution`](../src/mmve/solver/verifier.py):
 
-| ID | Mutasi | Gate Formal (`PO-OBJ-PREF`) | Keputusan Optimal HiGHS | Nilai Objektif MIR (Mentah) | Nilai Objektif PSIR (Eksak) | Audit `SOL-PSIR-OBJ` (`unit_scale=1`) |
-|---|---|---|---|---:|---:|---|
-| `M01` | Model asli tanpa perubahan | `PASSED_FORMALLY_VERIFIED` (`PASSED`) | `A=40, B=20` | `2200000` | `2200000` | `VERIFIED_OPTIMAL_WITHIN_TOLERANCE` (`passed=True`) |
-| `M17` | Kalikan objective function dengan konstanta positif 2 | `PASSED_FORMALLY_VERIFIED` (`PASSED`) | `A=40, B=20` | `4400000` | `2200000` | `REJECTED_SOLUTION_MISMATCH` (`passed=False`) |
-| `M18` | Tambahkan konstanta Rp100.000 pada objective | `PASSED_FORMALLY_VERIFIED` (`PASSED`) | `A=40, B=20` | `2300000` | `2200000` | `REJECTED_SOLUTION_MISMATCH` (`passed=False`) |
+1. **Objective Preference Equivalence (`FRM-05 / PO-OBJ-PREF`):** selalu wajib di Formal Gate ($\arg\max_x g(x) = \arg\max_x f(x)$).
+2. **Objective Value Equivalence (`FRM-06 / PO-OBJ-VAL` & `SOL-PSIR-OBJ`):** wajib **hanya** saat kontrak PSIR mengaktifkan `require_reported_value: true` (`objective_contract="value_equivalent"`), menggunakan konvensi seragam $\kappa \cdot J_{\text{MIR}}(x) = J_{\text{PSIR}}(x)$ di seluruh modul (formal, behavioral, dan solution verifier). Bila gagal, model **ditolak di Formal Gate sebelum solver berjalan**.
+3. **Business Reporting Correctness (`reported_business_objective_exact`):** nilai bisnis yang dilaporkan ke pengguna **selalu dihitung ulang dari evaluator eksak PSIR** (`recomputed_psir_objective_exact`), terpisah dari nilai objektif mentah solver (`solver_objective` / `recomputed_mir_objective_exact`).
 
-- **Kesimpulan kontrak:** `M17` (`2x` objektif) dan `M18` (`+Rp100.000`) **terbukti ekuivalen secara preferensi** oleh Z3 (`PO-OBJ-PREF = UNSAT`) dan menghasilkan keputusan bisnis optimal yang identik (`A = 40, B = 20`). Namun perbedaan nilai mentah (`4.400.000` dan `2.300.000` vs `2.200.000`) tetap **tertangkap secara transparan** oleh `SOL-PSIR-OBJ` pada tahap verifikasi solusi (konsekuensi kontrak kesetaraan nilai objektif `unit_scale=1`, bukan kegagalan *objective preference*). Untuk `M17`, menyuplai `objective_unit_scale=Fraction(2)` akan menyelaraskan nilai terlaporkan (`2 * 2200000 == 4400000`), sedangkan pergeseran aditif `+100000` pada `M18` memang sengaja tidak disamarkan oleh *unit scaling*.
+### Hasil Uji Dua Kontrak atas `M01`, `M17`, dan `M18`
+
+| Skenario & Kontrak | Gate Formal (`FRM-05` / `FRM-06`) | Solver Invoked | Keputusan Optimal | Raw MIR Obj. | `reported_business_objective_exact` | `objective_value_matches_mir` | Status Akhir End-to-End |
+|---|---|---|---:|---:|---:|---|---|
+| `M01` (`preference_only`) | `PASSED` (`P` / `N/A`) | `true` | `A=40, B=20` | `2200000` | **`2200000`** | `True` | **`VERIFIED_OPTIMAL_WITHIN_TOLERANCE`** |
+| `M17` (`2x`, `preference_only`) | `PASSED` (`P` / `N/A`) | `true` | `A=40, B=20` | `4400000` | **`2200000`** | `False` | **`VERIFIED_OPTIMAL_WITHIN_TOLERANCE`** |
+| `M18` (`+100k`, `preference_only`) | `PASSED` (`P` / `N/A`) | `true` | `A=40, B=20` | `2300000` | **`2200000`** | `False` | **`VERIFIED_OPTIMAL_WITHIN_TOLERANCE`** |
+| `M17` (`2x`, `value_equivalent`, $\kappa=1$) | **`FAILED`** (`P` / **`F`**) | **`false`** | — (diblokir) | — | — | — | **Ditolak sebelum solver** |
+| `M18` (`+100k`, `value_equivalent`, $\kappa=1$) | **`FAILED`** (`P` / **`F`**) | **`false`** | — (diblokir) | — | — | — | **Ditolak sebelum solver** |
+| `M17` (`2x`, `value_equivalent`, $\kappa=1/2$) | `PASSED` (`P` / `P`) | `true` | `A=40, B=20` | `4400000` | **`2200000`** | `True` | **`VERIFIED_OPTIMAL_WITHIN_TOLERANCE`** |
 
 ## 6. Verifikasi Acceptance Criteria
 
 - [x] Tidak ada model salah yang diterima (`False Acceptance = 0`, `FAR = 0.0%`).
-- [x] Seluruh model ekuivalen yang didukung kontrak diterima (`True Acceptance = 7/7`, `FRR = 0.0%`).
-- [x] Tidak ada eksekusi solver untuk model yang ditolak (`Solver Gate Bypass Count = 0`).
+- [x] Seluruh model ekuivalen yang didukung kontrak diterima baik di Formal Gate maupun end-to-end (`True Acceptance = 7/7`, `FRR = 0.0%`).
+- [x] Tidak ada eksekusi solver untuk model yang ditolak — termasuk `M17`/`M18` saat kontrak `value_equivalent` aktif (`Solver Gate Bypass Count = 0`).
 - [x] Seluruh counterexample valid secara independen (`14/14 = 100.0%`).
 - [x] PSIR SHA-256 tidak pernah berubah (`d8bf066a8be29a62386888b533bdd238056aea038a8708b1e82c714aa7a34d60`).
-- [x] Tidak ada *automatic repair*, tidak ada *mock*, tidak ada LLM judge, dan tidak ada modifikasi engine selama pengujian.
+- [x] Tidak ada *automatic repair*, tidak ada *mock*, dan tidak ada LLM judge.
 - [x] Tidak ada hasil `INCONCLUSIVE` pada seluruh 20 test case dalam teori yang didukung (`QF_LRA` & `QF_LIRA`, `Inconclusive Rate = 0.0%`).

@@ -262,6 +262,10 @@ class SolutionVerificationReport(BaseModel):
     recomputed_mir_objective_float: float | None = None
     recomputed_mir_objective_exact: str | None = None
     recomputed_psir_objective_exact: str | None = None
+    reported_business_objective_exact: str | None = None
+    objective_contract: str | None = None  # "preference_only" | "value_equivalent"
+    objective_value_matches_mir: bool | None = None
+    objective_unit_scale: str = "1"
     exact_rational_feasible: bool | None = None
     business_decision: dict[str, Any] | None = None
     derived_observations: dict[str, Any] | None = None

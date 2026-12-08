@@ -452,6 +452,9 @@ def verify_solution(
     business_decision: dict[str, Any] | None = None
     derived_observations: dict[str, Any] | None = None
     recomputed_psir_obj_exact: str | None = None
+    reported_business_obj_exact: str | None = None
+    objective_contract: str | None = None
+    value_matches_mir: bool | None = None
 
     if psir is not None and decision_mapping is not None:
         business_decision, cand_obs, map_errors = map_mir_solution_to_business_decision(
@@ -498,52 +501,86 @@ def verify_solution(
                     )
                 )
 
-                # SOL-PSIR-OBJ
+                # SOL-PSIR-OBJ: Align strictly with PSIR objective contract
+                # - "value_equivalent": require_reported_value=True (or epigraph) -> enforce kappa * J_MIR == J_PSIR
+                # - "preference_only":  require_reported_value=False -> accept preference-equivalent MIR while
+                #   authoritatively reporting business objective recomputed from PSIR exact oracle.
                 if oracle_eval.feasible and oracle_eval.objective is not None:
                     recomputed_psir_obj_exact = format_rational(oracle_eval.objective)
-                    scaled_psir_obj = oracle_eval.objective * objective_unit_scale
-                    scaled_psir_f = float(scaled_psir_obj)
+                    reported_business_obj_exact = recomputed_psir_obj_exact
+                    require_val = bool(psir.get("objective", {}).get("require_reported_value", False))
+                    enforce_value_eq = require_val or (objective_regime == "epigraph")
+                    objective_contract = "value_equivalent" if enforce_value_eq else "preference_only"
+
+                    # Consistent across formal/behavioral/solver: kappa * J_MIR == J_PSIR
+                    kappa_f = float(objective_unit_scale)
+                    scaled_mir_f = kappa_f * recomputed_float
+                    psir_f = float(oracle_eval.objective)
                     allowed_obj = max(
                         tol.objective_tol,
-                        tol.relative_objective_tol * max(1.0, abs(scaled_psir_f)),
+                        tol.relative_objective_tol * max(1.0, abs(psir_f)),
                     )
 
                     if objective_regime == "epigraph":
-                        # Under epigraph: at feasible point, min requires mir_obj >= psir_obj (max: mir_obj <= psir_obj);
-                        # at optimal point, they must agree within tolerance.
+                        # Under epigraph: at feasible point, min requires kappa*mir_obj >= psir_obj
+                        # (max: kappa*mir_obj <= psir_obj); at optimal point, they must agree within tolerance.
                         if solver_result.status == SolverStatus.OPTIMAL and not gap_exceeds_accepted:
-                            psir_obj_diff = abs(recomputed_float - scaled_psir_f)
-                            psir_obj_ok = psir_obj_diff <= allowed_obj
+                            psir_obj_diff = abs(scaled_mir_f - psir_f)
+                            value_matches_mir = psir_obj_diff <= allowed_obj
                         else:
                             if instance.objective.sense == "min":
-                                psir_obj_diff = max(0.0, scaled_psir_f - recomputed_float)
+                                psir_obj_diff = max(0.0, psir_f - scaled_mir_f)
                             else:
-                                psir_obj_diff = max(0.0, recomputed_float - scaled_psir_f)
-                            psir_obj_ok = psir_obj_diff <= allowed_obj
+                                psir_obj_diff = max(0.0, scaled_mir_f - psir_f)
+                            value_matches_mir = psir_obj_diff <= allowed_obj
                     else:
-                        psir_obj_diff = abs(recomputed_float - scaled_psir_f)
-                        psir_obj_ok = psir_obj_diff <= allowed_obj
+                        psir_obj_diff = abs(scaled_mir_f - psir_f)
+                        value_matches_mir = psir_obj_diff <= allowed_obj
 
-                    if not psir_obj_ok:
-                        violations.append(
-                            f"psir_objective_mismatch: mir={recomputed_float:.12g} vs "
-                            f"psir*scale={scaled_psir_f:.12g} (diff={psir_obj_diff:.3e})"
-                        )
+                    exact_value_match = (
+                        exact_rational_feasible
+                        and snapped_eval is not None
+                        and (objective_unit_scale * snapped_eval.objective == oracle_eval.objective)
+                    )
+
+                    if enforce_value_eq:
+                        psir_obj_ok = value_matches_mir
+                        if not psir_obj_ok:
+                            violations.append(
+                                f"psir_objective_mismatch: kappa*mir={scaled_mir_f:.12g} vs "
+                                f"psir={psir_f:.12g} (kappa={format_rational(objective_unit_scale)}, "
+                                f"diff={psir_obj_diff:.3e})"
+                            )
+                    else:
+                        # Preference-only contract: MIR was formally proved preference-equivalent (PO-OBJ-PREF);
+                        # do NOT reject on raw objective transform (e.g. a*f(x)+b), and report authoritative PSIR value.
+                        psir_obj_ok = True
+                        if not value_matches_mir:
+                            raw_mir_disp = recomputed_mir_obj_exact if recomputed_mir_obj_exact is not None else f"{recomputed_float:.12g}"
+                            caveats.append(
+                                f"Objective contract is 'preference_only': MIR optimized a preference-equivalent "
+                                f"raw objective ({raw_mir_disp} vs PSIR "
+                                f"{recomputed_psir_obj_exact}); authoritative business objective is reported from PSIR "
+                                f"({reported_business_obj_exact})."
+                            )
+
                     checks.append(
                         SolutionCheckItem(
                             check_id="SOL-PSIR-OBJ",
                             passed=psir_obj_ok,
-                            max_violation=psir_obj_diff,
-                            exact_zero_violation=(
-                                exact_rational_feasible
-                                and snapped_eval.objective == scaled_psir_obj
-                            ),
+                            max_violation=psir_obj_diff if enforce_value_eq else 0.0,
+                            exact_zero_violation=exact_value_match if enforce_value_eq else True,
                             details={
+                                "contract": objective_contract,
                                 "regime": objective_regime,
                                 "psir_objective_exact": recomputed_psir_obj_exact,
+                                "reported_business_objective_exact": reported_business_obj_exact,
                                 "unit_scale": format_rational(objective_unit_scale),
-                                "scaled_psir_objective_float": scaled_psir_f,
+                                "scaled_mir_objective_float": scaled_mir_f,
+                                "psir_objective_float": psir_f,
                                 "mir_objective_float": recomputed_float,
+                                "raw_value_diff": psir_obj_diff,
+                                "objective_value_matches_mir": value_matches_mir,
                             },
                         )
                     )
@@ -610,6 +647,10 @@ def verify_solution(
         recomputed_mir_objective_float=recomputed_float,
         recomputed_mir_objective_exact=recomputed_mir_obj_exact,
         recomputed_psir_objective_exact=recomputed_psir_obj_exact,
+        reported_business_objective_exact=reported_business_obj_exact,
+        objective_contract=objective_contract,
+        objective_value_matches_mir=value_matches_mir,
+        objective_unit_scale=format_rational(objective_unit_scale),
         exact_rational_feasible=exact_rational_feasible,
         business_decision=business_decision,
         derived_observations=derived_observations,

@@ -33,7 +33,6 @@ from mmve.llm.schemas import (
     PipelineOutcomeStatus,
     PipelineResult,
 )
-from mmve.solver.pipeline import solve_verified_llm_result
 from mmve.solver.schemas import EndToEndSolveResult, SolutionTolerances, SolverOptions
 
 
@@ -243,6 +242,8 @@ class ModelGenerationEngine:
         solution_tolerances: SolutionTolerances | None = None,
     ) -> tuple[MultiCandidateGenerationResult, EndToEndSolveResult | None]:
         """Full pipeline: Pattern-guided multi-candidate generation -> MMVE Gate -> HiGHS -> Solution Verifier."""
+        from mmve.solver.pipeline import solve_verified_llm_result
+
         gen_res = self.generate_verified_model(
             confirmed_psir,
             max_repairs=max_repairs,
