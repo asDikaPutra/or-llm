@@ -46,3 +46,12 @@ def test_cli_llm_solve_mock_provider(capsys) -> None:
     out = json.loads(capsys.readouterr().out)
     assert out["llm_pipeline"]["status"] == "VERIFIED"
     assert out["end_to_end_solve"]["solution_verification"]["status"] == "VERIFIED_OPTIMAL_WITHIN_TOLERANCE"
+
+
+def test_cli_demo_declarative_knapsack(capsys) -> None:
+    rc = main(["demo", "--scenario", "knapsack", "--json"])
+    assert rc == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["scenario"] == "knapsack"
+    assert payload["llm_pipeline"]["status"] == "VERIFIED"
+    assert payload["end_to_end_solve"]["solution_verification"]["recomputed_psir_objective_exact"] == "90"

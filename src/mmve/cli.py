@@ -222,6 +222,138 @@ def _run_demo_scenario(scenario: str, *, as_json: bool = False) -> dict[str, Any
             ]
         )
         title = "DEMO 4 (Safety Gate — Unrecoverable Fault): LLM Gagal Memperbaiki -> Diblokir & Escalate Human Review"
+    elif scenario == "knapsack":
+        # Brand-new 0-1 Knapsack domain using contract="declarative" (ZERO custom Python oracle!)
+        knapsack_psir = {
+            "problem_spec_version": "0.1.0",
+            "problem_id": "knapsack_01_demo",
+            "revision": 1,
+            "contract": "declarative",
+            "scope": {"instance_id": "knapsack_3items", "mode": "fixed_instance", "description": "Pemilihan 3 item biner kapasitas 5 kg.", "exclusions": []},
+            "baseline": {"status": "draft"},
+            "sources": [{"id": "src1", "kind": "demo", "document": "cli_demo"}],
+            "assumptions": [{"id": "K-A1", "statement": "Setiap item dipilih 0 atau 1 kali.", "status": "confirmed", "source_ids": ["src1"]}],
+            "open_questions": [],
+            "data": {
+                "items": ["I1", "I2", "I3"],
+                "weight_kg": {"I1": "2", "I2": "3", "I3": "4"},
+                "value_idr": {"I1": "40", "I2": "50", "I3": "70"},
+                "max_weight_kg": "5",
+            },
+            "data_provenance": [
+                {"pointer": "/data/items", "source_id": "src1", "transformation": "direct"},
+                {"pointer": "/data/weight_kg", "source_id": "src1", "transformation": "direct"},
+                {"pointer": "/data/value_idr", "source_id": "src1", "transformation": "direct"},
+                {"pointer": "/data/max_weight_kg", "source_id": "src1", "transformation": "direct"},
+            ],
+            "decision_space": [
+                {"id": "pick", "shape": "total_map", "value_type": "real", "unit": "one", "axes": ["/data/items"]}
+            ],
+            "observations": [],
+            "requirements": [
+                {
+                    "id": "K-BIN",
+                    "rule": "binary_pick",
+                    "statement": "Setiap item dipilih 0 atau 1.",
+                    "source_ids": ["src1"],
+                    "predicate": {
+                        "op": "forall",
+                        "for_each": [{"var": "i", "in": "/data/items"}],
+                        "body": {"op": "is_binary", "arg": {"op": "decision", "field": "pick", "keys": [{"var": "i"}]}},
+                    },
+                },
+                {
+                    "id": "K-WEIGHT",
+                    "rule": "weight_limit",
+                    "statement": "Total berat item terpilih <= 5 kg.",
+                    "source_ids": ["src1"],
+                    "predicate": {
+                        "op": "le",
+                        "left": {
+                            "op": "sum",
+                            "for_each": [{"var": "i", "in": "/data/items"}],
+                            "body": {
+                                "op": "mul",
+                                "left": {"op": "data", "pointer": "/data/weight_kg", "keys": [{"var": "i"}]},
+                                "right": {"op": "decision", "field": "pick", "keys": [{"var": "i"}]},
+                            },
+                        },
+                        "right": {"op": "data", "pointer": "/data/max_weight_kg"},
+                    },
+                },
+            ],
+            "objective": {
+                "id": "K-VALUE",
+                "direction": "max",
+                "unit": "idr",
+                "statement": "Maksimalkan total nilai item terpilih.",
+                "source_ids": ["src1"],
+                "expression": {
+                    "op": "sum",
+                    "for_each": [{"var": "i", "in": "/data/items"}],
+                    "body": {
+                        "op": "mul",
+                        "left": {"op": "data", "pointer": "/data/value_idr", "keys": [{"var": "i"}]},
+                        "right": {"op": "decision", "field": "pick", "keys": [{"var": "i"}]},
+                    },
+                },
+            },
+        }
+        knapsack_mir = {
+            "mir_version": "0.1.0",
+            "model_id": "knapsack_01_mir",
+            "base_units": ["kg", "idr"],
+            "sets": [{"id": "items", "members": ["I1", "I2", "I3"]}],
+            "parameters": [
+                {"id": "w", "for_each": [{"set": "items", "as": ["i"]}], "unit": {"kg": 1}, "values": [{"key": ["I1"], "value": "2"}, {"key": ["I2"], "value": "3"}, {"key": ["I3"], "value": "4"}]},
+                {"id": "v", "for_each": [{"set": "items", "as": ["i"]}], "unit": {"idr": 1}, "values": [{"key": ["I1"], "value": "40"}, {"key": ["I2"], "value": "50"}, {"key": ["I3"], "value": "70"}]},
+                {"id": "W", "for_each": [], "unit": {"kg": 1}, "values": [{"key": [], "value": "5"}]},
+            ],
+            "variables": [{"id": "x", "for_each": [{"set": "items", "as": ["i"]}], "unit": {}, "domain": "binary"}],
+            "constraints": [
+                {
+                    "id": "cap",
+                    "for_each": [],
+                    "relation": "le",
+                    "left": {
+                        "op": "sum",
+                        "over": {"set": "items", "as": ["i"]},
+                        "body": {
+                            "op": "mul",
+                            "left": {"op": "parameter", "id": "w", "indices": [{"index": "i"}]},
+                            "right": {"op": "variable", "id": "x", "indices": [{"index": "i"}]},
+                        },
+                    },
+                    "right": {"op": "parameter", "id": "W", "indices": []},
+                }
+            ],
+            "objective": {
+                "id": "total_val",
+                "sense": "max",
+                "expression": {
+                    "op": "sum",
+                    "over": {"set": "items", "as": ["i"]},
+                    "body": {
+                        "op": "mul",
+                        "left": {"op": "parameter", "id": "v", "indices": [{"index": "i"}]},
+                        "right": {"op": "variable", "id": "x", "indices": [{"index": "i"}]},
+                    },
+                },
+            },
+        }
+        knapsack_mapping = [{"field": "pick", "variable": "x", "mode": "direct"}]
+        prof = {"checks": None, "cases": None, "preferences": None}
+        confirmed_psir, psir_sha = confirm_psir(knapsack_psir, authority="demo_user")
+        bad_mir = copy.deepcopy(knapsack_mir)
+        bad_mir["constraints"][0]["relation"] = "ge"  # LLM flips capacity <= to >=
+
+        model = ScriptedChatModel(
+            responses=[
+                json.dumps({"mir": bad_mir, "decision_mapping": knapsack_mapping, "rationale": "Draft 1 (tanda kapasitas terbalik >=)"}),
+                json.dumps({"mir": knapsack_mir, "decision_mapping": knapsack_mapping, "rationale": "Draft 2 (diperbaiki ke <=)"}),
+            ]
+        )
+        title = "DEMO 5 (Declarative PSIR — 0-1 Knapsack, Zero Custom Oracle): LLM Salah Tanda -> Repair -> HiGHS"
     else:
         raise ValueError(f"Unknown demo scenario: {scenario!r}")
 
@@ -247,7 +379,7 @@ def _run_demo_scenario(scenario: str, *, as_json: bool = False) -> dict[str, Any
 
     if not as_json:
         _print_rule(title)
-        print(f"  PSIR Baseline  : {confirmed_psir['problem_id']} (rev={confirmed_psir['revision']}, status=confirmed, sha256={psir_sha[:16]}...)")
+        print(f"  PSIR Baseline  : {confirmed_psir['problem_id']} (rev={confirmed_psir['revision']}, contract={confirmed_psir['contract']}, sha256={psir_sha[:16]}...)")
         print(f"  LLM Trajectory : {llm_res.attempts_used} attempt(s) -> pipeline_status={llm_res.status.value}")
         for h in llm_res.history:
             print(
@@ -264,7 +396,11 @@ def _run_demo_scenario(scenario: str, *, as_json: bool = False) -> dict[str, Any
 
 
 def _cmd_demo(args: argparse.Namespace) -> int:
-    scenarios = ["production", "shift", "inventory", "blocked"] if args.scenario == "all" else [args.scenario]
+    scenarios = (
+        ["production", "shift", "inventory", "knapsack", "blocked"]
+        if args.scenario == "all"
+        else [args.scenario]
+    )
     outputs = [_run_demo_scenario(s, as_json=args.json) for s in scenarios]
     if args.json:
         print(json.dumps(outputs if len(outputs) > 1 else outputs[0], indent=2))
@@ -406,7 +542,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_demo = sub.add_parser("demo", help="Run offline end-to-end demo (LLM fault -> MMVE repair -> HiGHS -> Solution Verifier)")
     p_demo.add_argument(
         "--scenario",
-        choices=["production", "shift", "inventory", "blocked", "all"],
+        choices=["production", "shift", "inventory", "knapsack", "blocked", "all"],
         default="all",
         help="Demo scenario to run (default: all)",
     )

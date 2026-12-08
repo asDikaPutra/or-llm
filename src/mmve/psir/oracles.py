@@ -196,16 +196,21 @@ def is_psir_confirmed(psir: dict[str, Any]) -> bool:
 
 
 def evaluate_psir_decision(psir: dict[str, Any], decision: dict[str, Any]) -> OracleEvaluation:
-    """Evaluate a business decision against a confirmed PSIR using its registered oracle."""
+    """Evaluate a business decision against a confirmed PSIR using its registered or declarative oracle."""
     if not is_psir_confirmed(psir):
         raise UnconfirmedSpecificationError(
             "Specification has unconfirmed baseline, proposed assumption, or open question"
         )
     contract = psir["contract"]
-    if contract not in ORACLE_REGISTRY:
+    if contract == "declarative":
+        from mmve.psir.declarative import evaluate_declarative_psir_raw
+
+        rule_checks, objective, observations = evaluate_declarative_psir_raw(psir, decision)
+    elif contract in ORACLE_REGISTRY:
+        rule_checks, objective, observations = ORACLE_REGISTRY[contract](psir["data"], decision)
+    else:
         raise UnsupportedContractError(f"Unsupported PSIR contract: {contract!r}")
 
-    rule_checks, objective, observations = ORACLE_REGISTRY[contract](psir["data"], decision)
     violations = [
         req["id"]
         for req in psir["requirements"]

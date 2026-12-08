@@ -95,16 +95,27 @@ def generate_candidate_bundle(
     *,
     feedback: RepairFeedback | None = None,
     previous_mir: dict[str, Any] | None = None,
+    strategy_hint: str = "",
 ) -> tuple[CandidateBundle | None, str | None]:
     """Invoke a LangChain BaseChatModel to generate or repair a structured MIR CandidateBundle.
 
+    Automatically injects relevant verified MIR 0.1.0 modeling patterns on initial generation.
     Strictly parses JSON without duplicate keys and validates against CandidateBundle.
     Never executes arbitrary code emitted by the LLM.
     """
+    from mmve.llm.patterns import format_patterns_for_prompt, select_relevant_patterns
+
     psir_json = json.dumps(psir, indent=2, sort_keys=True)
     if feedback is None:
+        patterns = select_relevant_patterns(psir)
         chain = GENERATION_PROMPT | chat_model
-        response = chain.invoke({"psir_json": psir_json})
+        response = chain.invoke(
+            {
+                "psir_json": psir_json,
+                "pattern_guidance": format_patterns_for_prompt(patterns),
+                "strategy_hint": strategy_hint or "Standard direct/tight formulation.",
+            }
+        )
     else:
         chain = REPAIR_PROMPT | chat_model
         response = chain.invoke(

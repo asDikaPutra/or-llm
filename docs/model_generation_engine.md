@@ -1,0 +1,43 @@
+# Fase 10 — Declarative PSIR Rule Engine & General-Purpose Model Generation Engine
+
+Dokumen ini mendokumentasikan **Fase 10**, yang mengangkat MMVE dari verifikasi kontrak domain terdaftar menjadi **Model Generation Engine generik** untuk sembarang masalah LP, IP, dan MILP deterministik dalam cakupan matematika yang disetujui — tanpa menulis fungsi oracle atau SMT encoder Python manual per domain.
+
+## 1. Masalah yang Diselesaikan di Fase 10
+
+Hingga Fase 9, setiap domain baru membutuhkan pendaftaran oracle prosedural di [`ORACLE_REGISTRY`](../src/mmve/psir/oracles.py) dan encoder SMT di [`PSIR_SMT_ENCODERS`](../src/mmve/formal/smt_encoder.py). Fase 10 menambahkan dua fondasi baru:
+
+1. **Declarative PSIR Rule DSL ([`src/mmve/psir/declarative.py`](../src/mmve/psir/declarative.py)):**
+   - Menggunakan `"contract": "declarative"` sehingga aturan bisnis (`requirements[].predicate`), observasi turunan (`observations[].definition`), dan objektif (`objective.expression`) dinyatakan secara deklaratif pada ruang keputusan bisnis.
+   - Mempertahankan prinsip *anti-tautology*: PSIR deklaratif mendukung konstruksi logika bisnis tingkat tinggi (`implies`, `is_binary`, `is_int`, `in_allowed`, `abs`, rekurensi `prev_obs`) yang **tidak** tersedia langsung di MIR, sehingga generator tetap harus merumuskan linearisasi MILP/epigraph yang sah di MIR.
+   - Dari satu PSIR deklaratif yang tervalidasi, mesin menurunkan secara otomatis dan terpisah:
+     - **Static Validator (`validate_declarative_psir`):** dijalankan oleh `PRE-03`; menolak konstruksi nonlinear (`decision * decision`), pembagian oleh variabel, atau operator tidak didukung secara *fail-safe* (`INCONCLUSIVE`).
+     - **Exact-Rational Procedural Evaluator (`evaluate_declarative_psir_raw`):** evaluasi eksak dengan `fractions.Fraction` tanpa `exec()`/`eval()`.
+     - **SMT-LIB 2.x Encoder (`encode_declarative_psir_smt`):** terdaftar otomatis di `PSIR_SMT_ENCODERS["declarative"]` untuk bukti formal `PO-SOUND`, `PO-COMP`, `PO-OBJ-*`, dan `PO-OBS`.
+
+2. **Enhanced Model Generation Engine ([`src/mmve/llm/model_gen_engine.py`](../src/mmve/llm/model_gen_engine.py) & [`src/mmve/llm/patterns.py`](../src/mmve/llm/patterns.py)):**
+   - **Verified MIR Modeling Pattern Library (`PATTERN_LIBRARY`):** 7 pola formulasi MIR 0.1.0 terverifikasi (`LP-RESOURCE-ALLOC`, `IP-BINARY-SPARSE-SUPPORT`, `MILP-BIGM-ACTIVATION`, `MILP-STATE-RECURRENCE`, `LP-TRANSPORTATION-FLOW`, `IP-KNAPSACK-SELECTION`, `LP-EPIGRAPH-ABS`) dengan pemilih deterministik [`select_relevant_patterns`](../src/mmve/llm/patterns.py) yang menyuntikkan panduan pola relevan ke `GENERATION_PROMPT`.
+   - **Clarification & Baseline Lock Workflow:** [`ModelGenerationEngine`](../src/mmve/llm/model_gen_engine.py) menyediakan `extract_requirements` (default `contract_hint="declarative"`, selalu memaksa `status="draft"`), `inspect_clarifications`, dan `apply_clarifications_and_confirm` (kunci SHA-256).
+   - **Multi-Candidate Verified Generation:** `generate_verified_model(..., num_candidates=k, max_repairs=r)` mencoba beberapa lintasan kandidat + *bounded repair loop* LangGraph, dan **hanya** menerima kandidat pertama yang lulus `GateDecision.PASSED_FORMALLY_VERIFIED`, lalu menyambung langsung ke HiGHS & *Independent Solution Verifier* melalui `generate_verify_and_solve`.
+
+## 2. Ringkasan Grammar Declarative PSIR DSL
+
+| Kategori | Operator yang Didukung |
+|---|---|
+| **Numeric (`expr`)** | `const`, `data` (JSON pointer + keys), `decision` (field + keys), `obs` (id + keys), `prev_obs`, `add`, `sub`, `neg`, `mul` (wajib linear), `div` (pembagi konstan tak-nol), `abs`, `sum` (`for_each` + opsional `where`) |
+| **Predicate (`predicate`)** | `forall` (`for_each` + opsional `where`), `and`, `or`, `not`, `implies`, `le`, `ge`, `eq`, `lt`, `gt`, `is_binary`, `is_int`, `in_allowed` |
+| **Data Filter (`where`)** | `in_allowed`, `not`, `and`, `or`, `eq_str` |
+| **Observation (`definition`)** | Non-rekursif (`for_each` + `expr`) atau rekurensi berurutan (`for_each` + `initial` + `recurrence` memakai `prev_obs`) |
+
+## 3. Verifikasi & Domain Baru Tanpa Kode Oracle Kustom
+
+Teruji di [`tests/test_declarative_and_model_gen.py`](../tests/test_declarative_and_model_gen.py) dan demo CLI `mmve demo --scenario knapsack`:
+
+- **0-1 Knapsack (IP, domain baru):** `contract="declarative"`, lulus verifikasi formal -> HiGHS optimal `90` (`I1=1, I2=1, I3=0`) -> lulus *Independent Solution Verifier*; mutasi relaksasi biner & pembalikan tanda kapasitas tertangkap formal dan diblokir sebelum solver.
+- **2D Transportation Network (LP `sparse_tuple`, domain baru):** `contract="declarative"`, lulus verifikasi formal -> HiGHS optimal `74` -> lulus *Independent Solution Verifier*; mutasi pembalikan kendala permintaan tertangkap formal.
+- **Declarative Inventory MILP (`implies` + rekurensi `prev_obs`):** mereproduksi verifikasi formal penuh atas fixture [`inventory.json`](../fixtures/mir/valid/inventory.json), optimal eksak `23000`, serta verifikasi observasi turunan `stock_end_kg = {P1: 0, P2: 0}`.
+- **Fail-safe Nonlinear Control:** ekspresi `decision * decision` ditolak di `PRE-03` (`DECL_NONLINEAR`) -> gate `INCONCLUSIVE`.
+- **Multi-Candidate `ModelGenerationEngine`:** ekstraksi draf -> deteksi & resolusi `open_questions` + `assumptions` -> seleksi pola otomatis `IP-KNAPSACK-SELECTION` -> Kandidat #1 gagal repair, Kandidat #2 lulus MMVE Gate -> HiGHS optimal `90` terverifikasi.
+
+## 4. Kapan Perlu Mengembangkan API (mis. FastAPI)?
+
+Seluruh kontrak MMVE (`VerificationReport`, `PipelineResult`, `EndToEndSolveResult`, `MultiCandidateGenerationResult`, `ClarificationReport`) sudah berbentuk **Pydantic v2** sehingga siap dibungkus sebagai **thin HTTP service layer** menggunakan **FastAPI** kapan pun dibutuhkan (mis. untuk frontend web, integrasi ERP/WMS, atau antrean *background job* penyelesaian MILP besar). Inti `mmve` tetap dipisahkan dari framework web agar pengujian matematis, CLI, dan library Python tetap ringan dan deterministik.

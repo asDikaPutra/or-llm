@@ -10,8 +10,8 @@ Fokus saat ini adalah riset fondasi matematis, representasi perantara (IR), dan 
 
 ## Status Proyek & Cakupan
 
-- **Status saat ini:** **Fase 1–9** telah selesai — mulai dari fondasi metamodel, MIR 0.1.0, PSIR, formalisasi kebenaran, metodologi verifikasi, implementasi library **MMVE (`src/mmve/`)**, **evaluasi benchmark 44 kasus** ([docs/evaluation_report.md](docs/evaluation_report.md)), **integrasi LLM berbasis LangChain & LangGraph** (`src/mmve/llm/`, [docs/llm_integration.md](docs/llm_integration.md)), hingga **compiler deterministik, adapter HiGHS (`highspy`), dan *independent solution verifier*** (`src/mmve/solver/`, [docs/compiler_and_solver.md](docs/compiler_and_solver.md)).
-- **Teknologi MMVE (disetujui hingga Fase 9):** Python 3.12, `jsonschema` (Draft 2020-12), `pydantic` v2, `z3-solver` (subproses OS terisolasi persisten), `langchain-core`, `langgraph`, `highspy` (HiGHS langsung), dan `pytest`.
+- **Status saat ini:** **Fase 1–10** telah selesai — mulai dari fondasi metamodel, MIR 0.1.0, PSIR, formalisasi kebenaran, metodologi verifikasi, library **MMVE (`src/mmve/`)**, benchmark 44 kasus ([docs/evaluation_report.md](docs/evaluation_report.md)), integrasi LLM LangChain & LangGraph ([docs/llm_integration.md](docs/llm_integration.md)), compiler deterministik & HiGHS ([docs/compiler_and_solver.md](docs/compiler_and_solver.md)), hingga **Declarative PSIR Rule Engine, `ModelGenerationEngine`, dan CLI `mmve`** ([docs/model_generation_engine.md](docs/model_generation_engine.md)).
+- **Teknologi MMVE (disetujui hingga Fase 10):** Python 3.12, `jsonschema` (Draft 2020-12), `pydantic` v2, `z3-solver` (subproses OS terisolasi persisten), `langchain-core`, `langgraph`, `highspy` (HiGHS langsung), dan `pytest`.
 - **Cakupan matematika awal (disetujui):**
   - Kelas model: **LP**, **IP** (termasuk biner), dan **MILP** deterministik.
   - Satu fungsi objektif skalar (`min` atau `max`).
@@ -57,7 +57,7 @@ flowchart TD
 ├── PROJECT_CONTEXT.md                     # Visi, keputusan, prinsip desain, dan batas jaminan
 ├── ROADMAP.md                             # Peta jalan riset & pengembangan Fase 1–9
 ├── src/mmve/                              # Fase 6, 8 & 9: MMVE core, mmve.llm, dan mmve.solver (HiGHS)
-├── tests/                                 # Suite automated tests (63 uji: fixture, mutasi, formal, LLM, solver, CLI)
+├── tests/                                 # Suite automated tests (69 uji: fixture, mutasi, formal, LLM, solver, CLI, deklaratif)
 ├── benchmarks/                            # Fase 7–9: Benchmark suite lintas domain, runner, & hasil terukur
 │   ├── suite.py                           # 44 kasus (LP, IP biner/umum, MILP, Epigraph, MUT-01..14, kontrol)
 │   ├── run_evaluation.py                  # Runner evaluasi MMVE Fase 7
@@ -75,7 +75,8 @@ flowchart TD
 │   ├── api_reference.md                   # Fase 6: Dokumentasi API library mmve
 │   ├── evaluation_report.md               # Fase 7: Laporan evaluasi empiris & analisis keterbatasan
 │   ├── llm_integration.md                 # Fase 8: Arsitektur LangChain/LangGraph & evaluasi LLM
-│   └── compiler_and_solver.md             # Fase 9: Compiler deterministik, HiGHS, & solution verifier
+│   ├── compiler_and_solver.md             # Fase 9: Compiler deterministik, HiGHS, & solution verifier
+│   └── model_generation_engine.md         # Fase 10: Declarative PSIR Rule DSL & ModelGenerationEngine
 ├── schemas/
 │   └── mir/
 │       └── 0.1.0.schema.json              # JSON Schema Draft 2020-12 untuk MIR 0.1.0
@@ -104,7 +105,7 @@ pip install -e ".[dev]"
 
 # Demo end-to-end offline (tanpa API key): LLM fault -> MMVE repair -> HiGHS -> Solution Verifier
 mmve demo
-mmve demo --scenario inventory
+mmve demo --scenario knapsack    # Domain baru 0-1 Knapsack (Declarative PSIR, zero custom oracle!)
 
 # Verifikasi atau solve profil bawaan / file sendiri
 mmve verify --profile production_fixed
@@ -120,7 +121,7 @@ mmve llm-solve --profile production_fixed --provider gemini
 pytest -v
 ```
 
-Detail API tersedia di [docs/api_reference.md](docs/api_reference.md), integrasi LangChain/LangGraph di [docs/llm_integration.md](docs/llm_integration.md), dan compiler/solver HiGHS di [docs/compiler_and_solver.md](docs/compiler_and_solver.md).
+Detail API tersedia di [docs/api_reference.md](docs/api_reference.md), integrasi LangChain/LangGraph di [docs/llm_integration.md](docs/llm_integration.md), compiler/solver HiGHS di [docs/compiler_and_solver.md](docs/compiler_and_solver.md), dan Declarative PSIR + Model Generation Engine di [docs/model_generation_engine.md](docs/model_generation_engine.md).
 
 ### 3. Reproduksi Benchmark Evaluasi (Fase 7–9)
 
@@ -159,6 +160,7 @@ Detail acceptance gate tiap fase tersedia di [ROADMAP.md](ROADMAP.md).
 - [x] **Fase 7 — Engine Evaluation:** Benchmark lintas domain 44 kasus (14 operator mutasi + 6 kontrol ekuivalen + 5 kontrol `INCONCLUSIVE`) dan [laporan evaluasi reproducible](docs/evaluation_report.md).
 - [x] **Fase 8 — LLM Integration:** Ekstraksi kebutuhan & konfirmasi PSIR, generator MIR terstruktur berbasis LangChain, *bounded repair loop* & human review berbasis LangGraph, serta evaluasi dengan vs tanpa verifier ([docs/llm_integration.md](docs/llm_integration.md)).
 - [x] **Fase 9 — Compiler, Solver & Solution Verification:** Compiler deterministik, adapter HiGHS (`highspy`), pemeriksaan solusi independen, *differential testing*, dan pipeline end-to-end ([docs/compiler_and_solver.md](docs/compiler_and_solver.md)).
+- [x] **Fase 10 — Declarative PSIR Rule Engine & Model Generation Engine:** Declarative PSIR DSL (`contract="declarative"`), pustaka pola MIR 0.1.0, `ModelGenerationEngine` (*clarification* + *multi-candidate verified generation*), dan CLI `mmve` ([docs/model_generation_engine.md](docs/model_generation_engine.md)).
 
 ---
 
@@ -175,7 +177,7 @@ Detail acceptance gate tiap fase tersedia di [ROADMAP.md](ROADMAP.md).
 
 ## Urutan Baca yang Disarankan
 
-Untuk memahami keseluruhan arsitektur MMVE dari fondasi hingga eksekusi solver, baca dokumen secara berurutan:
+Untuk memahami keseluruhan arsitektur MMVE dari fondasi hingga eksekusi solver dan model generation engine, baca dokumen secara berurutan:
 
 1. [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md)
 2. [ROADMAP.md](ROADMAP.md)
@@ -184,4 +186,4 @@ Untuk memahami keseluruhan arsitektur MMVE dari fondasi hingga eksekusi solver, 
 5. [docs/problem_specification.md](docs/problem_specification.md)
 6. [docs/mathematical_correctness.md](docs/mathematical_correctness.md)
 7. [docs/verification_rule_catalog.md](docs/verification_rule_catalog.md), [docs/formal_verification_protocol.md](docs/formal_verification_protocol.md), dan [docs/test_strategy.md](docs/test_strategy.md)
-8. [docs/api_reference.md](docs/api_reference.md), [docs/evaluation_report.md](docs/evaluation_report.md), [docs/llm_integration.md](docs/llm_integration.md), dan [docs/compiler_and_solver.md](docs/compiler_and_solver.md)
+8. [docs/api_reference.md](docs/api_reference.md), [docs/evaluation_report.md](docs/evaluation_report.md), [docs/llm_integration.md](docs/llm_integration.md), [docs/compiler_and_solver.md](docs/compiler_and_solver.md), dan [docs/model_generation_engine.md](docs/model_generation_engine.md)

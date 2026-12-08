@@ -14,6 +14,7 @@ Strict rules:
 2. ALWAYS set "baseline": {{"status": "draft"}}. Never self-confirm a specification.
 3. Any ambiguity, missing assumption, or unconfirmed interpretation MUST be listed in "open_questions" with "status": "open" and/or in "assumptions" with "status": "proposed".
 4. Represent every numeric parameter as an exact rational string ("0", "5", "5/2", "-3"), never floats.
+5. For any general or new LP/IP/MILP problem, set "contract": "declarative" and express each requirement with a "predicate" AST (ops: forall, and, or, not, implies, le, ge, eq, lt, gt, is_binary, is_int, in_allowed) and "objective.expression" AST (ops: const, data, decision, obs, prev_obs, add, sub, neg, mul, div, abs, sum) strictly affine in decision variables.
 """
 
 EXTRACTION_PROMPT = ChatPromptTemplate.from_messages(
@@ -21,7 +22,7 @@ EXTRACTION_PROMPT = ChatPromptTemplate.from_messages(
         ("system", EXTRACTION_SYSTEM_PROMPT),
         (
             "human",
-            "Contract hint (optional): {contract_hint}\n\n"
+            "Contract hint (optional, default 'declarative'): {contract_hint}\n\n"
             "User requirements:\n{user_requirements}\n\n"
             "Return the draft PSIR 0.1.0 JSON object.",
         ),
@@ -49,6 +50,8 @@ GENERATION_PROMPT = ChatPromptTemplate.from_messages(
         (
             "human",
             "Confirmed PSIR 0.1.0:\n{psir_json}\n\n"
+            "Relevant verified MIR 0.1.0 modeling patterns:\n{pattern_guidance}\n\n"
+            "Formulation strategy hint (optional): {strategy_hint}\n\n"
             "Generate the structured JSON bundle containing 'mir' and 'decision_mapping'.",
         ),
     ]

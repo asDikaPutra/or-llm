@@ -94,12 +94,22 @@ Output: paket [mmve.solver](src/mmve/solver/__init__.py) (compiler deterministik
 
 Acceptance gate: model yang dikompilasi sesuai dengan MIR dalam cakupan yang diuji; solusi diperiksa ulang; status optimalitas tidak dilebih-lebihkan. Pemilihan domain produk dilakukan secara terpisah.
 
+## Fase 10 — Declarative PSIR Rule Engine & Model Generation Engine
+- [x] Rancang dan implementasikan Declarative PSIR Rule DSL (`contract="declarative"`) dengan validator linearitas `PRE-03`, evaluator rasional eksak, dan encoder SMT-LIB 2.x otomatis.
+- [x] Uji generalitas tanpa kode oracle Python kustom pada domain baru (0-1 Knapsack IP, 2D Transportation LP, dan Declarative Inventory MILP dengan rekurensi `prev_obs`).
+- [x] Bangun pustaka pola formulasi MIR 0.1.0 terverifikasi dan pemilih pola deterministik untuk panduan prompt generasi LLM.
+- [x] Bangun `ModelGenerationEngine` (ekstraksi draf deklaratif, alur klarifikasi/konfirmasi, multi-candidate verified generation + bounded repair, dan integrasi CLI/HiGHS).
+
+Output: [`src/mmve/psir/declarative.py`](src/mmve/psir/declarative.py), [`src/mmve/llm/patterns.py`](src/mmve/llm/patterns.py), [`src/mmve/llm/model_gen_engine.py`](src/mmve/llm/model_gen_engine.py), [`src/mmve/cli.py`](src/mmve/cli.py), [`tests/test_declarative_and_model_gen.py`](tests/test_declarative_and_model_gen.py), dan [dokumentasi Fase 10](docs/model_generation_engine.md).
+
+Acceptance gate: sembarang masalah LP/IP/MILP baru dalam cakupan deklaratif terverifikasi formal dan diselesaikan via HiGHS tanpa oracle Python kustom; spesifikasi nonlinear ditolak *fail-safe* (`INCONCLUSIVE`); kandidat yang gagal tidak pernah lolos gate.
+
 ## Aturan lintas fase
 - Fase dapat diiterasi; perubahan semantik pada fase awal memerlukan peninjauan ulang fase terkait.
 - Simpan keputusan desain, referensi, asumsi dan keterbatasan dalam decision log.
 - Jangan menganggap lolos schema, lolos testing, atau hasil optimal solver sebagai bukti kebenaran semantik.
 - Verifikasi formal berlaku terhadap spesifikasi dan cakupan yang dinyatakan, bukan seluruh maksud pengguna.
 
-## Status pasca Fase 9
+## Status pasca Fase 10
 
-Seluruh Fase 1–9 dalam peta jalan riset dan pengembangan MMVE telah selesai dan teruji untuk cakupan awal (LP, IP, dan MILP deterministik, satu fungsi objektif skalar, himpunan indeks berhingga, dan data tetap per instans). Langkah lanjutan di luar peta jalan awal dapat mencakup pemilihan domain bisnis tertentu, ekstensi antarmuka aplikasi/CLI, atau perluasan cakupan matematika (mis. multi-objektif, ketidakpastian, atau verifikasi parametrik).
+Seluruh Fase 1–10 dalam peta jalan riset dan pengembangan MMVE telah selesai dan teruji untuk cakupan awal (LP, IP, dan MILP deterministik, satu fungsi objektif skalar, himpunan indeks berhingga, dan data tetap per instans). Langkah lanjutan di luar inti engine dapat mencakup lapisan layanan HTTP API (mis. FastAPI di atas skema Pydantic v2 yang sudah ada), antarmuka web, evaluasi empiris LLM *live*, atau perluasan cakupan matematika (multi-objektif, ketidakpastian, verifikasi parametrik).

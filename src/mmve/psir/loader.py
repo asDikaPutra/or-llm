@@ -226,7 +226,16 @@ def validate_psir(psir: Any, *, sha256: str | None = None) -> PSIRValidationResu
 
     # --- PRE-03: Contract support ---
     contract = psir["contract"]
-    if contract not in ORACLE_REGISTRY:
+    if contract == "declarative":
+        from mmve.psir.declarative import validate_declarative_psir
+
+        decl_issues = validate_declarative_psir(psir)
+        if decl_issues:
+            issues["PRE-03"].extend(decl_issues)
+            pre03_status = RuleStatus.INCONCLUSIVE
+        else:
+            pre03_status = RuleStatus.PASSED
+    elif contract not in ORACLE_REGISTRY:
         issues["PRE-03"].append(
             DiagnosticIssue(
                 code="UNSUPPORTED_CONTRACT",

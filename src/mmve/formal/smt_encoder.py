@@ -202,10 +202,14 @@ def _encode_psir_inventory(psir: dict[str, Any], prefix: str) -> EncodedPSIR:
     )
 
 
+from mmve.psir.declarative import encode_declarative_psir_smt
+
+
 PSIR_SMT_ENCODERS: dict[str, PSIREncoderFn] = {
     "production": _encode_psir_production,
     "shift_assignment": _encode_psir_shift_assignment,
     "inventory": _encode_psir_inventory,
+    "declarative": encode_declarative_psir_smt,
 }
 
 
