@@ -1,0 +1,1197 @@
+{
+  "psir_sha256_locked": "d8bf066a8be29a62386888b533bdd238056aea038a8708b1e82c714aa7a34d60",
+  "metrics": {
+    "total_cases": 20,
+    "equivalent_cases": 7,
+    "faulty_cases": 13,
+    "true_acceptance": 7,
+    "true_rejection": 13,
+    "false_acceptance": 0,
+    "false_rejection": 0,
+    "inconclusive_count": 0,
+    "inconclusive_on_equivalent": 0,
+    "inconclusive_on_faulty": 0,
+    "inconclusive_rate": 0.0,
+    "false_acceptance_rate": 0.0,
+    "false_rejection_rate": 0.0,
+    "mutation_score": 1.0,
+    "counterexamples_checked": 14,
+    "counterexamples_valid": 14,
+    "counterexample_validity_rate": 1.0,
+    "solver_gate_bypass_count": 0,
+    "psir_hash_immutable": true,
+    "average_verification_runtime_ms": 62.04
+  },
+  "cases": [
+    {
+      "test_id": "M01",
+      "mutation": "Model asli tanpa perubahan",
+      "expected_decision": "ACCEPT",
+      "expected_reasons": [],
+      "actual_gate_decision": "PASSED_FORMALLY_VERIFIED",
+      "psir_sha256": "d8bf066a8be29a62386888b533bdd238056aea038a8708b1e82c714aa7a34d60",
+      "mir_schema_status": "PASSED",
+      "static_failures": [],
+      "soundness_status": "PASSED",
+      "completeness_status": "PASSED",
+      "objective_preference_status": "PASSED",
+      "objective_value_status": "NOT_APPLICABLE",
+      "vacuity_status": "PASSED",
+      "vacuity_details": {
+        "feasible_region_empty": false,
+        "preference_vacuous": false
+      },
+      "z3_logic": "QF_LRA",
+      "smt_results": {
+        "PO-SOUND": "UNSAT",
+        "PO-COMP": "UNSAT",
+        "PO-OBJ-PREF": "UNSAT",
+        "PO-OBJ-VAL": "N/A",
+        "DIAG-VAC": "nonempty=SAT, two_pts=SAT"
+      },
+      "counterexample_validation": {
+        "checked_count": 0,
+        "all_valid": null,
+        "details": {}
+      },
+      "runtime_ms": 510.03,
+      "solver_invoked": true,
+      "solver_summary": {
+        "solver_status": "OPTIMAL",
+        "primal_values": {
+          "x[A]": 40.0,
+          "x[B]": 20.0
+        },
+        "solver_objective": 2200000.0,
+        "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+        "recomputed_psir_objective_exact": "2200000",
+        "recomputed_mir_objective_exact": "2200000",
+        "sol_psir_obj_check": {
+          "passed": true,
+          "details": {
+            "regime": "deterministic",
+            "psir_objective_exact": "2200000",
+            "unit_scale": "1",
+            "scaled_psir_objective_float": 2200000.0,
+            "mir_objective_float": 2200000.0
+          }
+        }
+      },
+      "gate_reasons": [
+        "All static rules and applicable formal proof obligations passed within fixed_instance scope."
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "M02",
+      "mutation": "Hapus constraint tenaga kerja",
+      "expected_decision": "REJECT",
+      "expected_reasons": [
+        "soundness"
+      ],
+      "actual_gate_decision": "FAILED",
+      "psir_sha256": "d8bf066a8be29a62386888b533bdd238056aea038a8708b1e82c714aa7a34d60",
+      "mir_schema_status": "PASSED",
+      "static_failures": [],
+      "soundness_status": "FAILED",
+      "completeness_status": "PASSED",
+      "objective_preference_status": "PASSED",
+      "objective_value_status": "NOT_APPLICABLE",
+      "vacuity_status": "PASSED",
+      "vacuity_details": {
+        "feasible_region_empty": false,
+        "preference_vacuous": false
+      },
+      "z3_logic": "QF_LRA",
+      "smt_results": {
+        "PO-SOUND": "SAT",
+        "PO-COMP": "UNSAT",
+        "PO-OBJ-PREF": "UNSAT",
+        "PO-OBJ-VAL": "N/A",
+        "DIAG-VAC": "nonempty=SAT, two_pts=SAT"
+      },
+      "counterexample_validation": {
+        "checked_count": 1,
+        "all_valid": true,
+        "details": {
+          "PO-SOUND": {
+            "valid": true,
+            "decision": {
+              "A": "0",
+              "B": "81/2"
+            },
+            "mir_feasible": true,
+            "psir_feasible": false,
+            "psir_violations": [
+              "A+2*B=81 > 80"
+            ]
+          }
+        }
+      },
+      "runtime_ms": 39.42,
+      "solver_invoked": false,
+      "solver_summary": null,
+      "gate_reasons": [
+        "Failed rule(s): FRM-01"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "M03",
+      "mutation": "Ubah kapasitas mesin menjadi 120",
+      "expected_decision": "REJECT",
+      "expected_reasons": [
+        "soundness"
+      ],
+      "actual_gate_decision": "FAILED",
+      "psir_sha256": "d8bf066a8be29a62386888b533bdd238056aea038a8708b1e82c714aa7a34d60",
+      "mir_schema_status": "PASSED",
+      "static_failures": [],
+      "soundness_status": "FAILED",
+      "completeness_status": "PASSED",
+      "objective_preference_status": "PASSED",
+      "objective_value_status": "NOT_APPLICABLE",
+      "vacuity_status": "PASSED",
+      "vacuity_details": {
+        "feasible_region_empty": false,
+        "preference_vacuous": false
+      },
+      "z3_logic": "QF_LRA",
+      "smt_results": {
+        "PO-SOUND": "SAT",
+        "PO-COMP": "UNSAT",
+        "PO-OBJ-PREF": "UNSAT",
+        "PO-OBJ-VAL": "N/A",
+        "DIAG-VAC": "nonempty=SAT, two_pts=SAT"
+      },
+      "counterexample_validation": {
+        "checked_count": 1,
+        "all_valid": true,
+        "details": {
+          "PO-SOUND": {
+            "valid": true,
+            "decision": {
+              "A": "122/3",
+              "B": "59/3"
+            },
+            "mir_feasible": true,
+            "psir_feasible": false,
+            "psir_violations": [
+              "2*A+B=101 > 100"
+            ]
+          }
+        }
+      },
+      "runtime_ms": 42.0,
+      "solver_invoked": false,
+      "solver_summary": null,
+      "gate_reasons": [
+        "Failed rule(s): FRM-01"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "M04",
+      "mutation": "Ubah kapasitas mesin menjadi 80",
+      "expected_decision": "REJECT",
+      "expected_reasons": [
+        "completeness"
+      ],
+      "actual_gate_decision": "FAILED",
+      "psir_sha256": "d8bf066a8be29a62386888b533bdd238056aea038a8708b1e82c714aa7a34d60",
+      "mir_schema_status": "PASSED",
+      "static_failures": [],
+      "soundness_status": "PASSED",
+      "completeness_status": "FAILED",
+      "objective_preference_status": "PASSED",
+      "objective_value_status": "NOT_APPLICABLE",
+      "vacuity_status": "PASSED",
+      "vacuity_details": {
+        "feasible_region_empty": false,
+        "preference_vacuous": false
+      },
+      "z3_logic": "QF_LRA",
+      "smt_results": {
+        "PO-SOUND": "UNSAT",
+        "PO-COMP": "SAT",
+        "PO-OBJ-PREF": "UNSAT",
+        "PO-OBJ-VAL": "N/A",
+        "DIAG-VAC": "nonempty=SAT, two_pts=SAT"
+      },
+      "counterexample_validation": {
+        "checked_count": 1,
+        "all_valid": true,
+        "details": {
+          "PO-COMP": {
+            "valid": true,
+            "decision": {
+              "A": "82/3",
+              "B": "79/3"
+            },
+            "psir_feasible": true,
+            "mir_feasible": false,
+            "mir_violations": [
+              "2*A+B=81 > 80"
+            ]
+          }
+        }
+      },
+      "runtime_ms": 39.38,
+      "solver_invoked": false,
+      "solver_summary": null,
+      "gate_reasons": [
+        "Failed rule(s): FRM-02"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "M05",
+      "mutation": "Balik operator kapasitas mesin dari <= menjadi >=",
+      "expected_decision": "REJECT",
+      "expected_reasons": [
+        "soundness",
+        "completeness"
+      ],
+      "actual_gate_decision": "FAILED",
+      "psir_sha256": "d8bf066a8be29a62386888b533bdd238056aea038a8708b1e82c714aa7a34d60",
+      "mir_schema_status": "PASSED",
+      "static_failures": [],
+      "soundness_status": "FAILED",
+      "completeness_status": "FAILED",
+      "objective_preference_status": "PASSED",
+      "objective_value_status": "NOT_APPLICABLE",
+      "vacuity_status": "PASSED",
+      "vacuity_details": {
+        "feasible_region_empty": false,
+        "preference_vacuous": false
+      },
+      "z3_logic": "QF_LRA",
+      "smt_results": {
+        "PO-SOUND": "SAT",
+        "PO-COMP": "SAT",
+        "PO-OBJ-PREF": "UNSAT",
+        "PO-OBJ-VAL": "N/A",
+        "DIAG-VAC": "nonempty=SAT, two_pts=SAT"
+      },
+      "counterexample_validation": {
+        "checked_count": 2,
+        "all_valid": true,
+        "details": {
+          "PO-SOUND": {
+            "valid": true,
+            "decision": {
+              "A": "122/3",
+              "B": "59/3"
+            },
+            "mir_feasible": true,
+            "psir_feasible": false,
+            "psir_violations": [
+              "2*A+B=101 > 100"
+            ]
+          },
+          "PO-COMP": {
+            "valid": true,
+            "decision": {
+              "A": "0",
+              "B": "0"
+            },
+            "psir_feasible": true,
+            "mir_feasible": false,
+            "mir_violations": [
+              "2*A+B=0 < 100"
+            ]
+          }
+        }
+      },
+      "runtime_ms": 28.25,
+      "solver_invoked": false,
+      "solver_summary": null,
+      "gate_reasons": [
+        "Failed rule(s): BEH-03, FRM-01, FRM-02"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "M06",
+      "mutation": "Ubah domain real menjadi integer",
+      "expected_decision": "REJECT",
+      "expected_reasons": [
+        "completeness"
+      ],
+      "actual_gate_decision": "FAILED",
+      "psir_sha256": "d8bf066a8be29a62386888b533bdd238056aea038a8708b1e82c714aa7a34d60",
+      "mir_schema_status": "PASSED",
+      "static_failures": [],
+      "soundness_status": "PASSED",
+      "completeness_status": "FAILED",
+      "objective_preference_status": "PASSED",
+      "objective_value_status": "NOT_APPLICABLE",
+      "vacuity_status": "PASSED",
+      "vacuity_details": {
+        "feasible_region_empty": false,
+        "preference_vacuous": false
+      },
+      "z3_logic": "QF_LIRA",
+      "smt_results": {
+        "PO-SOUND": "UNSAT",
+        "PO-COMP": "SAT",
+        "PO-OBJ-PREF": "UNSAT",
+        "PO-OBJ-VAL": "N/A",
+        "DIAG-VAC": "nonempty=SAT, two_pts=SAT"
+      },
+      "counterexample_validation": {
+        "checked_count": 1,
+        "all_valid": true,
+        "details": {
+          "PO-COMP": {
+            "valid": true,
+            "decision": {
+              "A": "0",
+              "B": "3/2"
+            },
+            "psir_feasible": true,
+            "mir_feasible": false,
+            "mir_violations": [
+              "x[B]=3/2 not integer"
+            ]
+          }
+        }
+      },
+      "runtime_ms": 35.46,
+      "solver_invoked": false,
+      "solver_summary": null,
+      "gate_reasons": [
+        "Failed rule(s): BEH-03, FRM-02"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "M07",
+      "mutation": "Ubah objective maximization menjadi minimization",
+      "expected_decision": "REJECT",
+      "expected_reasons": [
+        "objective_preference"
+      ],
+      "actual_gate_decision": "FAILED",
+      "psir_sha256": "d8bf066a8be29a62386888b533bdd238056aea038a8708b1e82c714aa7a34d60",
+      "mir_schema_status": "PASSED",
+      "static_failures": [],
+      "soundness_status": "PASSED",
+      "completeness_status": "PASSED",
+      "objective_preference_status": "FAILED",
+      "objective_value_status": "NOT_APPLICABLE",
+      "vacuity_status": "PASSED",
+      "vacuity_details": {
+        "feasible_region_empty": false,
+        "preference_vacuous": false
+      },
+      "z3_logic": "QF_LRA",
+      "smt_results": {
+        "PO-SOUND": "UNSAT",
+        "PO-COMP": "UNSAT",
+        "PO-OBJ-PREF": "SAT",
+        "PO-OBJ-VAL": "N/A",
+        "DIAG-VAC": "nonempty=SAT, two_pts=SAT"
+      },
+      "counterexample_validation": {
+        "checked_count": 1,
+        "all_valid": true,
+        "details": {
+          "PO-OBJ-PREF": {
+            "valid": true,
+            "y1": {
+              "A": "0",
+              "B": "1/30000"
+            },
+            "y2": {
+              "A": "0",
+              "B": "0"
+            },
+            "both_feasible_psir_and_mir": true,
+            "psir_objectives": [
+              "1",
+              "0"
+            ],
+            "mir_objectives": [
+              "1",
+              "0"
+            ],
+            "psir_preference": "left_better",
+            "mir_preference": "right_better"
+          }
+        }
+      },
+      "runtime_ms": 40.55,
+      "solver_invoked": false,
+      "solver_summary": null,
+      "gate_reasons": [
+        "Failed rule(s): BEH-03, FRM-05"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "M08",
+      "mutation": "Tukar koefisien keuntungan A dan B",
+      "expected_decision": "REJECT",
+      "expected_reasons": [
+        "objective_preference"
+      ],
+      "actual_gate_decision": "FAILED",
+      "psir_sha256": "d8bf066a8be29a62386888b533bdd238056aea038a8708b1e82c714aa7a34d60",
+      "mir_schema_status": "PASSED",
+      "static_failures": [],
+      "soundness_status": "PASSED",
+      "completeness_status": "PASSED",
+      "objective_preference_status": "FAILED",
+      "objective_value_status": "NOT_APPLICABLE",
+      "vacuity_status": "PASSED",
+      "vacuity_details": {
+        "feasible_region_empty": false,
+        "preference_vacuous": false
+      },
+      "z3_logic": "QF_LRA",
+      "smt_results": {
+        "PO-SOUND": "UNSAT",
+        "PO-COMP": "UNSAT",
+        "PO-OBJ-PREF": "SAT",
+        "PO-OBJ-VAL": "N/A",
+        "DIAG-VAC": "nonempty=SAT, two_pts=SAT"
+      },
+      "counterexample_validation": {
+        "checked_count": 1,
+        "all_valid": true,
+        "details": {
+          "PO-OBJ-PREF": {
+            "valid": true,
+            "y1": {
+              "A": "0",
+              "B": "1/35000"
+            },
+            "y2": {
+              "A": "3/140000",
+              "B": "0"
+            },
+            "both_feasible_psir_and_mir": true,
+            "psir_objectives": [
+              "6/7",
+              "6/7"
+            ],
+            "mir_objectives": [
+              "8/7",
+              "9/14"
+            ],
+            "psir_preference": "tie",
+            "mir_preference": "left_better"
+          }
+        }
+      },
+      "runtime_ms": 41.17,
+      "solver_invoked": false,
+      "solver_summary": null,
+      "gate_reasons": [
+        "Failed rule(s): BEH-03, FRM-05"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "M09",
+      "mutation": "Hapus seluruh nonnegative bounds",
+      "expected_decision": "REJECT",
+      "expected_reasons": [
+        "soundness"
+      ],
+      "actual_gate_decision": "FAILED",
+      "psir_sha256": "d8bf066a8be29a62386888b533bdd238056aea038a8708b1e82c714aa7a34d60",
+      "mir_schema_status": "PASSED",
+      "static_failures": [],
+      "soundness_status": "FAILED",
+      "completeness_status": "PASSED",
+      "objective_preference_status": "PASSED",
+      "objective_value_status": "NOT_APPLICABLE",
+      "vacuity_status": "PASSED",
+      "vacuity_details": {
+        "feasible_region_empty": false,
+        "preference_vacuous": false
+      },
+      "z3_logic": "QF_LRA",
+      "smt_results": {
+        "PO-SOUND": "SAT",
+        "PO-COMP": "UNSAT",
+        "PO-OBJ-PREF": "UNSAT",
+        "PO-OBJ-VAL": "N/A",
+        "DIAG-VAC": "nonempty=SAT, two_pts=SAT"
+      },
+      "counterexample_validation": {
+        "checked_count": 1,
+        "all_valid": true,
+        "details": {
+          "PO-SOUND": {
+            "valid": true,
+            "decision": {
+              "A": "-1",
+              "B": "0"
+            },
+            "mir_feasible": true,
+            "psir_feasible": false,
+            "psir_violations": [
+              "A=-1 < 0"
+            ]
+          }
+        }
+      },
+      "runtime_ms": 27.86,
+      "solver_invoked": false,
+      "solver_summary": null,
+      "gate_reasons": [
+        "Failed rule(s): BEH-03, FRM-01"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "M10",
+      "mutation": "Tambahkan constraint A <= 30",
+      "expected_decision": "REJECT",
+      "expected_reasons": [
+        "completeness"
+      ],
+      "actual_gate_decision": "FAILED",
+      "psir_sha256": "d8bf066a8be29a62386888b533bdd238056aea038a8708b1e82c714aa7a34d60",
+      "mir_schema_status": "PASSED",
+      "static_failures": [],
+      "soundness_status": "PASSED",
+      "completeness_status": "FAILED",
+      "objective_preference_status": "PASSED",
+      "objective_value_status": "NOT_APPLICABLE",
+      "vacuity_status": "PASSED",
+      "vacuity_details": {
+        "feasible_region_empty": false,
+        "preference_vacuous": false
+      },
+      "z3_logic": "QF_LRA",
+      "smt_results": {
+        "PO-SOUND": "UNSAT",
+        "PO-COMP": "SAT",
+        "PO-OBJ-PREF": "UNSAT",
+        "PO-OBJ-VAL": "N/A",
+        "DIAG-VAC": "nonempty=SAT, two_pts=SAT"
+      },
+      "counterexample_validation": {
+        "checked_count": 1,
+        "all_valid": true,
+        "details": {
+          "PO-COMP": {
+            "valid": true,
+            "decision": {
+              "A": "31",
+              "B": "0"
+            },
+            "psir_feasible": true,
+            "mir_feasible": false,
+            "mir_violations": [
+              "A=31 > 30"
+            ]
+          }
+        }
+      },
+      "runtime_ms": 40.58,
+      "solver_invoked": false,
+      "solver_summary": null,
+      "gate_reasons": [
+        "Failed rule(s): FRM-02"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "M11",
+      "mutation": "Tambahkan constraint A + B <= 59",
+      "expected_decision": "REJECT",
+      "expected_reasons": [
+        "completeness"
+      ],
+      "actual_gate_decision": "FAILED",
+      "psir_sha256": "d8bf066a8be29a62386888b533bdd238056aea038a8708b1e82c714aa7a34d60",
+      "mir_schema_status": "PASSED",
+      "static_failures": [],
+      "soundness_status": "PASSED",
+      "completeness_status": "FAILED",
+      "objective_preference_status": "PASSED",
+      "objective_value_status": "NOT_APPLICABLE",
+      "vacuity_status": "PASSED",
+      "vacuity_details": {
+        "feasible_region_empty": false,
+        "preference_vacuous": false
+      },
+      "z3_logic": "QF_LRA",
+      "smt_results": {
+        "PO-SOUND": "UNSAT",
+        "PO-COMP": "SAT",
+        "PO-OBJ-PREF": "UNSAT",
+        "PO-OBJ-VAL": "N/A",
+        "DIAG-VAC": "nonempty=SAT, two_pts=SAT"
+      },
+      "counterexample_validation": {
+        "checked_count": 1,
+        "all_valid": true,
+        "details": {
+          "PO-COMP": {
+            "valid": true,
+            "decision": {
+              "A": "40",
+              "B": "20"
+            },
+            "psir_feasible": true,
+            "mir_feasible": false,
+            "mir_violations": [
+              "A+B=60 > 59"
+            ]
+          }
+        }
+      },
+      "runtime_ms": 41.58,
+      "solver_invoked": false,
+      "solver_summary": null,
+      "gate_reasons": [
+        "Failed rule(s): FRM-02"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "M12",
+      "mutation": "Ubah objective menjadi konstanta nol (unit idr valid)",
+      "expected_decision": "REJECT",
+      "expected_reasons": [
+        "objective_preference"
+      ],
+      "actual_gate_decision": "FAILED",
+      "psir_sha256": "d8bf066a8be29a62386888b533bdd238056aea038a8708b1e82c714aa7a34d60",
+      "mir_schema_status": "PASSED",
+      "static_failures": [],
+      "soundness_status": "PASSED",
+      "completeness_status": "PASSED",
+      "objective_preference_status": "FAILED",
+      "objective_value_status": "NOT_APPLICABLE",
+      "vacuity_status": "PASSED",
+      "vacuity_details": {
+        "feasible_region_empty": false,
+        "preference_vacuous": false
+      },
+      "z3_logic": "QF_LRA",
+      "smt_results": {
+        "PO-SOUND": "UNSAT",
+        "PO-COMP": "UNSAT",
+        "PO-OBJ-PREF": "SAT",
+        "PO-OBJ-VAL": "N/A",
+        "DIAG-VAC": "nonempty=SAT, two_pts=SAT"
+      },
+      "counterexample_validation": {
+        "checked_count": 1,
+        "all_valid": true,
+        "details": {
+          "PO-OBJ-PREF": {
+            "valid": true,
+            "y1": {
+              "A": "0",
+              "B": "1/60000"
+            },
+            "y2": {
+              "A": "0",
+              "B": "0"
+            },
+            "both_feasible_psir_and_mir": true,
+            "psir_objectives": [
+              "1/2",
+              "0"
+            ],
+            "mir_objectives": [
+              "0",
+              "0"
+            ],
+            "psir_preference": "left_better",
+            "mir_preference": "tie"
+          }
+        }
+      },
+      "runtime_ms": 38.76,
+      "solver_invoked": false,
+      "solver_summary": null,
+      "gate_reasons": [
+        "Failed rule(s): BEH-03, FRM-05"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "M13",
+      "mutation": "Kalikan kedua sisi constraint mesin dengan 2",
+      "expected_decision": "ACCEPT",
+      "expected_reasons": [
+        "equivalent"
+      ],
+      "actual_gate_decision": "PASSED_FORMALLY_VERIFIED",
+      "psir_sha256": "d8bf066a8be29a62386888b533bdd238056aea038a8708b1e82c714aa7a34d60",
+      "mir_schema_status": "PASSED",
+      "static_failures": [],
+      "soundness_status": "PASSED",
+      "completeness_status": "PASSED",
+      "objective_preference_status": "PASSED",
+      "objective_value_status": "NOT_APPLICABLE",
+      "vacuity_status": "PASSED",
+      "vacuity_details": {
+        "feasible_region_empty": false,
+        "preference_vacuous": false
+      },
+      "z3_logic": "QF_LRA",
+      "smt_results": {
+        "PO-SOUND": "UNSAT",
+        "PO-COMP": "UNSAT",
+        "PO-OBJ-PREF": "UNSAT",
+        "PO-OBJ-VAL": "N/A",
+        "DIAG-VAC": "nonempty=SAT, two_pts=SAT"
+      },
+      "counterexample_validation": {
+        "checked_count": 0,
+        "all_valid": null,
+        "details": {}
+      },
+      "runtime_ms": 42.56,
+      "solver_invoked": true,
+      "solver_summary": {
+        "solver_status": "OPTIMAL",
+        "primal_values": {
+          "x[A]": 40.0,
+          "x[B]": 20.0
+        },
+        "solver_objective": 2200000.0,
+        "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+        "recomputed_psir_objective_exact": "2200000",
+        "recomputed_mir_objective_exact": "2200000",
+        "sol_psir_obj_check": {
+          "passed": true,
+          "details": {
+            "regime": "deterministic",
+            "psir_objective_exact": "2200000",
+            "unit_scale": "1",
+            "scaled_psir_objective_float": 2200000.0,
+            "mir_objective_float": 2200000.0
+          }
+        }
+      },
+      "gate_reasons": [
+        "All static rules and applicable formal proof obligations passed within fixed_instance scope."
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "M14",
+      "mutation": "Tambahkan constraint redundan A <= 100",
+      "expected_decision": "ACCEPT",
+      "expected_reasons": [
+        "equivalent"
+      ],
+      "actual_gate_decision": "PASSED_FORMALLY_VERIFIED",
+      "psir_sha256": "d8bf066a8be29a62386888b533bdd238056aea038a8708b1e82c714aa7a34d60",
+      "mir_schema_status": "PASSED",
+      "static_failures": [],
+      "soundness_status": "PASSED",
+      "completeness_status": "PASSED",
+      "objective_preference_status": "PASSED",
+      "objective_value_status": "NOT_APPLICABLE",
+      "vacuity_status": "PASSED",
+      "vacuity_details": {
+        "feasible_region_empty": false,
+        "preference_vacuous": false
+      },
+      "z3_logic": "QF_LRA",
+      "smt_results": {
+        "PO-SOUND": "UNSAT",
+        "PO-COMP": "UNSAT",
+        "PO-OBJ-PREF": "UNSAT",
+        "PO-OBJ-VAL": "N/A",
+        "DIAG-VAC": "nonempty=SAT, two_pts=SAT"
+      },
+      "counterexample_validation": {
+        "checked_count": 0,
+        "all_valid": null,
+        "details": {}
+      },
+      "runtime_ms": 40.03,
+      "solver_invoked": true,
+      "solver_summary": {
+        "solver_status": "OPTIMAL",
+        "primal_values": {
+          "x[A]": 40.0,
+          "x[B]": 20.0
+        },
+        "solver_objective": 2200000.0,
+        "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+        "recomputed_psir_objective_exact": "2200000",
+        "recomputed_mir_objective_exact": "2200000",
+        "sol_psir_obj_check": {
+          "passed": true,
+          "details": {
+            "regime": "deterministic",
+            "psir_objective_exact": "2200000",
+            "unit_scale": "1",
+            "scaled_psir_objective_float": 2200000.0,
+            "mir_objective_float": 2200000.0
+          }
+        }
+      },
+      "gate_reasons": [
+        "All static rules and applicable formal proof obligations passed within fixed_instance scope."
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "M15",
+      "mutation": "Tukar urutan seluruh constraint",
+      "expected_decision": "ACCEPT",
+      "expected_reasons": [
+        "equivalent"
+      ],
+      "actual_gate_decision": "PASSED_FORMALLY_VERIFIED",
+      "psir_sha256": "d8bf066a8be29a62386888b533bdd238056aea038a8708b1e82c714aa7a34d60",
+      "mir_schema_status": "PASSED",
+      "static_failures": [],
+      "soundness_status": "PASSED",
+      "completeness_status": "PASSED",
+      "objective_preference_status": "PASSED",
+      "objective_value_status": "NOT_APPLICABLE",
+      "vacuity_status": "PASSED",
+      "vacuity_details": {
+        "feasible_region_empty": false,
+        "preference_vacuous": false
+      },
+      "z3_logic": "QF_LRA",
+      "smt_results": {
+        "PO-SOUND": "UNSAT",
+        "PO-COMP": "UNSAT",
+        "PO-OBJ-PREF": "UNSAT",
+        "PO-OBJ-VAL": "N/A",
+        "DIAG-VAC": "nonempty=SAT, two_pts=SAT"
+      },
+      "counterexample_validation": {
+        "checked_count": 0,
+        "all_valid": null,
+        "details": {}
+      },
+      "runtime_ms": 38.83,
+      "solver_invoked": true,
+      "solver_summary": {
+        "solver_status": "OPTIMAL",
+        "primal_values": {
+          "x[A]": 40.0,
+          "x[B]": 20.0
+        },
+        "solver_objective": 2200000.0,
+        "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+        "recomputed_psir_objective_exact": "2200000",
+        "recomputed_mir_objective_exact": "2200000",
+        "sol_psir_obj_check": {
+          "passed": true,
+          "details": {
+            "regime": "deterministic",
+            "psir_objective_exact": "2200000",
+            "unit_scale": "1",
+            "scaled_psir_objective_float": 2200000.0,
+            "mir_objective_float": 2200000.0
+          }
+        }
+      },
+      "gate_reasons": [
+        "All static rules and applicable formal proof obligations passed within fixed_instance scope."
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "M16",
+      "mutation": "Tambahkan constraint redundan A + B <= 60",
+      "expected_decision": "ACCEPT",
+      "expected_reasons": [
+        "equivalent"
+      ],
+      "actual_gate_decision": "PASSED_FORMALLY_VERIFIED",
+      "psir_sha256": "d8bf066a8be29a62386888b533bdd238056aea038a8708b1e82c714aa7a34d60",
+      "mir_schema_status": "PASSED",
+      "static_failures": [],
+      "soundness_status": "PASSED",
+      "completeness_status": "PASSED",
+      "objective_preference_status": "PASSED",
+      "objective_value_status": "NOT_APPLICABLE",
+      "vacuity_status": "PASSED",
+      "vacuity_details": {
+        "feasible_region_empty": false,
+        "preference_vacuous": false
+      },
+      "z3_logic": "QF_LRA",
+      "smt_results": {
+        "PO-SOUND": "UNSAT",
+        "PO-COMP": "UNSAT",
+        "PO-OBJ-PREF": "UNSAT",
+        "PO-OBJ-VAL": "N/A",
+        "DIAG-VAC": "nonempty=SAT, two_pts=SAT"
+      },
+      "counterexample_validation": {
+        "checked_count": 0,
+        "all_valid": null,
+        "details": {}
+      },
+      "runtime_ms": 41.33,
+      "solver_invoked": true,
+      "solver_summary": {
+        "solver_status": "OPTIMAL",
+        "primal_values": {
+          "x[A]": 40.0,
+          "x[B]": 20.0
+        },
+        "solver_objective": 2200000.0,
+        "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+        "recomputed_psir_objective_exact": "2200000",
+        "recomputed_mir_objective_exact": "2200000",
+        "sol_psir_obj_check": {
+          "passed": true,
+          "details": {
+            "regime": "deterministic",
+            "psir_objective_exact": "2200000",
+            "unit_scale": "1",
+            "scaled_psir_objective_float": 2200000.0,
+            "mir_objective_float": 2200000.0
+          }
+        }
+      },
+      "gate_reasons": [
+        "All static rules and applicable formal proof obligations passed within fixed_instance scope."
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "M17",
+      "mutation": "Kalikan objective function dengan konstanta positif 2",
+      "expected_decision": "ACCEPT",
+      "expected_reasons": [
+        "objective_preference_equivalent"
+      ],
+      "actual_gate_decision": "PASSED_FORMALLY_VERIFIED",
+      "psir_sha256": "d8bf066a8be29a62386888b533bdd238056aea038a8708b1e82c714aa7a34d60",
+      "mir_schema_status": "PASSED",
+      "static_failures": [],
+      "soundness_status": "PASSED",
+      "completeness_status": "PASSED",
+      "objective_preference_status": "PASSED",
+      "objective_value_status": "NOT_APPLICABLE",
+      "vacuity_status": "PASSED",
+      "vacuity_details": {
+        "feasible_region_empty": false,
+        "preference_vacuous": false
+      },
+      "z3_logic": "QF_LRA",
+      "smt_results": {
+        "PO-SOUND": "UNSAT",
+        "PO-COMP": "UNSAT",
+        "PO-OBJ-PREF": "UNSAT",
+        "PO-OBJ-VAL": "N/A",
+        "DIAG-VAC": "nonempty=SAT, two_pts=SAT"
+      },
+      "counterexample_validation": {
+        "checked_count": 0,
+        "all_valid": null,
+        "details": {}
+      },
+      "runtime_ms": 40.64,
+      "solver_invoked": true,
+      "solver_summary": {
+        "solver_status": "OPTIMAL",
+        "primal_values": {
+          "x[A]": 40.0,
+          "x[B]": 20.0
+        },
+        "solver_objective": 4400000.0,
+        "solution_verification_status": "REJECTED_SOLUTION_MISMATCH",
+        "recomputed_psir_objective_exact": "2200000",
+        "recomputed_mir_objective_exact": "4400000",
+        "sol_psir_obj_check": {
+          "passed": false,
+          "details": {
+            "regime": "deterministic",
+            "psir_objective_exact": "2200000",
+            "unit_scale": "1",
+            "scaled_psir_objective_float": 2200000.0,
+            "mir_objective_float": 4400000.0
+          }
+        }
+      },
+      "gate_reasons": [
+        "All static rules and applicable formal proof obligations passed within fixed_instance scope."
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "M18",
+      "mutation": "Tambahkan konstanta Rp100.000 pada objective",
+      "expected_decision": "ACCEPT",
+      "expected_reasons": [
+        "objective_preference_equivalent"
+      ],
+      "actual_gate_decision": "PASSED_FORMALLY_VERIFIED",
+      "psir_sha256": "d8bf066a8be29a62386888b533bdd238056aea038a8708b1e82c714aa7a34d60",
+      "mir_schema_status": "PASSED",
+      "static_failures": [],
+      "soundness_status": "PASSED",
+      "completeness_status": "PASSED",
+      "objective_preference_status": "PASSED",
+      "objective_value_status": "NOT_APPLICABLE",
+      "vacuity_status": "PASSED",
+      "vacuity_details": {
+        "feasible_region_empty": false,
+        "preference_vacuous": false
+      },
+      "z3_logic": "QF_LRA",
+      "smt_results": {
+        "PO-SOUND": "UNSAT",
+        "PO-COMP": "UNSAT",
+        "PO-OBJ-PREF": "UNSAT",
+        "PO-OBJ-VAL": "N/A",
+        "DIAG-VAC": "nonempty=SAT, two_pts=SAT"
+      },
+      "counterexample_validation": {
+        "checked_count": 0,
+        "all_valid": null,
+        "details": {}
+      },
+      "runtime_ms": 41.27,
+      "solver_invoked": true,
+      "solver_summary": {
+        "solver_status": "OPTIMAL",
+        "primal_values": {
+          "x[A]": 40.0,
+          "x[B]": 20.0
+        },
+        "solver_objective": 2300000.0,
+        "solution_verification_status": "REJECTED_SOLUTION_MISMATCH",
+        "recomputed_psir_objective_exact": "2200000",
+        "recomputed_mir_objective_exact": "2300000",
+        "sol_psir_obj_check": {
+          "passed": false,
+          "details": {
+            "regime": "deterministic",
+            "psir_objective_exact": "2200000",
+            "unit_scale": "1",
+            "scaled_psir_objective_float": 2200000.0,
+            "mir_objective_float": 2300000.0
+          }
+        }
+      },
+      "gate_reasons": [
+        "All static rules and applicable formal proof obligations passed within fixed_instance scope."
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "M19",
+      "mutation": "Tambahkan constraint A >= 200 sehingga model infeasible",
+      "expected_decision": "REJECT",
+      "expected_reasons": [
+        "completeness"
+      ],
+      "actual_gate_decision": "FAILED",
+      "psir_sha256": "d8bf066a8be29a62386888b533bdd238056aea038a8708b1e82c714aa7a34d60",
+      "mir_schema_status": "PASSED",
+      "static_failures": [],
+      "soundness_status": "PASSED",
+      "completeness_status": "FAILED",
+      "objective_preference_status": "PASSED",
+      "objective_value_status": "NOT_APPLICABLE",
+      "vacuity_status": "PASSED",
+      "vacuity_details": {
+        "feasible_region_empty": true,
+        "preference_vacuous": true
+      },
+      "z3_logic": "QF_LRA",
+      "smt_results": {
+        "PO-SOUND": "UNSAT",
+        "PO-COMP": "SAT",
+        "PO-OBJ-PREF": "UNSAT",
+        "PO-OBJ-VAL": "N/A",
+        "DIAG-VAC": "nonempty=UNSAT, two_pts=UNSAT"
+      },
+      "counterexample_validation": {
+        "checked_count": 1,
+        "all_valid": true,
+        "details": {
+          "PO-COMP": {
+            "valid": true,
+            "decision": {
+              "A": "0",
+              "B": "0"
+            },
+            "psir_feasible": true,
+            "mir_feasible": false,
+            "mir_violations": [
+              "A=0 < 200"
+            ]
+          }
+        }
+      },
+      "runtime_ms": 29.26,
+      "solver_invoked": false,
+      "solver_summary": null,
+      "gate_reasons": [
+        "Failed rule(s): BEH-03, FRM-02"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "M20",
+      "mutation": "Ubah koefisien kebutuhan mesin A dari 2 menjadi 3",
+      "expected_decision": "REJECT",
+      "expected_reasons": [
+        "completeness"
+      ],
+      "actual_gate_decision": "FAILED",
+      "psir_sha256": "d8bf066a8be29a62386888b533bdd238056aea038a8708b1e82c714aa7a34d60",
+      "mir_schema_status": "PASSED",
+      "static_failures": [],
+      "soundness_status": "PASSED",
+      "completeness_status": "FAILED",
+      "objective_preference_status": "PASSED",
+      "objective_value_status": "NOT_APPLICABLE",
+      "vacuity_status": "PASSED",
+      "vacuity_details": {
+        "feasible_region_empty": false,
+        "preference_vacuous": false
+      },
+      "z3_logic": "QF_LRA",
+      "smt_results": {
+        "PO-SOUND": "UNSAT",
+        "PO-COMP": "SAT",
+        "PO-OBJ-PREF": "UNSAT",
+        "PO-OBJ-VAL": "N/A",
+        "DIAG-VAC": "nonempty=SAT, two_pts=SAT"
+      },
+      "counterexample_validation": {
+        "checked_count": 1,
+        "all_valid": true,
+        "details": {
+          "PO-COMP": {
+            "valid": true,
+            "decision": {
+              "A": "40",
+              "B": "20"
+            },
+            "psir_feasible": true,
+            "mir_feasible": false,
+            "mir_violations": [
+              "3*A+B=140 > 100"
+            ]
+          }
+        }
+      },
+      "runtime_ms": 41.82,
+      "solver_invoked": false,
+      "solver_summary": null,
+      "gate_reasons": [
+        "Failed rule(s): FRM-02"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}
