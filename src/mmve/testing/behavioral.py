@@ -159,7 +159,17 @@ def _generate_boundary_and_property_decisions(
                 fid = fdef["id"]
                 _, labels = resolve_json_pointer(psir, fdef["axes"][0])
                 decisions.append({fid: {lbl: "0" for lbl in labels}})
-                for lbl in labels:
+                if len(labels) <= 12:
+                    probe_labels = labels
+                else:
+                    # Deterministic O(1) representative subset (always includes first and last)
+                    # plus dense all-1/all-(-1)/all-1/2 vectors; Z3 proves all N vars universally.
+                    step = (len(labels) - 1) / 11.0
+                    probe_labels = [labels[round(i * step)] for i in range(12)]
+                    decisions.append({fid: {k: "1" for k in labels}})
+                    decisions.append({fid: {k: "-1" for k in labels}})
+                    decisions.append({fid: {k: "1/2" for k in labels}})
+                for lbl in probe_labels:
                     decisions.append({fid: {k: "1" if k == lbl else "0" for k in labels}})
                     decisions.append({fid: {k: "-1" if k == lbl else "0" for k in labels}})
                     decisions.append({fid: {k: "1/2" if k == lbl else "0" for k in labels}})

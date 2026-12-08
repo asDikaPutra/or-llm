@@ -829,7 +829,8 @@ def analyze_mir(doc: dict[str, Any]) -> AnalysisResult:
             members = set_members[binder["set"]]
             names = binder["as"]
             where = expr.get("where", [])
-            acc = AffineExpr()
+            const_acc = Fraction(0)
+            coeff_acc: dict[VarCoord, Fraction] = {}
             for tup in members:
                 sub_env = dict(env)
                 sub_env.update(zip(names, tup))
@@ -840,8 +841,10 @@ def analyze_mir(doc: dict[str, Any]) -> AnalysisResult:
                     val = _eval_affine(expr["body"], sub_env, f"{ptr}/body")
                     if val is None:
                         return None
-                    acc = acc + val
-            return acc
+                    const_acc += val.constant
+                    for coord, coeff in val.coeffs:
+                        coeff_acc[coord] = coeff_acc.get(coord, Fraction(0)) + coeff
+            return AffineExpr.from_parts(const_acc, coeff_acc)
 
         raise AssertionError(f"Unexpected op: {op!r}")
 

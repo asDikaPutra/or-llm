@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import StrEnum
 from fractions import Fraction
+from functools import lru_cache
 import hashlib
 import json
 from pathlib import Path
@@ -100,11 +101,18 @@ def sha256_canonical_json(data: Any) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
-def parse_rational(value: Any) -> Fraction:
-    """Parse an exact MIR/PSIR rational string into a Python Fraction."""
-    if not isinstance(value, str) or not RATIONAL_RE.fullmatch(value):
+@lru_cache(maxsize=8192)
+def _parse_rational_str(value: str) -> Fraction:
+    if not RATIONAL_RE.fullmatch(value):
         raise ValueError(f"Expected exact rational string, got {value!r}")
     return Fraction(value)
+
+
+def parse_rational(value: Any) -> Fraction:
+    """Parse an exact MIR/PSIR rational string into a Python Fraction."""
+    if not isinstance(value, str):
+        raise ValueError(f"Expected exact rational string, got {value!r}")
+    return _parse_rational_str(value)
 
 
 def format_rational(value: Fraction | int) -> str:

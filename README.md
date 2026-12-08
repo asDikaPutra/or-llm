@@ -57,8 +57,8 @@ flowchart TD
 ├── PROJECT_CONTEXT.md                     # Visi, keputusan, prinsip desain, dan batas jaminan
 ├── ROADMAP.md                             # Peta jalan riset & pengembangan Fase 1–9
 ├── src/mmve/                              # MMVE core, mmve.llm, mmve.solver (HiGHS), mmve.api (FastAPI), CLI
-├── tests/                                 # Suite automated tests (109 uji: fixture, mutasi, formal, adversarial, equivalence, affine, diverse LP/IP/MILP, infeasible/unbounded, numerical precision, LLM, guardrails, privacy, solver, CLI, API, security/DB)
-├── benchmarks/                            # Fase 7–9, Adversarial, Tahap 3–7 (Equivalence, Affine, Diverse, Infeasible/Unbounded, Numerical Precision)
+├── tests/                                 # Suite automated tests (112 uji: fixture, mutasi, formal, adversarial, equivalence, affine, diverse LP/IP/MILP, infeasible/unbounded, numerical precision, scalability, LLM, guardrails, privacy, solver, CLI, API, security/DB)
+├── benchmarks/                            # Fase 7–9, Adversarial, Tahap 3–7 & Tahap 12 (Equivalence, Affine, Diverse, Infeasible/Unbounded, Numerical Precision, Scalability)
 │   ├── suite.py                           # 44 kasus (LP, IP biner/umum, MILP, Epigraph, MUT-01..14, kontrol)
 │   ├── run_evaluation.py                  # Runner evaluasi MMVE Fase 7
 │   ├── run_phase8_llm_eval.py             # Runner evaluasi LLM dengan vs tanpa verifier Fase 8
@@ -69,7 +69,8 @@ flowchart TD
 │   ├── run_diverse_benchmarks.py          # Runner Tahap 5: Diverse LP, IP, & MILP Benchmarks (D01–D08, 16 kasus)
 │   ├── run_infeasible_unbounded_test.py   # Runner Tahap 6: Infeasible, Vacuous, Singleton & Unbounded (IU01–IU16)
 │   ├── run_numerical_precision_test.py    # Runner Tahap 7: Numerical Precision, Conditioning & Tolerance (N01–N14)
-│   └── results/                           # Artefak terukur (phase7..9, adversarial, advanced_equivalence, affine, diverse, infeasible_unbounded, numerical_precision)
+│   ├── run_scalability_benchmark.py       # Runner Tahap 12: Scalability & Latency Profiling (S01–S12, hingga 100v LP / 50-bin IP / 24-per MILP)
+│   └── results/                           # Artefak terukur (phase7..9, adversarial, advanced_equivalence, affine, diverse, infeasible_unbounded, numerical_precision, scalability)
 ├── docs/
 │   ├── mathematical_model_metamodel.md    # Fase 1: Metamodel matematis LP, IP, dan MILP
 │   ├── mir_specification.md               # Fase 2: Spesifikasi MIR 0.1.0, AST, satuan, & kode error
@@ -89,7 +90,8 @@ flowchart TD
 │   ├── affine_mapping_report.md           # Laporan Tahap 4: Affine Decision Mapping & Change-of-Variables (A01–A12)
 │   ├── diverse_benchmarks_report.md       # Laporan Tahap 5: Diverse LP, IP, & MILP Benchmarks (D01–D08)
 │   ├── infeasible_unbounded_report.md     # Laporan Tahap 6: Infeasible, Vacuous, Singleton & Unbounded (IU01–IU16)
-│   └── numerical_precision_report.md      # Laporan Tahap 7: Numerical Precision, Conditioning & Tolerance (N01–N14)
+│   ├── numerical_precision_report.md      # Laporan Tahap 7: Numerical Precision, Conditioning & Tolerance (N01–N14)
+│   └── scalability_report.md              # Laporan Tahap 12: Scalability & Latency Profiling (S01–S12)
 ├── schemas/
 │   └── mir/
 │       └── 0.1.0.schema.json              # JSON Schema Draft 2020-12 untuk MIR 0.1.0
