@@ -1,0 +1,730 @@
+{
+  "psir_sha256_locked": "d8bf066a8be29a62386888b533bdd238056aea038a8708b1e82c714aa7a34d60",
+  "metrics": {
+    "total_cases": 18,
+    "equivalent_cases": 10,
+    "faulty_cases": 7,
+    "boundary_control_cases": 1,
+    "true_acceptance": 10,
+    "true_rejection_formal": 7,
+    "boundary_controls_blocked": 1,
+    "false_acceptance": 0,
+    "false_rejection": 0,
+    "inconclusive_count": 0,
+    "e2e_verified_equivalent": 10,
+    "solver_gate_bypass_count": 0,
+    "psir_hash_immutable": true,
+    "average_verification_runtime_ms": 81.17,
+    "strategies_exercised": [
+      "direct_qf",
+      "finite_expansion",
+      "quantified_qe",
+      "triangular_witness"
+    ]
+  },
+  "cases": [
+    {
+      "test_id": "E01",
+      "group": "slack_triangular",
+      "description": "Single slack variable 2A + B + s_mach == 100, s_mach >= 0",
+      "objective_regime": "deterministic",
+      "expected": "ACCEPT",
+      "expected_reason": null,
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "triangular_witness",
+      "z3_logic": "QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "counterexamples": {},
+      "runtime_ms": 600.23,
+      "solver_invoked": true,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "business_decision": {
+        "qty": {
+          "A": "40",
+          "B": "20"
+        }
+      },
+      "reported_business_objective_exact": "2200000",
+      "gate_reasons": [
+        "All static rules and applicable formal proof obligations passed within fixed_instance scope."
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "E02",
+      "group": "slack_triangular",
+      "description": "Full standard form (dual indexed slacks s[mach], s[lab] >= 0)",
+      "objective_regime": "deterministic",
+      "expected": "ACCEPT",
+      "expected_reason": null,
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "triangular_witness",
+      "z3_logic": "QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "counterexamples": {},
+      "runtime_ms": 55.71,
+      "solver_invoked": true,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "business_decision": {
+        "qty": {
+          "A": "40",
+          "B": "20"
+        }
+      },
+      "reported_business_objective_exact": "2200000",
+      "gate_reasons": [
+        "All static rules and applicable formal proof obligations passed within fixed_instance scope."
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "E03",
+      "group": "slack_triangular",
+      "description": "Multi-hop chained auxiliaries (u_mach -> s_mach) + auxiliary revenue objective",
+      "objective_regime": "deterministic",
+      "expected": "ACCEPT",
+      "expected_reason": null,
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "triangular_witness",
+      "z3_logic": "QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-04": "PASSED",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "counterexamples": {},
+      "runtime_ms": 68.7,
+      "solver_invoked": true,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "business_decision": {
+        "qty": {
+          "A": "40",
+          "B": "20"
+        }
+      },
+      "reported_business_objective_exact": "2200000",
+      "gate_reasons": [
+        "All static rules and applicable formal proof obligations passed within fixed_instance scope."
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "E04",
+      "group": "slack_triangular",
+      "description": "Unit-scaled auxiliary conversion (hr -> min via 60 min/hr <= 6000 min)",
+      "objective_regime": "deterministic",
+      "expected": "ACCEPT",
+      "expected_reason": null,
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "triangular_witness",
+      "z3_logic": "QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "counterexamples": {},
+      "runtime_ms": 54.0,
+      "solver_invoked": true,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "business_decision": {
+        "qty": {
+          "A": "40",
+          "B": "20"
+        }
+      },
+      "reported_business_objective_exact": "2200000",
+      "gate_reasons": [
+        "All static rules and applicable formal proof obligations passed within fixed_instance scope."
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "E05",
+      "group": "slack_adversarial",
+      "description": "Broken slack: missing nonnegativity s_mach in R (relaxes machine cap)",
+      "objective_regime": "deterministic",
+      "expected": "REJECT",
+      "expected_reason": "FRM-01",
+      "actual_gate": "FAILED",
+      "static_failures": [],
+      "projection_strategy": "triangular_witness",
+      "z3_logic": "QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "FAILED",
+        "FRM-02": "PASSED",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "counterexamples": {
+        "FRM-01": {
+          "obligation": "PO-SOUND",
+          "disagreement": "candidate_accepts_forbidden",
+          "decision": {
+            "A": "101/2",
+            "B": "0"
+          },
+          "psir_feasible": false,
+          "psir_violations": [
+            "2*A+B=101 > 100"
+          ],
+          "psir_objective": "2020000",
+          "extra": {}
+        }
+      },
+      "runtime_ms": 52.83,
+      "solver_invoked": false,
+      "e2e_solution_status": null,
+      "business_decision": null,
+      "reported_business_objective_exact": null,
+      "gate_reasons": [
+        "Failed rule(s): FRM-01"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "E06",
+      "group": "slack_adversarial",
+      "description": "Broken slack: artificial upper bound 0 <= s_mach <= 50 (cuts feasible region)",
+      "objective_regime": "deterministic",
+      "expected": "REJECT",
+      "expected_reason": "FRM-02",
+      "actual_gate": "FAILED",
+      "static_failures": [],
+      "projection_strategy": "triangular_witness",
+      "z3_logic": "QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "FAILED",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "counterexamples": {
+        "FRM-02": {
+          "obligation": "PO-COMP",
+          "disagreement": "candidate_rejects_allowed",
+          "decision": {
+            "A": "0",
+            "B": "0"
+          },
+          "psir_feasible": true,
+          "psir_violations": [],
+          "psir_objective": "0",
+          "extra": {
+            "mir_violations": [
+              "no_feasible_auxiliary_completion"
+            ]
+          }
+        }
+      },
+      "runtime_ms": 42.37,
+      "solver_invoked": false,
+      "e2e_solution_status": null,
+      "business_decision": null,
+      "reported_business_objective_exact": null,
+      "gate_reasons": [
+        "Failed rule(s): BEH-03, FRM-02"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "E07",
+      "group": "quantified_qe",
+      "description": "Non-unique variable split x[A] = y1 + y2 (y1, y2 >= 0) + split objective",
+      "objective_regime": "deterministic",
+      "expected": "ACCEPT",
+      "expected_reason": null,
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "quantified_qe",
+      "z3_logic": "LRA, QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-04": "PASSED",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "counterexamples": {},
+      "runtime_ms": 58.28,
+      "solver_invoked": true,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "business_decision": {
+        "qty": {
+          "A": "40",
+          "B": "20"
+        }
+      },
+      "reported_business_objective_exact": "2200000",
+      "gate_reasons": [
+        "All static rules and applicable formal proof obligations passed within fixed_instance scope."
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "E08",
+      "group": "quantified_qe",
+      "description": "Inequality-coupled auxiliary buffer 2A + B <= z <= 100, z >= 0",
+      "objective_regime": "deterministic",
+      "expected": "ACCEPT",
+      "expected_reason": null,
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "quantified_qe",
+      "z3_logic": "LRA, QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "counterexamples": {},
+      "runtime_ms": 48.3,
+      "solver_invoked": true,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "business_decision": {
+        "qty": {
+          "A": "40",
+          "B": "20"
+        }
+      },
+      "reported_business_objective_exact": "2200000",
+      "gate_reasons": [
+        "All static rules and applicable formal proof obligations passed within fixed_instance scope."
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "E09",
+      "group": "polytope_vrep",
+      "description": "Exact V-representation conv{(0,0),(50,0),(40,20),(0,40)} (zero H-rep rows!)",
+      "objective_regime": "deterministic",
+      "expected": "ACCEPT",
+      "expected_reason": null,
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "quantified_qe",
+      "z3_logic": "LRA, QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "counterexamples": {},
+      "runtime_ms": 56.78,
+      "solver_invoked": true,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "business_decision": {
+        "qty": {
+          "A": "40",
+          "B": "20"
+        }
+      },
+      "reported_business_objective_exact": "2200000",
+      "gate_reasons": [
+        "All static rules and applicable formal proof obligations passed within fixed_instance scope."
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "E10",
+      "group": "polytope_vrep",
+      "description": "Broken V-representation missing vertex (0,40) (incomplete hull)",
+      "objective_regime": "deterministic",
+      "expected": "REJECT",
+      "expected_reason": "FRM-02",
+      "actual_gate": "FAILED",
+      "static_failures": [],
+      "projection_strategy": "triangular_witness",
+      "z3_logic": "QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "FAILED",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "counterexamples": {
+        "FRM-02": {
+          "obligation": "PO-COMP",
+          "disagreement": "candidate_rejects_allowed",
+          "decision": {
+            "A": "0",
+            "B": "25"
+          },
+          "psir_feasible": true,
+          "psir_violations": [],
+          "psir_objective": "750000",
+          "extra": {
+            "mir_violations": [
+              "no_feasible_auxiliary_completion"
+            ]
+          }
+        }
+      },
+      "runtime_ms": 46.45,
+      "solver_invoked": false,
+      "e2e_solution_status": null,
+      "business_decision": null,
+      "reported_business_objective_exact": null,
+      "gate_reasons": [
+        "Failed rule(s): BEH-03, FRM-02"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "E11",
+      "group": "polytope_vrep",
+      "description": "Broken V-representation invalid vertex (50,20) (unsound hull)",
+      "objective_regime": "deterministic",
+      "expected": "REJECT",
+      "expected_reason": "FRM-01",
+      "actual_gate": "FAILED",
+      "static_failures": [],
+      "projection_strategy": "quantified_qe",
+      "z3_logic": "LRA, QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "FAILED",
+        "FRM-02": "PASSED",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "counterexamples": {
+        "FRM-01": {
+          "obligation": "PO-SOUND",
+          "disagreement": "candidate_accepts_forbidden",
+          "decision": {
+            "A": "5",
+            "B": "38"
+          },
+          "psir_feasible": false,
+          "psir_violations": [
+            "A+2*B=81 > 80"
+          ],
+          "psir_objective": "1340000",
+          "extra": {}
+        }
+      },
+      "runtime_ms": 56.04,
+      "solver_invoked": false,
+      "e2e_solution_status": null,
+      "business_decision": null,
+      "reported_business_objective_exact": null,
+      "gate_reasons": [
+        "Failed rule(s): FRM-01"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "E12",
+      "group": "epigraph",
+      "description": "Valid epigraph reformulation max t_epi s.t. t_epi <= 40000A + 30000B",
+      "objective_regime": "epigraph",
+      "expected": "ACCEPT",
+      "expected_reason": null,
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "quantified_qe",
+      "z3_logic": "LRA, QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "counterexamples": {},
+      "runtime_ms": 52.26,
+      "solver_invoked": true,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "business_decision": {
+        "qty": {
+          "A": "40",
+          "B": "20"
+        }
+      },
+      "reported_business_objective_exact": "2200000",
+      "gate_reasons": [
+        "All static rules and applicable formal proof obligations passed within fixed_instance scope."
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "E13",
+      "group": "epigraph",
+      "description": "Non-deterministic auxiliary w in [0,1000] in deterministic objective",
+      "objective_regime": "deterministic",
+      "expected": "REJECT",
+      "expected_reason": "FRM-04",
+      "actual_gate": "FAILED",
+      "static_failures": [],
+      "projection_strategy": "quantified_qe",
+      "z3_logic": "LRA, QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-04": "FAILED",
+        "FRM-05": "FAILED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "counterexamples": {
+        "FRM-04": {
+          "obligation": "PO-OBJ-DET",
+          "disagreement": "non_deterministic_objective_on_aux",
+          "decision": {
+            "A": "0",
+            "B": "0"
+          },
+          "psir_feasible": true,
+          "psir_violations": [],
+          "psir_objective": "0",
+          "extra": {
+            "objective_y1": "1/2",
+            "objective_y2": "0"
+          }
+        }
+      },
+      "runtime_ms": 51.16,
+      "solver_invoked": false,
+      "e2e_solution_status": null,
+      "business_decision": null,
+      "reported_business_objective_exact": null,
+      "gate_reasons": [
+        "Failed rule(s): FRM-04, FRM-05"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "E14",
+      "group": "epigraph",
+      "description": "Broken epigraph: loose upper bound t_epi <= 40000A + 30000B + 50000",
+      "objective_regime": "epigraph",
+      "expected": "REJECT",
+      "expected_reason": "FRM-05",
+      "actual_gate": "FAILED",
+      "static_failures": [],
+      "projection_strategy": "quantified_qe",
+      "z3_logic": "LRA, QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "FAILED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "counterexamples": {
+        "FRM-05": {
+          "obligation": "PO-OBJ-EPI-BOUND",
+          "disagreement": "epigraph_bound_violated",
+          "decision": {
+            "A": "0",
+            "B": "0"
+          },
+          "psir_feasible": true,
+          "psir_violations": [],
+          "psir_objective": "0",
+          "extra": {
+            "mir_objective": "1/2",
+            "psir_objective": "0"
+          }
+        }
+      },
+      "runtime_ms": 49.02,
+      "solver_invoked": false,
+      "e2e_solution_status": null,
+      "business_decision": null,
+      "reported_business_objective_exact": null,
+      "gate_reasons": [
+        "Failed rule(s): FRM-05"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "E15",
+      "group": "finite_expansion",
+      "description": "Binary auxiliary disjunction z in {0,1}: union(2A+B<=100, 2A+B<=80) == {2A+B<=100}",
+      "objective_regime": "deterministic",
+      "expected": "ACCEPT",
+      "expected_reason": null,
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "finite_expansion",
+      "z3_logic": "QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "counterexamples": {},
+      "runtime_ms": 48.01,
+      "solver_invoked": true,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "business_decision": {
+        "qty": {
+          "A": "40",
+          "B": "20"
+        }
+      },
+      "reported_business_objective_exact": "2200000",
+      "gate_reasons": [
+        "All static rules and applicable formal proof obligations passed within fixed_instance scope."
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "E16",
+      "group": "surrogate_trap",
+      "description": "Surrogate relaxation trap: replace 2 rows with summed row 3A + 3B <= 180",
+      "objective_regime": "deterministic",
+      "expected": "REJECT",
+      "expected_reason": "FRM-01",
+      "actual_gate": "FAILED",
+      "static_failures": [],
+      "projection_strategy": "direct_qf",
+      "z3_logic": "QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "FAILED",
+        "FRM-02": "PASSED",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "counterexamples": {
+        "FRM-01": {
+          "obligation": "PO-SOUND",
+          "disagreement": "candidate_accepts_forbidden",
+          "decision": {
+            "A": "0",
+            "B": "81/2"
+          },
+          "psir_feasible": false,
+          "psir_violations": [
+            "A+2*B=81 > 80"
+          ],
+          "psir_objective": "1215000",
+          "extra": {}
+        }
+      },
+      "runtime_ms": 48.15,
+      "solver_invoked": false,
+      "e2e_solution_status": null,
+      "business_decision": null,
+      "reported_business_objective_exact": null,
+      "gate_reasons": [
+        "Failed rule(s): FRM-01"
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "E17",
+      "group": "quantified_qe_lira",
+      "description": "Unbounded integer auxiliary k_int >= 0 (2A+B <= 100 - 2*k_int) via LIRA QE",
+      "objective_regime": "deterministic",
+      "expected": "ACCEPT",
+      "expected_reason": null,
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "quantified_qe",
+      "z3_logic": "LIRA, QF_LIRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "counterexamples": {},
+      "runtime_ms": 58.17,
+      "solver_invoked": true,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "business_decision": {
+        "qty": {
+          "A": "40",
+          "B": "20"
+        }
+      },
+      "reported_business_objective_exact": "2200000",
+      "gate_reasons": [
+        "All static rules and applicable formal proof obligations passed within fixed_instance scope."
+      ],
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "E18",
+      "group": "boundary_control",
+      "description": "Fail-safe control: unsupported decision_mapping mode ('affine_substitution')",
+      "objective_regime": "deterministic",
+      "expected": "REJECT_BOUNDARY",
+      "expected_reason": "TRC-01",
+      "actual_gate": "FAILED",
+      "static_failures": [
+        "TRC-01"
+      ],
+      "projection_strategy": null,
+      "z3_logic": "N/A",
+      "formal_statuses": {
+        "FRM-01": "NOT_APPLICABLE",
+        "FRM-02": "NOT_APPLICABLE",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "NOT_APPLICABLE",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "NOT_APPLICABLE"
+      },
+      "counterexamples": {},
+      "runtime_ms": 14.51,
+      "solver_invoked": false,
+      "e2e_solution_status": null,
+      "business_decision": null,
+      "reported_business_objective_exact": null,
+      "gate_reasons": [
+        "Failed rule(s): TRC-01"
+      ],
+      "verdict": "PASS"
+    }
+  ]
+}

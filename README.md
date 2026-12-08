@@ -57,14 +57,15 @@ flowchart TD
 ├── PROJECT_CONTEXT.md                     # Visi, keputusan, prinsip desain, dan batas jaminan
 ├── ROADMAP.md                             # Peta jalan riset & pengembangan Fase 1–9
 ├── src/mmve/                              # MMVE core, mmve.llm, mmve.solver (HiGHS), mmve.api (FastAPI), CLI
-├── tests/                                 # Suite automated tests (94 uji: fixture, mutasi, formal, adversarial, LLM, guardrails, privacy, solver, CLI, API, security/DB)
-├── benchmarks/                            # Fase 7–9 & Adversarial: Benchmark suite lintas domain, runner, & hasil terukur
+├── tests/                                 # Suite automated tests (97 uji: fixture, mutasi, formal, adversarial, equivalence, LLM, guardrails, privacy, solver, CLI, API, security/DB)
+├── benchmarks/                            # Fase 7–9, Adversarial & Tahap 3 Equivalence: Benchmark suite, runner, & hasil terukur
 │   ├── suite.py                           # 44 kasus (LP, IP biner/umum, MILP, Epigraph, MUT-01..14, kontrol)
 │   ├── run_evaluation.py                  # Runner evaluasi MMVE Fase 7
 │   ├── run_phase8_llm_eval.py             # Runner evaluasi LLM dengan vs tanpa verifier Fase 8
 │   ├── run_phase9_solver_eval.py          # Runner differential testing & E2E solver Fase 9
 │   ├── run_adversarial_verification_test.py # Runner pengujian adversarial 20 mutasi (M01–M20)
-│   └── results/                           # Artefak terukur (phase7, phase8_llm_eval, phase9_solver_eval, adversarial)
+│   ├── run_advanced_equivalence_test.py   # Runner Tahap 3: Advanced Equivalence & Auxiliary Projection (E01–E18)
+│   └── results/                           # Artefak terukur (phase7, phase8, phase9, adversarial, advanced_equivalence)
 ├── docs/
 │   ├── mathematical_model_metamodel.md    # Fase 1: Metamodel matematis LP, IP, dan MILP
 │   ├── mir_specification.md               # Fase 2: Spesifikasi MIR 0.1.0, AST, satuan, & kode error
@@ -79,7 +80,8 @@ flowchart TD
 │   ├── compiler_and_solver.md             # Fase 9: Compiler deterministik, HiGHS, & solution verifier
 │   ├── model_generation_engine.md         # Fase 10: Declarative PSIR Rule DSL & ModelGenerationEngine
 │   ├── api_service.md                     # Layanan FastAPI HTTP/SSE & job asinkron (/api/v1)
-│   └── adversarial_verification_report.md # Laporan pengujian adversarial 20 mutasi (M01–M20)
+│   ├── adversarial_verification_report.md # Laporan pengujian adversarial 20 mutasi (M01–M20)
+│   └── advanced_equivalence_report.md     # Laporan Tahap 3: Advanced Mathematical Equivalence (E01–E18)
 ├── schemas/
 │   └── mir/
 │       └── 0.1.0.schema.json              # JSON Schema Draft 2020-12 untuk MIR 0.1.0
