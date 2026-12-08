@@ -56,9 +56,9 @@ flowchart TD
 ├── pyproject.toml                         # Konfigurasi package mmve (core + LangChain/LangGraph + highspy)
 ├── PROJECT_CONTEXT.md                     # Visi, keputusan, prinsip desain, dan batas jaminan
 ├── ROADMAP.md                             # Peta jalan riset & pengembangan Fase 1–9
-├── src/mmve/                              # MMVE core, mmve.llm, mmve.solver (HiGHS), mmve.api (FastAPI), CLI
-├── tests/                                 # Suite automated tests (116 uji: fixture, mutasi, formal, adversarial, equivalence, affine, diverse LP/IP/MILP, infeasible/unbounded, numerical precision, timeout/unsupported, scalability, LLM, guardrails, privacy, solver, CLI, API, security/DB)
-├── benchmarks/                            # Fase 7–9, Adversarial, Tahap 3–8, Tahap 12 Scalability & Live LLM Stress Test
+├── src/mmve/                              # MMVE core, mmve.psve (PSVE), mmve.llm, mmve.solver (HiGHS), mmve.api (FastAPI), CLI
+├── tests/                                 # Suite automated tests (121 uji: fixture, mutasi, formal, adversarial, equivalence, affine, diverse LP/IP/MILP, infeasible/unbounded, numerical precision, timeout/unsupported, scalability, PSVE P01–P20, LLM, guardrails, privacy, solver, CLI, API, security/DB)
+├── benchmarks/                            # Fase 7–9, Adversarial, Tahap 3–8, Tahap 12 Scalability, Live LLM Stress Test & PSVE P01–P20
 │   ├── suite.py                           # 44 kasus (LP, IP biner/umum, MILP, Epigraph, MUT-01..14, kontrol)
 │   ├── run_evaluation.py                  # Runner evaluasi MMVE Fase 7
 │   ├── run_phase8_llm_eval.py             # Runner evaluasi LLM dengan vs tanpa verifier Fase 8
@@ -72,7 +72,8 @@ flowchart TD
 │   ├── run_timeout_unsupported_test.py    # Runner Tahap 8: SMT Timeout, Resource Limits & Unsupported Theory (T01–T15)
 │   ├── run_scalability_benchmark.py       # Runner Tahap 12: Scalability & Latency Profiling (S01–S12, hingga 100v LP / 50-bin IP / 24-per MILP)
 │   ├── run_live_llm_stress_test.py        # Runner Live End-to-End LLM Stress Test (L01–L06, Google AI Studio Gemini + Privacy Wire-Tap)
-│   └── results/                           # Artefak terukur (phase7..9, adversarial, advanced_equivalence, affine, diverse, infeasible_unbounded, numerical_precision, timeout_unsupported, scalability, live_llm_stress)
+│   ├── run_psve_adversarial_test.py       # Runner PSVE Fase 6: Adversarial Specification Verification (P01–P20)
+│   └── results/                           # Artefak terukur (phase7..9, adversarial, advanced_equivalence, affine, diverse, infeasible_unbounded, numerical_precision, timeout_unsupported, scalability, live_llm_stress, psve_adversarial)
 ├── docs/
 │   ├── mathematical_model_metamodel.md    # Fase 1: Metamodel matematis LP, IP, dan MILP
 │   ├── mir_specification.md               # Fase 2: Spesifikasi MIR 0.1.0, AST, satuan, & kode error
@@ -99,7 +100,8 @@ flowchart TD
 │   ├── psve_foundation.md                 # PSVE Fase 1: Anatomy, Traceability, Correctness, 10 Modul & Gate 3-Dimensi
 │   ├── psve_traceability_metamodel.md     # PSVE Fase 2: Requirement Traceability Metamodel (0.1.0)
 │   ├── psve_rule_catalog.md               # PSVE Fase 3: Verification Rule Catalog (PSV-01..PSV-10 & MUS)
-│   └── psve_gate_specification.md         # PSVE Fase 4: PSVE Gate 3-Dimensi & Matriks P01–P20
+│   ├── psve_gate_specification.md         # PSVE Fase 4: PSVE Gate 3-Dimensi & Matriks P01–P20
+│   └── psve_adversarial_report.md         # PSVE Fase 5–6: Evaluasi Adversarial Benchmark (P01–P20)
 ├── schemas/
 │   ├── mir/
 │   │   └── 0.1.0.schema.json              # JSON Schema Draft 2020-12 untuk MIR 0.1.0

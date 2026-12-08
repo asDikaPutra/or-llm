@@ -242,7 +242,7 @@ Teks sumber dikunci dengan `source_sha256` tetap; *draft* PSIR dimutasi secara i
 - [x] **PSVE Phase 2 — Requirement Traceability Metamodel:** [psve_traceability_metamodel.md](psve_traceability_metamodel.md) & [schemas/psve/0.1.0.schema.json](../schemas/psve/0.1.0.schema.json) (`SourceCorpus`, `SourceSpan`, `DispositionRecord`, `DerivationProof`, `EpistemicOrigin`, `ConfirmationRecord`).
 - [x] **PSVE Phase 3 — Verification Rule Catalog:** [psve_rule_catalog.md](psve_rule_catalog.md) (algoritma deterministik, batas kemampuan, severity, evidence, dan minimisasi MUS untuk `PSV-01..PSV-10`).
 - [x] **PSVE Phase 4 — PSVE Gate Specification:** [psve_gate_specification.md](psve_gate_specification.md) (matriks keputusan 3-dimensi, kebijakan *fail-closed*, serah-terima MMVE, dan matriks `P01–P20`).
-- [ ] **PSVE Phase 5 — Deterministic Engine Implementation:** implementasi `src/mmve/psve/` secara independen dari LLM.
-- [ ] **PSVE Phase 6 — Adversarial Benchmark (`P01–P20`):** pengujian mutasi PSIR terkunci atas omisi, halusinasi, semantik terbalik, derivasi satuan, ambiguitas, dan kasus infeasible/unbounded yang sah.
+- [x] **PSVE Phase 5 — Deterministic Engine Implementation:** [src/mmve/psve/](../src/mmve/psve/__init__.py) (`PSV-01..PSV-10`, minimisasi MUS, *back-translation* deterministik, Gate 3-dimensi, 100% independen dari LLM).
+- [x] **PSVE Phase 6 — Adversarial Benchmark (`P01–P20`):** [run_psve_adversarial_test.py](../benchmarks/run_psve_adversarial_test.py), [psve_adversarial_report.md](psve_adversarial_report.md), dan [test_psve.py](../tests/test_psve.py) (`20/20 PASS`, `FAR=0%`, `FRR=0%`, `0` bypass).
 - [ ] **PSVE Phase 7 — Pipeline Integration:** integrasi PSVE ke `extract_draft_psir`, `ModelGenerationEngine`, Privacy Proxy, konfirmasi PSIR, dan gerbang MMVE.
 - [ ] **PSVE Phase 8 — Live LLM Evaluation:** evaluasi end-to-end dengan LLM nyata (FAR, FRR, akurasi klarifikasi, deteksi omisi, latensi, dan biaya token).
