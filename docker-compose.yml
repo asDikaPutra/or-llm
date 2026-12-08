@@ -1,0 +1,35 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mmve}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mmve_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-mmve}
+    ports:
+      - "5432:5432"
+    volumes:
+      - mmve_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mmve} -d ${POSTGRES_DB:-mmve}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mmve-api:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      MMVE_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-mmve}:${POSTGRES_PASSWORD:-mmve_change_me}@postgres:5432/${POSTGRES_DB:-mmve}
+      MMVE_AUTH_ENABLED: ${MMVE_AUTH_ENABLED:-true}
+      # Format: raw_key:subject:role:tenant_id (override with strong secrets in production!)
+      MMVE_API_KEYS: ${MMVE_API_KEYS:-dev-admin-key-change-me:bootstrap-admin:admin:default}
+      MMVE_WEBHOOK_SECRET: ${MMVE_WEBHOOK_SECRET:-dev-webhook-secret-change-me}
+      MMVE_RATE_LIMIT_RPM: ${MMVE_RATE_LIMIT_RPM:-120}
+      MMVE_CORS_ORIGINS: ${MMVE_CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
+
+volumes:
+  mmve_pgdata:

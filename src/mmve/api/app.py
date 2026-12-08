@@ -1,11 +1,13 @@
-"""FastAPI HTTP & SSE service for MMVE (v1).
+"""Enterprise-hardened FastAPI HTTP & SSE service for MMVE (v1) with PostgreSQL persistence.
 
-Thin, strictly typed service layer over `mmve`, `mmve.llm`, and `mmve.solver`:
+Features:
 - Versioned `/api/v1` endpoints for web frontends and external business systems (ERP/WMS).
-- CORS configuration ready for SPA/Next.js frontends.
-- Synchronous endpoints for fast verification/solving and asynchronous `/api/v1/jobs/*`
-  endpoints (`202 Accepted`) with `Idempotency-Key` deduplication, status polling,
-  Server-Sent Events (`GET /api/v1/jobs/{job_id}/events`), and optional webhook callbacks.
+- SHA-256 hashed API Key authentication (`X-API-Key` or `Authorization: Bearer`), RBAC
+  (`viewer < operator < approver < admin`), and strict multi-tenant data isolation.
+- Sliding-window rate limiting (`429`), request body size limit (`413`), `X-Request-ID`
+  tracing, security response headers, and SSRF protection + HMAC signing on outbound webhooks.
+- SQLAlchemy 2.0 PostgreSQL persistence (`MMVE_DATABASE_URL=postgresql+psycopg://...`) for
+  async jobs, PSIR revision history, and compliance audit logs (with SQLite fallback for dev/tests).
 """
 
 from __future__ import annotations
@@ -15,14 +17,17 @@ from contextlib import asynccontextmanager
 import json
 import os
 from typing import Any, AsyncIterator, Callable
+import uuid
 
-from fastapi import FastAPI, Header, HTTPException, Query, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 import highspy
 
 from mmve.api.jobs import JobManager, WebhookSender
+from mmve.api.persistence import DatabaseStore
 from mmve.api.schemas import (
+    AuditLogListResponse,
     BrainstormRequest,
     BrainstormResponse,
     GenerateAndSolveRequest,
@@ -38,12 +43,24 @@ from mmve.api.schemas import (
     PSIRConfirmResponse,
     PSIRExtractRequest,
     PSIRExtractResponse,
+    PSIRHistoryResponse,
     PSIRReviseRequest,
     PSIRReviseResponse,
     PSIRValidateRequest,
     PSIRValidateResponse,
+    ReadinessResponse,
     SolveRequest,
     VerifyRequest,
+)
+from mmve.api.security import (
+    Principal,
+    Role,
+    SSRFViolationError,
+    SecurityConfig,
+    SlidingWindowRateLimiter,
+    authenticate_api_key,
+    role_at_least,
+    validate_webhook_url,
 )
 from mmve.cli import _load_chat_model
 from mmve.engine import verify_candidate
@@ -99,15 +116,39 @@ def _resolve_model(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
 
+def _extract_raw_key(x_api_key: str | None, authorization: str | None) -> str | None:
+    if x_api_key and x_api_key.strip():
+        return x_api_key.strip()
+    if authorization and authorization.lower().startswith("bearer "):
+        tok = authorization[7:].strip()
+        if tok:
+            return tok
+    return None
+
+
 def create_app(
     *,
     cors_origins: list[str] | None = None,
     max_workers: int = 2,
+    database_url: str | None = None,
+    store: DatabaseStore | None = None,
+    security_config: SecurityConfig | None = None,
     chat_model_resolver: ChatModelResolver | None = None,
     webhook_sender: WebhookSender | None = None,
 ) -> FastAPI:
-    """Create and configure a FastAPI instance for MMVE."""
-    job_manager = JobManager(max_workers=max_workers, webhook_sender=webhook_sender)
+    """Create and configure an enterprise-hardened FastAPI instance for MMVE."""
+    sec = security_config if security_config is not None else SecurityConfig.from_env()
+    db_store = store or DatabaseStore(database_url=database_url)
+    owns_store = store is None
+    job_manager = JobManager(
+        store=db_store,
+        max_workers=max_workers,
+        webhook_sender=webhook_sender,
+        webhook_signing_secret=sec.webhook_signing_secret,
+        webhook_allow_private_ips=sec.webhook_allow_private_ips,
+        webhook_allowed_hosts=sec.webhook_allowed_hosts,
+    )
+    rate_limiter = SlidingWindowRateLimiter(sec.rate_limit_rpm)
     resolver: ChatModelResolver = chat_model_resolver or _load_chat_model
 
     @asynccontextmanager
@@ -116,18 +157,23 @@ def create_app(
             yield
         finally:
             job_manager.shutdown(wait=True)
+            if owns_store:
+                db_store.dispose()
 
     app = FastAPI(
         title="MMVE API — Mathematical Model Verification Engine",
         version="1.0.0",
         description=(
-            "Verification-first Operations Research & LLM API: PSIR lifecycle, "
-            "LLM guardrails & brainstorming, 8-stage formal MMVE gate, LangChain/LangGraph "
-            "Model Generation Engine, deterministic HiGHS solver, independent solution verification, and async jobs."
+            "Enterprise verification-first Operations Research & LLM API: AuthN/RBAC, "
+            "PostgreSQL persistence & audit trail, LLM guardrails & brainstorming, "
+            "8-stage formal MMVE gate, LangChain/LangGraph Model Generation Engine, "
+            "deterministic HiGHS solver, independent solution verification, and async jobs."
         ),
         lifespan=lifespan,
     )
+    app.state.store = db_store
     app.state.job_manager = job_manager
+    app.state.security_config = sec
 
     origins = cors_origins if cors_origins is not None else _default_cors_origins()
     app.add_middleware(
@@ -138,8 +184,139 @@ def create_app(
         allow_headers=["*"],
     )
 
+    @app.middleware("http")
+    async def security_and_tracing_middleware(request: Request, call_next: Callable[..., Any]) -> Response:
+        req_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex
+        request.state.request_id = req_id
+
+        # Enforce max payload size before reading body into JSON parser
+        content_length = request.headers.get("content-length")
+        if content_length is not None:
+            try:
+                if int(content_length) > sec.max_request_bytes:
+                    return JSONResponse(
+                        status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                        content={
+                            "detail": {
+                                "code": "PAYLOAD_TOO_LARGE",
+                                "message": f"Request payload exceeds max_request_bytes ({sec.max_request_bytes}).",
+                            }
+                        },
+                        headers={"X-Request-ID": req_id},
+                    )
+            except ValueError:
+                pass
+        else:
+            body_bytes = await request.body()
+            if len(body_bytes) > sec.max_request_bytes:
+                return JSONResponse(
+                    status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+                    content={
+                        "detail": {
+                            "code": "PAYLOAD_TOO_LARGE",
+                            "message": f"Request payload exceeds max_request_bytes ({sec.max_request_bytes}).",
+                        }
+                    },
+                    headers={"X-Request-ID": req_id},
+                )
+
+        response: Response = await call_next(request)
+        response.headers["X-Request-ID"] = req_id
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    def _require_role(minimum: Role) -> Callable[..., Principal]:
+        def _dep(
+            request: Request,
+            x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+            authorization: str | None = Header(default=None, alias="Authorization"),
+        ) -> Principal:
+            if not sec.auth_enabled:
+                principal = Principal(
+                    subject="local-dev",
+                    role=Role.ADMIN,
+                    tenant_id="default",
+                    auth_method="disabled",
+                )
+            else:
+                raw_key = _extract_raw_key(x_api_key, authorization)
+                if not raw_key:
+                    raise HTTPException(
+                        status_code=status.HTTP_401_UNAUTHORIZED,
+                        detail={"code": "AUTH_REQUIRED", "message": "Missing X-API-Key or Bearer token."},
+                    )
+                principal = authenticate_api_key(raw_key, sec.api_keys)
+                if principal is None:
+                    raise HTTPException(
+                        status_code=status.HTTP_401_UNAUTHORIZED,
+                        detail={"code": "AUTH_INVALID", "message": "Invalid API key."},
+                    )
+                if not role_at_least(principal.role, minimum):
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail={
+                            "code": "FORBIDDEN_ROLE",
+                            "message": f"Role {principal.role.value!r} cannot perform action requiring {minimum.value!r}.",
+                        },
+                    )
+
+            rl_key = f"{principal.tenant_id}:{principal.subject}"
+            allowed, retry_after = rate_limiter.check(rl_key)
+            if not allowed:
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail={"code": "RATE_LIMITED", "message": "Rate limit exceeded."},
+                    headers={"Retry-After": str(retry_after)},
+                )
+            request.state.principal = principal
+            return principal
+
+        return _dep
+
+    def _tenant_scope(principal: Principal) -> str | None:
+        """Admins in local dev/unrestricted admin mode see their tenant; non-admin strictly scoped."""
+        return principal.tenant_id
+
+    def _validate_webhook_or_400(webhook_url: str | None) -> str | None:
+        if not webhook_url:
+            return None
+        try:
+            return validate_webhook_url(
+                webhook_url,
+                allow_private_ips=sec.webhook_allow_private_ips,
+                allowed_hosts=sec.webhook_allowed_hosts or None,
+                resolve_dns=False,
+            )
+        except SSRFViolationError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"code": "SSRF_BLOCKED", "message": str(exc)},
+            ) from exc
+
+    def _audit(
+        request: Request,
+        principal: Principal,
+        *,
+        action: str,
+        decision: str,
+        resource_id: str | None = None,
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        db_store.write_audit_log(
+            tenant_id=principal.tenant_id,
+            request_id=getattr(request.state, "request_id", "unknown"),
+            actor=principal.subject,
+            role=principal.role.value,
+            action=action,
+            decision=decision,
+            resource_id=resource_id,
+            details=details,
+        )
+
     # -----------------------------------------------------------------------
-    # Health, Service Metadata & Guardrails Pre-Check
+    # Public System Probes (Health & Readiness)
     # -----------------------------------------------------------------------
 
     @app.get("/health", response_model=HealthResponse, tags=["system"])
@@ -149,35 +326,84 @@ def create_app(
         contracts = sorted(set(ORACLE_REGISTRY.keys()) | {"declarative"})
         return HealthResponse(
             solver_version=str(h.version()),
+            database_dialect=db_store.dialect_name,
+            auth_enabled=sec.auth_enabled,
             supported_contracts=contracts,
             modeling_patterns=[p.pattern_id for p in PATTERN_LIBRARY],
         )
 
+    @app.get("/ready", response_model=ReadinessResponse, tags=["system"])
+    def readiness() -> ReadinessResponse:
+        db_ok = db_store.ping()
+        solver_ok = True
+        try:
+            highspy.Highs().version()
+        except Exception:
+            solver_ok = False
+        if not (db_ok and solver_ok):
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail={
+                    "status": "not_ready",
+                    "database_ok": db_ok,
+                    "database_dialect": db_store.dialect_name,
+                    "solver_ok": solver_ok,
+                },
+            )
+        return ReadinessResponse(
+            status="ready",
+            database_ok=db_ok,
+            database_dialect=db_store.dialect_name,
+            solver_ok=solver_ok,
+        )
+
+    # -----------------------------------------------------------------------
+    # Guardrails Pre-Check
+    # -----------------------------------------------------------------------
+
     @app.post("/api/v1/guardrails/check", response_model=GuardrailAudit, tags=["guardrails"])
-    def api_check_guardrails(req: GuardrailCheckRequest) -> GuardrailAudit:
+    def api_check_guardrails(
+        req: GuardrailCheckRequest,
+        _principal: Principal = Depends(_require_role(Role.VIEWER)),
+    ) -> GuardrailAudit:
         return check_input_guardrails(req.text, config=req.config)
 
     # -----------------------------------------------------------------------
-    # PSIR Lifecycle (Brainstorm -> Extract -> Validate/Clarify -> Confirm -> Revise)
+    # PSIR Lifecycle (Brainstorm -> Extract -> Validate -> Confirm -> Revise -> History)
     # -----------------------------------------------------------------------
 
     @app.post("/api/v1/psir/brainstorm", response_model=BrainstormResponse, tags=["psir"])
-    def api_brainstorm_psir(req: BrainstormRequest) -> BrainstormResponse:
+    def api_brainstorm_psir(
+        req: BrainstormRequest,
+        request: Request,
+        principal: Principal = Depends(_require_role(Role.OPERATOR)),
+    ) -> BrainstormResponse:
         model = _resolve_model(resolver, req.provider, req.model_name)
         engine = ModelGenerationEngine(model, guardrail_config=req.guardrail_config)
         try:
             proposal, audit = engine.brainstorm_problem(req.user_input)
         except GuardrailViolationError as exc:
+            _audit(request, principal, action="psir.brainstorm", decision=exc.violation.code)
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=exc.violation.model_dump(),
             ) from exc
         except Exception as exc:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
+        _audit(
+            request,
+            principal,
+            action="psir.brainstorm",
+            decision="ALLOWED",
+            details={"intent": audit.intent.value, "model_class": proposal.recommended_model_class},
+        )
         return BrainstormResponse(proposal=proposal, guardrail_audit=audit)
 
     @app.post("/api/v1/psir/validate", response_model=PSIRValidateResponse, tags=["psir"])
-    def api_validate_psir(req: PSIRValidateRequest) -> PSIRValidateResponse:
+    def api_validate_psir(
+        req: PSIRValidateRequest,
+        _principal: Principal = Depends(_require_role(Role.VIEWER)),
+    ) -> PSIRValidateResponse:
         res = validate_psir(req.psir)
         clar = ModelGenerationEngine.inspect_clarifications(req.psir)
         return PSIRValidateResponse(
@@ -190,7 +416,11 @@ def create_app(
         )
 
     @app.post("/api/v1/psir/extract", response_model=PSIRExtractResponse, tags=["psir"])
-    def api_extract_psir(req: PSIRExtractRequest) -> PSIRExtractResponse:
+    def api_extract_psir(
+        req: PSIRExtractRequest,
+        request: Request,
+        principal: Principal = Depends(_require_role(Role.OPERATOR)),
+    ) -> PSIRExtractResponse:
         model = _resolve_model(resolver, req.provider, req.model_name)
         engine = ModelGenerationEngine(model, guardrail_config=req.guardrail_config)
         try:
@@ -199,6 +429,7 @@ def create_app(
                 contract_hint=req.contract_hint,
             )
         except GuardrailViolationError as exc:
+            _audit(request, principal, action="psir.extract", decision=exc.violation.code)
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=exc.violation.model_dump(),
@@ -206,19 +437,52 @@ def create_app(
         except Exception as exc:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
         clar = engine.inspect_clarifications(proposal.psir)
+        _audit(
+            request,
+            principal,
+            action="psir.extract",
+            decision="DRAFT_CREATED",
+            resource_id=str(proposal.psir.get("problem_id", "")),
+            details={"intent": proposal.detected_intent, "ungrounded_count": len(proposal.ungrounded_numbers)},
+        )
         return PSIRExtractResponse(proposal=proposal, clarification=clar)
 
     @app.post("/api/v1/psir/confirm", response_model=PSIRConfirmResponse, tags=["psir"])
-    def api_confirm_psir(req: PSIRConfirmRequest) -> PSIRConfirmResponse:
+    def api_confirm_psir(
+        req: PSIRConfirmRequest,
+        request: Request,
+        principal: Principal = Depends(_require_role(Role.APPROVER)),
+    ) -> PSIRConfirmResponse:
+        # When auth is enabled, record authenticated approver identity alongside explicit authority
+        authority_label = (
+            f"{req.authority} ({principal.subject})"
+            if sec.auth_enabled and principal.subject not in req.authority
+            else req.authority
+        )
         try:
             confirmed, digest = ModelGenerationEngine.apply_clarifications_and_confirm(
                 req.draft_psir,
-                authority=req.authority,
+                authority=authority_label,
                 question_resolutions=req.question_resolutions,
                 confirm_assumption_ids=req.confirm_assumption_ids,
             )
         except ValueError as exc:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+        db_store.save_psir_revision(
+            tenant_id=principal.tenant_id,
+            psir=confirmed,
+            psir_sha256=digest,
+            authority=authority_label,
+        )
+        _audit(
+            request,
+            principal,
+            action="psir.confirm",
+            decision="CONFIRMED",
+            resource_id=str(confirmed.get("problem_id", "")),
+            details={"revision": confirmed["revision"], "psir_sha256": digest, "authority": authority_label},
+        )
         return PSIRConfirmResponse(
             confirmed_psir=confirmed,
             psir_sha256=digest,
@@ -226,7 +490,11 @@ def create_app(
         )
 
     @app.post("/api/v1/psir/revise", response_model=PSIRReviseResponse, tags=["psir"])
-    def api_revise_psir(req: PSIRReviseRequest) -> PSIRReviseResponse:
+    def api_revise_psir(
+        req: PSIRReviseRequest,
+        request: Request,
+        principal: Principal = Depends(_require_role(Role.APPROVER)),
+    ) -> PSIRReviseResponse:
         try:
             revised = revise_psir_requirement(
                 req.psir,
@@ -236,12 +504,40 @@ def create_app(
             )
         except KeyError as exc:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+        digest = sha256_canonical_json(revised)
+        db_store.save_psir_revision(
+            tenant_id=principal.tenant_id,
+            psir=revised,
+            psir_sha256=digest,
+            authority=None,
+        )
+        _audit(
+            request,
+            principal,
+            action="psir.revise",
+            decision="RESET_TO_DRAFT",
+            resource_id=str(revised.get("problem_id", "")),
+            details={"revision": revised["revision"], "requirement_id": req.requirement_id},
+        )
         clar = ModelGenerationEngine.inspect_clarifications(revised)
         return PSIRReviseResponse(
             draft_psir=revised,
             revision=int(revised["revision"]),
             clarification=clar,
         )
+
+    @app.get("/api/v1/psir/history", response_model=PSIRHistoryResponse, tags=["psir"])
+    def api_psir_history(
+        problem_id: str | None = Query(default=None),
+        limit: int = Query(default=50, ge=1, le=200),
+        principal: Principal = Depends(_require_role(Role.VIEWER)),
+    ) -> PSIRHistoryResponse:
+        revs = db_store.list_psir_revisions(
+            tenant_id=_tenant_scope(principal),
+            problem_id=problem_id,
+            limit=limit,
+        )
+        return PSIRHistoryResponse(total=len(revs), revisions=revs)
 
     # -----------------------------------------------------------------------
     # Synchronous Verification, Solving & Generation
@@ -326,21 +622,63 @@ def create_app(
         return GenerateAndSolveResponse(generation=gen_res, solve=None)
 
     @app.post("/api/v1/verify", response_model=VerificationReport, tags=["verification"])
-    def api_verify(req: VerifyRequest) -> VerificationReport:
-        return _exec_verify(req)
+    def api_verify(
+        req: VerifyRequest,
+        request: Request,
+        principal: Principal = Depends(_require_role(Role.OPERATOR)),
+    ) -> VerificationReport:
+        rep = _exec_verify(req)
+        _audit(
+            request,
+            principal,
+            action="mmve.verify",
+            decision=rep.gate.decision.value,
+            resource_id=rep.artifacts.mir.id,
+            details={"evidence_level": rep.gate.evidence_level, "mir_sha256": rep.artifacts.mir.sha256},
+        )
+        return rep
 
     @app.post("/api/v1/solve", response_model=EndToEndSolveResult, tags=["solver"])
-    def api_solve(req: SolveRequest) -> EndToEndSolveResult:
-        return _exec_solve(req)
+    def api_solve(
+        req: SolveRequest,
+        request: Request,
+        principal: Principal = Depends(_require_role(Role.OPERATOR)),
+    ) -> EndToEndSolveResult:
+        res = _exec_solve(req)
+        _audit(
+            request,
+            principal,
+            action="mmve.solve",
+            decision=res.gate_decision,
+            resource_id=res.verification_report.artifacts.mir.id,
+            details={
+                "blocked_by_gate": res.blocked_by_gate,
+                "solution_status": res.solution_verification.status.value if res.solution_verification else None,
+            },
+        )
+        return res
 
     @app.post("/api/v1/generate-and-solve", response_model=GenerateAndSolveResponse, tags=["generation"])
-    def api_generate_and_solve(req: GenerateAndSolveRequest) -> GenerateAndSolveResponse:
+    def api_generate_and_solve(
+        req: GenerateAndSolveRequest,
+        request: Request,
+        principal: Principal = Depends(_require_role(Role.OPERATOR)),
+    ) -> GenerateAndSolveResponse:
         _check_psir_lock_or_409(req)
         model = _resolve_model(resolver, req.provider, req.model_name)
-        return _exec_generate_and_solve(req, model)
+        res = _exec_generate_and_solve(req, model)
+        _audit(
+            request,
+            principal,
+            action="mmve.generate_and_solve",
+            decision=res.generation.status.value,
+            resource_id=str(req.confirmed_psir.get("problem_id", "")),
+            details={"candidates_tried": res.generation.candidates_tried},
+        )
+        return res
 
     # -----------------------------------------------------------------------
-    # Asynchronous Job Execution (202 Accepted + Polling + SSE + Webhooks)
+    # Asynchronous Job Execution (Persistent + Tenant-Isolated + SSE + Webhooks)
     # -----------------------------------------------------------------------
 
     def _submit_response(rec: JobRecord, deduplicated: bool) -> JobSubmitResponse:
@@ -361,9 +699,12 @@ def create_app(
     )
     def api_submit_verify_job(
         req: VerifyRequest,
+        request: Request,
         idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+        principal: Principal = Depends(_require_role(Role.OPERATOR)),
     ) -> JobSubmitResponse:
         _parse_scale_or_422(req.objective_unit_scale)
+        safe_wh = _validate_webhook_or_400(req.webhook_url)
         idem = idempotency_key or req.idempotency_key
 
         def _work(emit: Callable[[str, str], None]) -> dict[str, Any]:
@@ -374,9 +715,12 @@ def create_app(
         rec, dedup = job_manager.submit(
             kind=JobKind.VERIFY,
             fn=_work,
+            tenant_id=principal.tenant_id,
+            created_by=principal.subject,
             idempotency_key=idem,
-            webhook_url=req.webhook_url,
+            webhook_url=safe_wh,
         )
+        _audit(request, principal, action="jobs.submit_verify", decision="QUEUED", resource_id=rec.job_id, details={"deduplicated": dedup})
         return _submit_response(rec, dedup)
 
     @app.post(
@@ -387,9 +731,12 @@ def create_app(
     )
     def api_submit_solve_job(
         req: SolveRequest,
+        request: Request,
         idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+        principal: Principal = Depends(_require_role(Role.OPERATOR)),
     ) -> JobSubmitResponse:
         _parse_scale_or_422(req.objective_unit_scale)
+        safe_wh = _validate_webhook_or_400(req.webhook_url)
         idem = idempotency_key or req.idempotency_key
 
         def _work(emit: Callable[[str, str], None]) -> dict[str, Any]:
@@ -400,9 +747,12 @@ def create_app(
         rec, dedup = job_manager.submit(
             kind=JobKind.SOLVE,
             fn=_work,
+            tenant_id=principal.tenant_id,
+            created_by=principal.subject,
             idempotency_key=idem,
-            webhook_url=req.webhook_url,
+            webhook_url=safe_wh,
         )
+        _audit(request, principal, action="jobs.submit_solve", decision="QUEUED", resource_id=rec.job_id, details={"deduplicated": dedup})
         return _submit_response(rec, dedup)
 
     @app.post(
@@ -413,10 +763,13 @@ def create_app(
     )
     def api_submit_generate_job(
         req: GenerateAndSolveRequest,
+        request: Request,
         idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+        principal: Principal = Depends(_require_role(Role.OPERATOR)),
     ) -> JobSubmitResponse:
         _check_psir_lock_or_409(req)
         _parse_scale_or_422(req.objective_unit_scale)
+        safe_wh = _validate_webhook_or_400(req.webhook_url)
         model = _resolve_model(resolver, req.provider, req.model_name)
         idem = idempotency_key or req.idempotency_key
 
@@ -430,42 +783,62 @@ def create_app(
         rec, dedup = job_manager.submit(
             kind=JobKind.GENERATE_AND_SOLVE,
             fn=_work,
+            tenant_id=principal.tenant_id,
+            created_by=principal.subject,
             idempotency_key=idem,
-            webhook_url=req.webhook_url,
+            webhook_url=safe_wh,
         )
+        _audit(request, principal, action="jobs.submit_generate", decision="QUEUED", resource_id=rec.job_id, details={"deduplicated": dedup})
         return _submit_response(rec, dedup)
 
     @app.get("/api/v1/jobs", response_model=JobListResponse, tags=["jobs"])
     def api_list_jobs(
         job_status: JobStatus | None = Query(default=None, alias="status"),
         limit: int = Query(default=50, ge=1, le=200),
+        principal: Principal = Depends(_require_role(Role.VIEWER)),
     ) -> JobListResponse:
-        items = job_manager.list_jobs(status=job_status, limit=limit)
+        items = job_manager.list_jobs(
+            tenant_id=_tenant_scope(principal),
+            status=job_status,
+            limit=limit,
+        )
         return JobListResponse(total=len(items), jobs=items)
 
     @app.get("/api/v1/jobs/{job_id}", response_model=JobRecord, tags=["jobs"])
-    def api_get_job(job_id: str) -> JobRecord:
-        rec = job_manager.get(job_id)
+    def api_get_job(
+        job_id: str,
+        principal: Principal = Depends(_require_role(Role.VIEWER)),
+    ) -> JobRecord:
+        rec = job_manager.get(job_id, tenant_id=_tenant_scope(principal))
         if rec is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Unknown job_id {job_id!r}")
         return rec
 
     @app.post("/api/v1/jobs/{job_id}/cancel", response_model=JobRecord, tags=["jobs"])
-    def api_cancel_job(job_id: str) -> JobRecord:
-        rec = job_manager.cancel(job_id)
+    def api_cancel_job(
+        job_id: str,
+        request: Request,
+        principal: Principal = Depends(_require_role(Role.OPERATOR)),
+    ) -> JobRecord:
+        rec = job_manager.cancel(job_id, tenant_id=_tenant_scope(principal))
         if rec is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Unknown job_id {job_id!r}")
+        _audit(request, principal, action="jobs.cancel", decision=rec.status.value, resource_id=job_id)
         return rec
 
     @app.get("/api/v1/jobs/{job_id}/events", tags=["jobs"])
-    async def api_stream_job_events(job_id: str) -> StreamingResponse:
-        if job_manager.get(job_id) is None:
+    async def api_stream_job_events(
+        job_id: str,
+        principal: Principal = Depends(_require_role(Role.VIEWER)),
+    ) -> StreamingResponse:
+        tenant = _tenant_scope(principal)
+        if job_manager.get(job_id, tenant_id=tenant) is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Unknown job_id {job_id!r}")
 
         async def _event_stream() -> AsyncIterator[str]:
             sent = 0
             while True:
-                rec = job_manager.get(job_id)
+                rec = job_manager.get(job_id, tenant_id=tenant)
                 if rec is None:
                     break
                 while sent < len(rec.events):
@@ -478,6 +851,23 @@ def create_app(
                 await asyncio.sleep(0.05)
 
         return StreamingResponse(_event_stream(), media_type="text/event-stream")
+
+    # -----------------------------------------------------------------------
+    # Compliance Audit Trail Query
+    # -----------------------------------------------------------------------
+
+    @app.get("/api/v1/audit/logs", response_model=AuditLogListResponse, tags=["audit"])
+    def api_audit_logs(
+        action: str | None = Query(default=None),
+        limit: int = Query(default=100, ge=1, le=500),
+        principal: Principal = Depends(_require_role(Role.VIEWER)),
+    ) -> AuditLogListResponse:
+        logs = db_store.list_audit_logs(
+            tenant_id=_tenant_scope(principal),
+            action=action,
+            limit=limit,
+        )
+        return AuditLogListResponse(total=len(logs), logs=logs)
 
     return app
 

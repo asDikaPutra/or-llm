@@ -22,8 +22,33 @@ class HealthResponse(BaseModel):
     mmve_version: str = "0.1.0"
     solver_backend: str = "highspy"
     solver_version: str = ""
+    database_dialect: str = "sqlite"
+    auth_enabled: bool = False
     supported_contracts: list[str] = Field(default_factory=list)
     modeling_patterns: list[str] = Field(default_factory=list)
+
+
+class ReadinessResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: str
+    database_ok: bool
+    database_dialect: str
+    solver_ok: bool
+
+
+class PSIRHistoryResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    total: int
+    revisions: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class AuditLogListResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    total: int
+    logs: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class GuardrailCheckRequest(BaseModel):

@@ -205,7 +205,7 @@ def test_async_jobs_idempotency_sse_and_webhook_delivery() -> None:
                 "psir": psir,
                 "mir": mir,
                 "decision_mapping": mapping,
-                "webhook_url": "https://erp.example.internal/mmve-callback",
+                "webhook_url": "https://erp.example.com/mmve-callback",
             },
         )
         assert r_sub1.status_code == 202
@@ -240,7 +240,7 @@ def test_async_jobs_idempotency_sse_and_webhook_delivery() -> None:
         assert job["status"] == "SUCCEEDED"
         assert job["result"]["solution_verification"]["recomputed_psir_objective_exact"] == "90"
         assert len(webhook_calls) == 1
-        assert webhook_calls[0][0] == "https://erp.example.internal/mmve-callback"
+        assert webhook_calls[0][0] == "https://erp.example.com/mmve-callback"
         assert webhook_calls[0][1]["job_id"] == job_id
 
         # 5. Async generate-and-solve job
