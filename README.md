@@ -95,7 +95,8 @@ flowchart TD
 │   ├── numerical_precision_report.md      # Laporan Tahap 7: Numerical Precision, Conditioning & Tolerance (N01–N14)
 │   ├── timeout_unsupported_report.md      # Laporan Tahap 8: SMT Timeout, Resource Limits & Unsupported Theory (T01–T15)
 │   ├── scalability_report.md              # Laporan Tahap 12: Scalability & Latency Profiling (S01–S12)
-│   └── live_llm_stress_report.md          # Laporan End-to-End Live LLM Stress Test (L01–L06, Google AI Studio)
+│   ├── live_llm_stress_report.md          # Laporan End-to-End Live LLM Stress Test (L01–L06, Google AI Studio)
+│   └── psve_foundation.md                 # PSVE Fase 1: Anatomy, Traceability, Correctness, 10 Modul & Gate 3-Dimensi
 ├── schemas/
 │   └── mir/
 │       └── 0.1.0.schema.json              # JSON Schema Draft 2020-12 untuk MIR 0.1.0
