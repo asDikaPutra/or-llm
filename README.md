@@ -73,7 +73,8 @@ flowchart TD
 │   ├── run_scalability_benchmark.py       # Runner Tahap 12: Scalability & Latency Profiling (S01–S12, hingga 100v LP / 50-bin IP / 24-per MILP)
 │   ├── run_live_llm_stress_test.py        # Runner Live End-to-End LLM Stress Test (L01–L06, Google AI Studio Gemini + Privacy Wire-Tap)
 │   ├── run_psve_adversarial_test.py       # Runner PSVE Fase 6: Adversarial Specification Verification (P01–P20)
-│   └── results/                           # Artefak terukur (phase7..9, adversarial, advanced_equivalence, affine, diverse, infeasible_unbounded, numerical_precision, timeout_unsupported, scalability, live_llm_stress, psve_adversarial)
+│   ├── run_psve_live_llm_eval.py          # Runner PSVE Fase 8: Live End-to-End LLM Evaluation (PE01–PE06, PSVE + Privacy + MMVE + HiGHS)
+│   └── results/                           # Artefak terukur (phase7..9, adversarial, advanced_equivalence, affine, diverse, infeasible_unbounded, numerical_precision, timeout_unsupported, scalability, live_llm_stress, psve_adversarial, psve_live_llm_eval)
 ├── docs/
 │   ├── mathematical_model_metamodel.md    # Fase 1: Metamodel matematis LP, IP, dan MILP
 │   ├── mir_specification.md               # Fase 2: Spesifikasi MIR 0.1.0, AST, satuan, & kode error
@@ -101,7 +102,8 @@ flowchart TD
 │   ├── psve_traceability_metamodel.md     # PSVE Fase 2: Requirement Traceability Metamodel (0.1.0)
 │   ├── psve_rule_catalog.md               # PSVE Fase 3: Verification Rule Catalog (PSV-01..PSV-10 & MUS)
 │   ├── psve_gate_specification.md         # PSVE Fase 4: PSVE Gate 3-Dimensi & Matriks P01–P20
-│   └── psve_adversarial_report.md         # PSVE Fase 5–6: Evaluasi Adversarial Benchmark (P01–P20)
+│   ├── psve_adversarial_report.md         # PSVE Fase 5–6: Evaluasi Adversarial Benchmark (P01–P20)
+│   └── psve_live_llm_eval_report.md       # PSVE Fase 8: Laporan Evaluasi Live LLM End-to-End (PE01–PE06)
 ├── schemas/
 │   ├── mir/
 │   │   └── 0.1.0.schema.json              # JSON Schema Draft 2020-12 untuk MIR 0.1.0

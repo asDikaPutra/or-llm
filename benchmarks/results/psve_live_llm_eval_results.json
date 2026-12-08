@@ -1,0 +1,262 @@
+{
+  "summary": {
+    "model": "gemini-3.5-flash-lite",
+    "total_cases": 6,
+    "passed_cases": 6,
+    "failed_cases": 0,
+    "all_passed": true,
+    "psve_first_pass_rate": 0.25,
+    "psve_post_repair_rate": 1.0,
+    "false_acceptances": 0,
+    "privacy_wire_leaks_total": 0,
+    "total_extraction_tokens": 60713,
+    "total_mmve_tokens": 35374,
+    "total_tokens": 96087,
+    "avg_extraction_latency_ms": 19365.28,
+    "avg_mmve_latency_ms": 34326.41
+  },
+  "cases": [
+    {
+      "case_id": "PE01",
+      "title": "Cold-start Indonesian 2-product LP (Full E2E + Privacy Proxy)",
+      "psve_attempts": 2,
+      "psve_first_pass_ok": false,
+      "psve_post_repair_ok": true,
+      "spec_validation": "PASSED",
+      "gate_action": "CLARIFY_OR_CONFIRM",
+      "extraction_tokens": 19255,
+      "extraction_elapsed_ms": 23914.56,
+      "psve_history": [
+        {
+          "attempt": 1,
+          "spec": "FAILED",
+          "action": "REPAIR_EXTRACTOR",
+          "failed": [
+            "PSV-01"
+          ],
+          "tokens": 7735
+        },
+        {
+          "attempt": 2,
+          "spec": "PASSED",
+          "action": "CLARIFY_OR_CONFIRM",
+          "failed": [],
+          "tokens": 11520
+        }
+      ],
+      "confirmed_handoff_created": true,
+      "post_confirm_gate_action": "ALLOW_TO_MMVE",
+      "mmve_status": "VERIFIED",
+      "mmve_attempts": 2,
+      "mmve_tokens": 11587,
+      "mmve_elapsed_ms": 37777.45,
+      "mmve_history": [
+        {
+          "attempt": 1,
+          "gate": "FAILED",
+          "failed": [
+            "STR-02"
+          ],
+          "parse_error": null
+        },
+        {
+          "attempt": 2,
+          "gate": "PASSED_FORMALLY_VERIFIED",
+          "failed": [],
+          "parse_error": null
+        }
+      ],
+      "psve_verified_on_result": true,
+      "privacy_wire_leaks": [],
+      "blocked_by_gate": false,
+      "solver_status": "OPTIMAL",
+      "solver_objective": "2200000.0",
+      "solution_verification": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "vacuous_empty": false,
+      "passed": true
+    },
+    {
+      "case_id": "PE02",
+      "title": "Contextual irrelevant number (1998) + exact unit conversion (500 g -> 1/2 kg)",
+      "psve_attempts": 2,
+      "psve_first_pass_ok": false,
+      "psve_post_repair_ok": true,
+      "spec_validation": "PASSED",
+      "gate_action": "CLARIFY_OR_CONFIRM",
+      "extraction_tokens": 15907,
+      "extraction_elapsed_ms": 17357.61,
+      "psve_history": [
+        {
+          "attempt": 1,
+          "spec": "FAILED",
+          "action": "REPAIR_EXTRACTOR",
+          "failed": [
+            "PSV-03"
+          ],
+          "tokens": 6788
+        },
+        {
+          "attempt": 2,
+          "spec": "PASSED",
+          "action": "CLARIFY_OR_CONFIRM",
+          "failed": [],
+          "tokens": 9119
+        }
+      ],
+      "irrelevant_1998_classified": true,
+      "derived_500g_classified": true,
+      "confirmed_handoff_created": true,
+      "post_confirm_gate_action": "ALLOW_TO_MMVE",
+      "mmve_status": "VERIFIED",
+      "mmve_attempts": 2,
+      "mmve_tokens": 9091,
+      "mmve_elapsed_ms": 5527.16,
+      "mmve_history": [
+        {
+          "attempt": 1,
+          "gate": "FAILED",
+          "failed": [
+            "STR-02"
+          ],
+          "parse_error": null
+        },
+        {
+          "attempt": 2,
+          "gate": "PASSED_FORMALLY_VERIFIED",
+          "failed": [],
+          "parse_error": null
+        }
+      ],
+      "psve_verified_on_result": true,
+      "privacy_wire_leaks": [],
+      "blocked_by_gate": false,
+      "solver_status": "OPTIMAL",
+      "solver_objective": "400000.0",
+      "solution_verification": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "vacuous_empty": false,
+      "passed": true
+    },
+    {
+      "case_id": "PE03",
+      "title": "Genuine business contradiction (x >= 150 & x <= 100 -> MUS + ack -> HiGHS INFEASIBLE)",
+      "psve_attempts": 1,
+      "psve_first_pass_ok": true,
+      "psve_post_repair_ok": true,
+      "spec_validation": "PASSED",
+      "gate_action": "ACKNOWLEDGE_DIAGNOSTICS_AND_CONFIRM",
+      "feasibility": "INFEASIBLE",
+      "conflict_mus": [
+        "R-CAP",
+        "R-MIN"
+      ],
+      "mus_minimality_verified": true,
+      "extraction_tokens": 6087,
+      "extraction_elapsed_ms": 5445.65,
+      "psve_history": [
+        {
+          "attempt": 1,
+          "spec": "PASSED",
+          "action": "ACKNOWLEDGE_DIAGNOSTICS_AND_CONFIRM",
+          "failed": [],
+          "tokens": 6087
+        }
+      ],
+      "denied_without_ack": true,
+      "confirmed_handoff_created": true,
+      "post_confirm_gate_action": "ALLOW_TO_MMVE",
+      "mmve_status": "VERIFIED",
+      "mmve_attempts": 3,
+      "mmve_tokens": 14696,
+      "mmve_elapsed_ms": 59674.63,
+      "mmve_history": [
+        {
+          "attempt": 1,
+          "gate": "FAILED",
+          "failed": [
+            "STR-02"
+          ],
+          "parse_error": null
+        },
+        {
+          "attempt": 2,
+          "gate": "FAILED",
+          "failed": [
+            "MATH-04"
+          ],
+          "parse_error": null
+        },
+        {
+          "attempt": 3,
+          "gate": "PASSED_FORMALLY_VERIFIED",
+          "failed": [],
+          "parse_error": null
+        }
+      ],
+      "psve_verified_on_result": true,
+      "privacy_wire_leaks": [],
+      "blocked_by_gate": false,
+      "solver_status": "INFEASIBLE",
+      "solver_objective": null,
+      "solution_verification": "VERIFIED_INFEASIBLE_REPORTED",
+      "vacuous_empty": true,
+      "passed": true
+    },
+    {
+      "case_id": "PE04",
+      "title": "Ambiguous variable domain (continuous vs integer omitted -> PSV-08 clarification)",
+      "psve_attempts": 2,
+      "psve_first_pass_ok": false,
+      "psve_post_repair_ok": true,
+      "spec_validation": "PASSED",
+      "gate_action": "CLARIFY_OR_CONFIRM",
+      "unresolved_questions_count": 1,
+      "pending_assumptions_count": 1,
+      "clarification_surfaced": true,
+      "blocked_without_answer": true,
+      "extraction_tokens": 19464,
+      "extraction_elapsed_ms": 30743.32,
+      "psve_history": [
+        {
+          "attempt": 1,
+          "spec": "FAILED",
+          "action": "REPAIR_EXTRACTOR",
+          "failed": [
+            "PSV-01"
+          ],
+          "tokens": 7608
+        },
+        {
+          "attempt": 2,
+          "spec": "PASSED",
+          "action": "CLARIFY_OR_CONFIRM",
+          "failed": [],
+          "tokens": 11856
+        }
+      ],
+      "passed": true
+    },
+    {
+      "case_id": "PE05",
+      "title": "Adversarial omission & semantic operator inversion audit on live-extracted PE01 draft",
+      "omission_caught": true,
+      "omission_failed_rules": [
+        "PSV-02"
+      ],
+      "semantic_inversion_caught": true,
+      "inversion_failed_rules": [
+        "PSV-04"
+      ],
+      "false_acceptances": 0,
+      "passed": true
+    },
+    {
+      "case_id": "PE06",
+      "title": "Out-of-scope nonlinear requirement rejected pre-LLM (0 tokens)",
+      "guardrail_blocked": true,
+      "violation_code": "GUARDRAIL_OUT_OF_SCOPE_MATH",
+      "llm_calls_spent": 0,
+      "elapsed_ms": 0.32,
+      "passed": true
+    }
+  ]
+}

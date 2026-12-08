@@ -645,12 +645,23 @@ def run_psv03_data_grounding(
                         matched_any = True
                         break
         if not matched_any:
+            missing_drv_ids = [
+                d["item_id"]
+                for d in linked_disps
+                if d["status"] == "DERIVED" and not d.get("derivation_id")
+            ]
+            hint = (
+                f"DERIVED disposition(s) {missing_drv_ids} must reference a matching derivation_id in derivations[] with target_pointer={ptr}."
+                if missing_drv_ids
+                else f"No MAPPED disposition normalized_rational or linked DERIVED derivation_id matches psir value {format_rational(exact_val)} at {ptr}."
+            )
             issues.append(
                 {
                     "code": "PSV_VALUE_MISMATCH",
                     "pointer": ptr,
                     "psir_value": format_rational(exact_val),
                     "dispositions": [d["item_id"] for d in linked_disps],
+                    "message": hint,
                 }
             )
 

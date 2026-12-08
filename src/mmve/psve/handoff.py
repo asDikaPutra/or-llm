@@ -248,7 +248,11 @@ def build_psve_repair_feedback(
     failed_rules: list[dict[str, Any]] = []
     for r in report.rules:
         if r.rule_id in {"PSV-01", "PSV-02", "PSV-03", "PSV-04", "PSV-05", "PSV-06"} and r.status == PSVRuleStatus.FAILED:
-            issues = r.evidence.get("issues", []) if isinstance(r.evidence, dict) else []
+            issues = (
+                (r.evidence.get("issues") or r.evidence.get("errors") or [])
+                if isinstance(r.evidence, dict)
+                else []
+            )
             failed_rules.append(
                 {
                     "rule_id": r.rule_id,

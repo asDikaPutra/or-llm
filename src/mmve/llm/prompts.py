@@ -262,7 +262,7 @@ EXACT PSVE TRACEABILITY BUNDLE 0.1.0 SKELETON (inside top-level "trace_bundle", 
   "psve_trace_version": "0.1.0",
   "sources": "<copied verbatim from locked_sources_json — NEVER modify text or source_sha256>",
   "spans": [
-    {{"span_id": "SP-1", "source_id": "src_user", "char_start": 0, "char_end": 34, "exact_quote": "<EXACT verbatim substring of source text>"}}
+    {{"span_id": "SP-1", "source_id": "src_user", "exact_quote": "<EXACT verbatim substring of source text>"}}
   ],
   "dispositions": [
     {{
@@ -276,7 +276,19 @@ EXACT PSVE TRACEABILITY BUNDLE 0.1.0 SKELETON (inside top-level "trace_bundle", 
       "justification": "Kapasitas mesin maksimal 100 jam dipetakan ke /data/machine_cap."
     }}
   ],
-  "derivations": [],
+  "derivations": [
+    {{
+      "derivation_id": "DRV-1",
+      "source_span_ids": ["SP-CONV"],
+      "raw_values": ["500"],
+      "raw_unit": "g",
+      "operation": "unit_conversion",
+      "exact_factor": "1/1000",
+      "target_pointer": "/data/mat_kg/X",
+      "target_value": "1/2",
+      "target_unit": "kg"
+    }}
+  ],
   "requirement_links": [
     {{
       "requirement_id": "R-MACH",
@@ -304,16 +316,22 @@ EXACT PSVE TRACEABILITY BUNDLE 0.1.0 SKELETON (inside top-level "trace_bundle", 
     }}
   ],
   "data_units": {{
+    "/data/machine_hr": {{"hr": 1, "unit": -1}},
     "/data/machine_cap": {{"hr": 1}}
   }}
 }}
 CRITICAL PSVE RULES:
 - Return ONLY a single JSON object with exact top-level keys: {{"psir": <PSIR 0.1.0>, "trace_bundle": <PSVE 0.1.0>}}.
 - ALWAYS set psir.baseline = {{"status": "draft"}} and NEVER include "confirmation_record" in trace_bundle.
-- Every span "exact_quote" MUST be a character-for-character verbatim substring of the source "text" (you may omit char_start/char_end if unsure, or compute exact 0-based indices).
-- Account for EVERY numeric fact and normative clause via "dispositions" using status in: "MAPPED", "DERIVED", "IRRELEVANT", "AMBIGUOUS", "UNMAPPED", "UNSUPPORTED", and item_kind in: "number", "entity", "clause", "unit_phrase".
-- For contextual numbers (e.g., founding year "1998"), classify them as "IRRELEVANT" with a clear "justification" rather than inventing a constraint.
-- For unit conversions (e.g., 500 g -> 1/2 kg), classify as "DERIVED" and add an exact rational DerivationProof entry in "derivations" with "operation": "unit_conversion"|"scale"|"sum"|"difference"|"ratio"|"negation".
+- Use the EXACT source_id from locked_sources_json (e.g. "src_user") in psir.sources[0].id, all psir source_ids, and all span.source_id fields.
+- Every span "exact_quote" MUST be a character-for-character verbatim substring of source.text. OMIT "char_start" and "char_end" on spans so the deterministic engine resolves exact UTF-8 character offsets from your verbatim quote. Keep each requirement span tight to ONE clause (do NOT combine two opposite bounds like "minimal 150 ... tetapi maksimum 100" into one shared span).
+- Account for EVERY numeric fact in source.text via "dispositions" (each with status in "MAPPED"|"DERIVED"|"IRRELEVANT"|"AMBIGUOUS"|"UNMAPPED"|"UNSUPPORTED", item_kind in "number"|"entity"|"clause"|"unit_phrase"). Every MAPPED number MUST have normalized_rational matching the exact rational string stored at target_pointers in psir.data.
+- For contextual numbers (e.g., founding year "1998"), classify them as "IRRELEVANT" with a clear "justification" and do NOT put them in psir.data.
+- For unit conversions (e.g., 500 gram -> 1/2 kg), on the disposition set raw_text="500", normalized_rational="500" (ALWAYS the RAW source number, NEVER the converted value!), status="DERIVED", derivation_id="DRV-1", target_pointers=["/data/mat_kg/X"]; add the exact rational DerivationProof in "derivations" (with raw_values=["500"], raw_unit="g", operation="unit_conversion", exact_factor="1/1000", target_pointer="/data/mat_kg/X", target_value="1/2", target_unit="kg"), and store "1/2" in psir.data.
+- In "data_units", every per-unit coefficient MUST include "unit": -1 (e.g. "/data/mat_kg": {{"kg": 1, "unit": -1}} so mat_kg * qty yields {{"kg": 1}} matching "/data/mat_cap": {{"kg": 1}}).
+- Set "derivations": [] when no numeric conversion/derivation is needed.
+- Link EVERY requirement in psir.requirements in "requirement_links" with its exact source_span_ids; link psir.objective in "objective_link"; link EVERY decision_space field in "decision_field_links".
+- If continuous vs integer domain is NOT stated in the text, set decision_field_links[].domain_origin = "unresolved_ambiguity" with "question_id": "Q-DOM" and add an open question {{"id": "Q-DOM", "status": "open", "question": "..."}} in psir.open_questions.
 - If the user asks for nonlinear/quadratic/stochastic/multi-objective features outside deterministic LP/IP/MILP, classify the relevant disposition as "UNSUPPORTED" instead of silently approximating it.
 - NEVER drop or alter contradictory requirements (e.g. x >= 150 and x <= 100); faithfully represent the user's true requirements so PSV-07 can report an exact MUS.
 """
