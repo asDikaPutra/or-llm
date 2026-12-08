@@ -1,7 +1,7 @@
 # Research & Development Roadmap — OR + LLM
 
 ## Tujuan dan status
-Riset Fase 1, rancangan MIR 0.1.0, spesifikasi masalah untuk tiga contoh, formalisasi kebenaran formulasi Fase 4, metodologi verifikasi Fase 5, serta implementasi awal library MMVE Fase 6 (tanpa LLM) telah selesai dan teruji. Cakupan awal yang disetujui meliputi LP, IP, dan MILP deterministik, satu fungsi objektif skalar, himpunan indeks berhingga, dan data tetap pada setiap instans. Belum ada penetapan domain produk atau estimasi waktu.
+Riset Fase 1, rancangan MIR 0.1.0, spesifikasi masalah, formalisasi kebenaran Fase 4, metodologi verifikasi Fase 5, implementasi library MMVE Fase 6, serta evaluasi benchmark lintas domain Fase 7 (tanpa LLM) telah selesai dan reproducible. Cakupan awal yang disetujui meliputi LP, IP, dan MILP deterministik, satu fungsi objektif skalar, himpunan indeks berhingga, dan data tetap pada setiap instans. Belum ada penetapan domain produk atau estimasi waktu.
 
 ## Fase 1 — Mathematical Model Anatomy
 - [x] Telaah literatur OR dan mathematical programming.
@@ -65,12 +65,12 @@ Output: library [mmve](src/mmve/__init__.py), automated tests di [tests/](tests/
 Acceptance gate: fixtures valid/invalid menghasilkan status yang diharapkan; unsupported, timeout dan unknown tidak lolos sebagai terbukti benar; counterexample dapat direproduksi. Teknologi dan struktur package ditetapkan setelah desain disetujui.
 
 ## Fase 7 — Engine Evaluation
-- [ ] Bangun benchmark lintas domain dalam cakupan matematika yang dipilih.
-- [ ] Buat mutasi seperti operator terbalik, constraint hilang, indeks salah, domain salah dan objective terbalik.
-- [ ] Ukur false acceptance, false rejection, mutation detection rate, inconclusive rate, runtime dan proof coverage.
-- [ ] Analisis kasus gagal, oracle yang keliru dan keterbatasan backend.
+- [x] Bangun benchmark lintas domain dalam cakupan matematika yang dipilih.
+- [x] Buat mutasi seperti operator terbalik, constraint hilang, indeks salah, domain salah dan objective terbalik.
+- [x] Ukur false acceptance, false rejection, mutation detection rate, inconclusive rate, runtime dan proof coverage.
+- [x] Analisis kasus gagal, oracle yang keliru dan keterbatasan backend.
 
-Output: benchmark suite dan evaluation report yang reproducible.
+Output: [benchmark suite](benchmarks/suite.py), [runner evaluasi](benchmarks/run_evaluation.py), [hasil terukur](benchmarks/results/phase7_results.json), dan [laporan evaluasi](docs/evaluation_report.md).
 
 Acceptance gate: target metrik ditetapkan sebelum evaluasi; hasil dilaporkan terpisah berdasarkan jenis kesalahan dan cakupan; tidak ada klaim akurasi tanpa data. Mutasi ekuivalen dipisahkan dari kesalahan semantik.
 
@@ -100,6 +100,6 @@ Acceptance gate: model yang dikompilasi sesuai dengan MIR dalam cakupan yang diu
 - Jangan menganggap lolos schema, lolos testing, atau hasil optimal solver sebagai bukti kebenaran semantik.
 - Verifikasi formal berlaku terhadap spesifikasi dan cakupan yang dinyatakan, bukan seluruh maksud pengguna.
 
-## Kelanjutan evaluasi engine
+## Kelanjutan integrasi LLM
 
-Fase 7 memakai library [mmve](src/mmve/__init__.py) dan [strategi pengujian dan mutasi](docs/test_strategy.md) untuk membangun benchmark lintas domain, menjalankan 14 operator mutasi independen (memisahkan *equivalent mutants*), serta mengukur metrik `FAR`, `FRR`, `MDR`, `Inconclusive Rate`, `Proof Coverage`, dan runtime secara reproducible.
+Fase 8 membangun ekstraksi kebutuhan & klarifikasi asumsi ke PSIR, generator MIR terstruktur yang *LLM-independent* pada antarmuka provider, serta *bounded repair loop* di belakang `strict_formal` verification gate [mmve](src/mmve/__init__.py) tanpa pernah mengeksekusi kode arbitrer dari LLM.

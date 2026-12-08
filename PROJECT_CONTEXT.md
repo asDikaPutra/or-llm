@@ -15,8 +15,9 @@ Fokus saat ini adalah penelitian dan pengembangan Mathematical Model Verificatio
 - Rancangan Fase 4 tersedia di [Formalisasi kebenaran model matematis](docs/mathematical_correctness.md), meliputi proof obligations, proyeksi variabel bantu, cakupan parameter, semantik numerik, pemisahan sifat optimasi, dan teori logika SMT-LIB.
 - Rancangan Fase 5 tersedia di [Katalog aturan verifikasi](docs/verification_rule_catalog.md), [Protokol verifikasi formal](docs/formal_verification_protocol.md), dan [Strategi pengujian dan mutasi](docs/test_strategy.md).
 - Implementasi Fase 6 tersedia pada package [mmve](src/mmve/__init__.py) dengan dokumentasi API di [docs/api_reference.md](docs/api_reference.md) dan automated tests di `tests/`.
-- Teknologi yang disetujui untuk MMVE Fase 6: Python 3.12, `jsonschema` (Draft 2020-12), `pydantic` v2, `z3-solver` (di subproses terisolasi lewat SMT-LIB 2.x), dan `pytest`. Pemilihan compiler/solver optimasi (kandidat Pyomo, HiGHS) belum final dan dijadwalkan di Fase 9.
-- Belum ada hasil benchmark skala penuh (dijadwalkan di Fase 7) maupun integrasi LLM (Fase 8).
+- Evaluasi Fase 7 tersedia pada [benchmark suite](benchmarks/suite.py), [artefak hasil](benchmarks/results/phase7_results.json), dan [laporan evaluasi](docs/evaluation_report.md) (44 kasus lintas LP/IP/MILP/Epigraph; `FAR=0%`, `FRR=0%`, `MDR=100%` vs `72,7%` behavioral-only, `Proof Coverage=100%` dalam cakupan instans tetap yang diuji).
+- Teknologi yang disetujui untuk MMVE Fase 6–7: Python 3.12, `jsonschema` (Draft 2020-12), `pydantic` v2, `z3-solver` (di subproses terisolasi lewat SMT-LIB 2.x), dan `pytest`. Pemilihan compiler/solver optimasi (kandidat Pyomo, HiGHS) belum final dan dijadwalkan di Fase 9.
+- Belum ada integrasi LLM (Fase 8) maupun compiler/solver pasca-gate (Fase 9).
 
 ## 3. Tiga pertanyaan fundamental
 ### A. Mathematical Model Anatomy

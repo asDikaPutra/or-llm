@@ -10,9 +10,9 @@ Fokus saat ini adalah riset fondasi matematis, representasi perantara (IR), dan 
 
 ## Status Proyek & Cakupan
 
-- **Status saat ini:** Riset **Fase 1**, rancangan **Fase 2 (MIR 0.1.0)**, **Fase 3 (PSIR & Verification Specification)**, **Fase 4 (Mathematical Model Correctness)**, **Fase 5 (Verification Methodology)**, serta implementasi awal library **MMVE Fase 6** (`src/mmve/`, tanpa LLM) telah selesai dan teruji. Tahap berikutnya adalah **Fase 7 — Engine Evaluation**.
-- **Belum tersedia:** Benchmark skala penuh (Fase 7), integrasi LLM (Fase 8), dan compiler/solver optimasi pasca-gate (Fase 9; kandidat Pyomo/HiGHS belum final).
-- **Teknologi MMVE (disetujui Fase 6):** Python 3.12, `jsonschema` (Draft 2020-12), `pydantic` v2, `z3-solver` (di subproses terisolasi lewat SMT-LIB 2.x), dan `pytest`.
+- **Status saat ini:** **Fase 1–7** telah selesai — mulai dari fondasi metamodel, MIR 0.1.0, PSIR, formalisasi kebenaran, metodologi verifikasi, implementasi library **MMVE (`src/mmve/`)**, hingga **evaluasi benchmark lintas domain 44 kasus** ([docs/evaluation_report.md](docs/evaluation_report.md)). Tahap berikutnya adalah **Fase 8 — LLM Integration**.
+- **Belum tersedia:** Integrasi LLM & *bounded repair loop* (Fase 8), dan compiler/solver optimasi pasca-gate (Fase 9; kandidat Pyomo/HiGHS belum final).
+- **Teknologi MMVE (disetujui Fase 6–7):** Python 3.12, `jsonschema` (Draft 2020-12), `pydantic` v2, `z3-solver` (di subproses terisolasi lewat SMT-LIB 2.x), dan `pytest`.
 - **Cakupan matematika awal (disetujui):**
   - Kelas model: **LP**, **IP** (termasuk biner), dan **MILP** deterministik.
   - Satu fungsi objektif skalar (`min` atau `max`).
@@ -58,7 +58,11 @@ flowchart TD
 ├── PROJECT_CONTEXT.md                     # Visi, keputusan, prinsip desain, dan batas jaminan
 ├── ROADMAP.md                             # Peta jalan riset & pengembangan Fase 1–9
 ├── src/mmve/                              # Fase 6: Library MMVE (parser, validator, oracle, SMT, gate)
-├── tests/                                 # Suite automated tests (42 uji: fixture, mutasi, formal, edge-case)
+├── tests/                                 # Suite automated tests (44 uji: fixture, mutasi, formal, benchmark)
+├── benchmarks/                            # Fase 7: Benchmark suite lintas domain, runner, & hasil terukur
+│   ├── suite.py                           # 44 kasus (LP, IP biner/umum, MILP, Epigraph, MUT-01..14, kontrol)
+│   ├── run_evaluation.py                  # Runner evaluasi reproducible
+│   └── results/phase7_results.json        # Artefak hasil evaluasi terukur
 ├── docs/
 │   ├── mathematical_model_metamodel.md    # Fase 1: Metamodel matematis LP, IP, dan MILP
 │   ├── mir_specification.md               # Fase 2: Spesifikasi MIR 0.1.0, AST, satuan, & kode error
@@ -67,7 +71,8 @@ flowchart TD
 │   ├── verification_rule_catalog.md       # Fase 5: Katalog aturan 7 modul, report, & kebijakan gate
 │   ├── formal_verification_protocol.md    # Fase 5: Protokol SMT-LIB, reduksi saksi, & evaluasi backend
 │   ├── test_strategy.md                   # Fase 5: Oracle independen, metamorfik, mutasi, & benchmark
-│   └── api_reference.md                   # Fase 6: Dokumentasi API library mmve
+│   ├── api_reference.md                   # Fase 6: Dokumentasi API library mmve
+│   └── evaluation_report.md               # Fase 7: Laporan evaluasi empiris & analisis keterbatasan
 ├── schemas/
 │   └── mir/
 │       └── 0.1.0.schema.json              # JSON Schema Draft 2020-12 untuk MIR 0.1.0
@@ -87,7 +92,7 @@ flowchart TD
 
 ---
 
-## Menjalankan MMVE & Suite Pengujian
+## Menjalankan MMVE, Pengujian & Benchmark
 
 ### 1. Suite lengkap library `mmve` (Fase 6)
 
@@ -98,7 +103,15 @@ pytest -v
 
 Detail API dan contoh pemanggilan Python tersedia di [docs/api_reference.md](docs/api_reference.md).
 
-### 2. Pemeriksaan mandiri oracle fixture (Fase 3, tanpa dependensi eksternal)
+### 2. Reproduksi Benchmark Evaluasi (Fase 7)
+
+```bash
+python3 benchmarks/run_evaluation.py --output benchmarks/results/phase7_results.json
+```
+
+Hasil ringkas pada 44 kasus (lihat [docs/evaluation_report.md](docs/evaluation_report.md)): `FAR = 0,0%`, `FRR = 0,0%`, `MDR Full MMVE = 100,0%` vs `MDR Behavioral+Static = 72,7%`, `Inconclusive (didukung) = 0,0%`, `Inconclusive (kontrol) = 100,0%`, `Proof Coverage = 100,0% (168/168)`.
+
+### 3. Pemeriksaan mandiri oracle fixture (Fase 3, tanpa dependensi eksternal)
 
 ```bash
 python3 fixtures/problem_spec/reference_oracles.py
@@ -117,8 +130,8 @@ Detail acceptance gate tiap fase tersedia di [ROADMAP.md](ROADMAP.md).
 - [x] **Fase 3 — Formal Problem Specification:** PSIR 0.1.0, alur klarifikasi & konfirmasi, pemetaan keputusan, matriks keterlacakan, Verification Specification, dan oracle independen ([docs/problem_specification.md](docs/problem_specification.md)).
 - [x] **Fase 4 — Mathematical Model Correctness:** Formalisasi *soundness*, *completeness*, *objective correctness*, proyeksi variabel bantu, cakupan parameter, semantik numerik, pemisahan sifat optimasi, dan teori logika SMT-LIB ([docs/mathematical_correctness.md](docs/mathematical_correctness.md)).
 - [x] **Fase 5 — Verification Methodology:** Katalog aturan 7 modul, protokol verifikasi formal & evaluasi backend (Z3/cvc5/SMT-LIB), strategi pengujian & mutasi, serta kebijakan gate ([docs/verification_rule_catalog.md](docs/verification_rule_catalog.md), [docs/formal_verification_protocol.md](docs/formal_verification_protocol.md), [docs/test_strategy.md](docs/test_strategy.md)).
-- [x] **Fase 6 — MMVE Implementation:** Library `mmve` (parser ketat, skema, validator matematis/dimensional/traceability/semantik, evaluator rasional, behavioral testing, emitter SMT-LIB + subproses Z3, re-validasi saksi, report Pydantic, dan gate `strict_formal`), automated tests, serta [dokumentasi API](docs/api_reference.md).
-- [ ] **Fase 7 — Engine Evaluation:** Benchmark lintas domain, mutation testing, serta pengukuran *false acceptance/rejection* dan *proof coverage*.
+- [x] **Fase 6 — MMVE Implementation:** Library `mmve`, automated tests, serta [dokumentasi API](docs/api_reference.md).
+- [x] **Fase 7 — Engine Evaluation:** Benchmark lintas domain 44 kasus (14 operator mutasi + 6 kontrol ekuivalen + 5 kontrol `INCONCLUSIVE`) dan [laporan evaluasi reproducible](docs/evaluation_report.md).
 - [ ] **Fase 8 — LLM Integration:** Ekstraksi kebutuhan, generator MIR terstruktur, verification gate, dan *bounded repair loop*.
 - [ ] **Fase 9 — Compiler, Solver & Solution Verification:** Compiler deterministik, integrasi solver, dan pemeriksaan solusi independen.
 
@@ -137,7 +150,7 @@ Detail acceptance gate tiap fase tersedia di [ROADMAP.md](ROADMAP.md).
 
 ## Urutan Baca yang Disarankan
 
-Untuk memahami konteks dan melanjutkan ke evaluasi benchmark (Fase 7), baca dokumen secara berurutan:
+Untuk memahami konteks dan melanjutkan ke integrasi LLM (Fase 8), baca dokumen secara berurutan:
 
 1. [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md)
 2. [ROADMAP.md](ROADMAP.md)
@@ -146,4 +159,4 @@ Untuk memahami konteks dan melanjutkan ke evaluasi benchmark (Fase 7), baca doku
 5. [docs/problem_specification.md](docs/problem_specification.md)
 6. [docs/mathematical_correctness.md](docs/mathematical_correctness.md)
 7. [docs/verification_rule_catalog.md](docs/verification_rule_catalog.md), [docs/formal_verification_protocol.md](docs/formal_verification_protocol.md), dan [docs/test_strategy.md](docs/test_strategy.md)
-8. [docs/api_reference.md](docs/api_reference.md)
+8. [docs/api_reference.md](docs/api_reference.md) dan [docs/evaluation_report.md](docs/evaluation_report.md)
