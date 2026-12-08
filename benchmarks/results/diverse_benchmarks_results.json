@@ -1,0 +1,874 @@
+{
+  "metrics": {
+    "domains_tested": 8,
+    "total_cases": 16,
+    "model_classes_covered": [
+      "IP_BINARY",
+      "IP_GENERAL",
+      "LP",
+      "MILP"
+    ],
+    "true_acceptance": 8,
+    "e2e_verified_optimal": 8,
+    "true_rejection": 8,
+    "false_acceptance": 0,
+    "false_rejection": 0,
+    "inconclusive_count": 0,
+    "mutation_score": 1.0,
+    "counterexamples_valid": 8,
+    "solver_gate_bypass_count": 0,
+    "psir_hash_immutable": true,
+    "average_verification_runtime_ms": 93.95
+  },
+  "cases": [
+    {
+      "case_id": "D01-VALID",
+      "domain_id": "D01",
+      "model_class": "LP",
+      "description": "Diet / Blending LP (Fractional) \u2014 Valid baseline",
+      "psir_sha256": "e5a962877856bd58f5231b6c143597ab917de7d72c225d7eb3258561d5608f64",
+      "expected": "ACCEPT",
+      "expected_mut_rule": null,
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "direct_qf",
+      "z3_logic": "QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-03": "NOT_APPLICABLE",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "PASSED",
+        "FRM-07": "PASSED"
+      },
+      "counterexample": {},
+      "counterexample_valid": null,
+      "runtime_ms": 552.67,
+      "solver_invoked": true,
+      "solver_runtime_ms": 1.062,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "reported_business_objective_exact": "305/11",
+      "business_decision": {
+        "servings": {
+          "Oats": "0",
+          "Soy": "30/11",
+          "Corn": "100/11"
+        }
+      },
+      "derived_observations": null,
+      "verdict": "PASS"
+    },
+    {
+      "case_id": "D01-MUT",
+      "domain_id": "D01",
+      "model_class": "LP",
+      "description": "Diet / Blending LP (Fractional) \u2014 Drop minimum calorie constraint",
+      "psir_sha256": "e5a962877856bd58f5231b6c143597ab917de7d72c225d7eb3258561d5608f64",
+      "expected": "REJECT",
+      "expected_mut_rule": "FRM-01",
+      "actual_gate": "FAILED",
+      "static_failures": [],
+      "projection_strategy": "direct_qf",
+      "z3_logic": "QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "FAILED",
+        "FRM-02": "PASSED",
+        "FRM-03": "NOT_APPLICABLE",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "PASSED",
+        "FRM-07": "PASSED"
+      },
+      "counterexample": {
+        "rule_id": "FRM-01",
+        "obligation": "PO-SOUND",
+        "disagreement": "candidate_accepts_forbidden",
+        "revalidated": true,
+        "counterexample_decision": {
+          "servings": {
+            "Corn": "0",
+            "Oats": "0",
+            "Soy": "5"
+          }
+        },
+        "psir_feasible": false,
+        "psir_violations": [
+          "R-CAL"
+        ]
+      },
+      "counterexample_valid": true,
+      "runtime_ms": 37.52,
+      "solver_invoked": false,
+      "solver_runtime_ms": null,
+      "e2e_solution_status": null,
+      "reported_business_objective_exact": null,
+      "business_decision": null,
+      "derived_observations": null,
+      "verdict": "PASS"
+    },
+    {
+      "case_id": "D02-VALID",
+      "domain_id": "D02",
+      "model_class": "LP",
+      "description": "2D Sparse Transportation Network LP \u2014 Valid baseline",
+      "psir_sha256": "871c3f04728ea94da7556a808e4dcd9d93371d8aa5d80ceddeaca609fb93ffd3",
+      "expected": "ACCEPT",
+      "expected_mut_rule": null,
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "direct_qf",
+      "z3_logic": "QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-03": "NOT_APPLICABLE",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "PASSED",
+        "FRM-07": "PASSED"
+      },
+      "counterexample": {},
+      "counterexample_valid": null,
+      "runtime_ms": 58.94,
+      "solver_invoked": true,
+      "solver_runtime_ms": 0.731,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "reported_business_objective_exact": "225",
+      "business_decision": {
+        "ship": [
+          {
+            "key": [
+              "F1",
+              "W1"
+            ],
+            "value": "15"
+          },
+          {
+            "key": [
+              "F1",
+              "W2"
+            ],
+            "value": "10"
+          },
+          {
+            "key": [
+              "F1",
+              "W3"
+            ],
+            "value": "0"
+          },
+          {
+            "key": [
+              "F2",
+              "W2"
+            ],
+            "value": "10"
+          },
+          {
+            "key": [
+              "F2",
+              "W3"
+            ],
+            "value": "15"
+          }
+        ]
+      },
+      "derived_observations": null,
+      "verdict": "PASS"
+    },
+    {
+      "case_id": "D02-MUT",
+      "domain_id": "D02",
+      "model_class": "LP",
+      "description": "2D Sparse Transportation Network LP \u2014 Allow forbidden cheap route (F2, W1) in support set",
+      "psir_sha256": "871c3f04728ea94da7556a808e4dcd9d93371d8aa5d80ceddeaca609fb93ffd3",
+      "expected": "REJECT",
+      "expected_mut_rule": "FRM-01",
+      "actual_gate": "FAILED",
+      "static_failures": [],
+      "projection_strategy": "direct_qf",
+      "z3_logic": "QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "FAILED",
+        "FRM-02": "PASSED",
+        "FRM-03": "NOT_APPLICABLE",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "PASSED",
+        "FRM-07": "PASSED"
+      },
+      "counterexample": {
+        "rule_id": "FRM-01",
+        "obligation": "PO-SOUND",
+        "disagreement": "candidate_accepts_forbidden",
+        "revalidated": true,
+        "counterexample_decision": {
+          "ship": [
+            {
+              "key": [
+                "F1",
+                "W2"
+              ],
+              "value": "10"
+            },
+            {
+              "key": [
+                "F1",
+                "W3"
+              ],
+              "value": "15"
+            },
+            {
+              "key": [
+                "F2",
+                "W1"
+              ],
+              "value": "15"
+            },
+            {
+              "key": [
+                "F2",
+                "W2"
+              ],
+              "value": "10"
+            }
+          ]
+        },
+        "psir_feasible": false,
+        "psir_violations": [
+          "R-FORBID"
+        ]
+      },
+      "counterexample_valid": true,
+      "runtime_ms": 61.24,
+      "solver_invoked": false,
+      "solver_runtime_ms": null,
+      "e2e_solution_status": null,
+      "reported_business_objective_exact": null,
+      "business_decision": null,
+      "derived_observations": null,
+      "verdict": "PASS"
+    },
+    {
+      "case_id": "D03-VALID",
+      "domain_id": "D03",
+      "model_class": "IP_BINARY",
+      "description": "0-1 Knapsack Binary IP (5 Items) \u2014 Valid baseline",
+      "psir_sha256": "5e24d3486bfcc7595d2f99f50f55dcc661926200ce51316cbef1aa73a3810e96",
+      "expected": "ACCEPT",
+      "expected_mut_rule": null,
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "direct_qf",
+      "z3_logic": "QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-03": "NOT_APPLICABLE",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "PASSED",
+        "FRM-07": "PASSED"
+      },
+      "counterexample": {},
+      "counterexample_valid": null,
+      "runtime_ms": 50.39,
+      "solver_invoked": true,
+      "solver_runtime_ms": 11.027,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "reported_business_objective_exact": "43",
+      "business_decision": {
+        "take": {
+          "I1": "0",
+          "I2": "1",
+          "I3": "0",
+          "I4": "1",
+          "I5": "1"
+        }
+      },
+      "derived_observations": null,
+      "verdict": "PASS"
+    },
+    {
+      "case_id": "D03-MUT",
+      "domain_id": "D03",
+      "model_class": "IP_BINARY",
+      "description": "0-1 Knapsack Binary IP (5 Items) \u2014 LP relaxation: change binary domain to continuous [0, 1]",
+      "psir_sha256": "5e24d3486bfcc7595d2f99f50f55dcc661926200ce51316cbef1aa73a3810e96",
+      "expected": "REJECT",
+      "expected_mut_rule": "FRM-01",
+      "actual_gate": "FAILED",
+      "static_failures": [],
+      "projection_strategy": "direct_qf",
+      "z3_logic": "QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "FAILED",
+        "FRM-02": "PASSED",
+        "FRM-03": "NOT_APPLICABLE",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "PASSED",
+        "FRM-07": "PASSED"
+      },
+      "counterexample": {
+        "rule_id": "FRM-01",
+        "obligation": "PO-SOUND",
+        "disagreement": "candidate_accepts_forbidden",
+        "revalidated": true,
+        "counterexample_decision": {
+          "take": {
+            "I1": "1/2",
+            "I2": "1/2",
+            "I3": "0",
+            "I4": "1/2",
+            "I5": "1/2"
+          }
+        },
+        "psir_feasible": false,
+        "psir_violations": [
+          "R-BIN"
+        ]
+      },
+      "counterexample_valid": true,
+      "runtime_ms": 38.4,
+      "solver_invoked": false,
+      "solver_runtime_ms": null,
+      "e2e_solution_status": null,
+      "reported_business_objective_exact": null,
+      "business_decision": null,
+      "derived_observations": null,
+      "verdict": "PASS"
+    },
+    {
+      "case_id": "D04-VALID",
+      "domain_id": "D04",
+      "model_class": "IP_BINARY",
+      "description": "Set Covering Binary IP (4x4) \u2014 Valid baseline",
+      "psir_sha256": "8b564f2b45c2797bb924afe98f3acf06a1c856dfef3426233371a46d74e19037",
+      "expected": "ACCEPT",
+      "expected_mut_rule": null,
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "direct_qf",
+      "z3_logic": "QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-03": "NOT_APPLICABLE",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "PASSED",
+        "FRM-07": "PASSED"
+      },
+      "counterexample": {},
+      "counterexample_valid": null,
+      "runtime_ms": 56.48,
+      "solver_invoked": true,
+      "solver_runtime_ms": 0.771,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "reported_business_objective_exact": "85",
+      "business_decision": {
+        "build": {
+          "L1": "1",
+          "L2": "0",
+          "L3": "0",
+          "L4": "1"
+        }
+      },
+      "derived_observations": null,
+      "verdict": "PASS"
+    },
+    {
+      "case_id": "D04-MUT",
+      "domain_id": "D04",
+      "model_class": "IP_BINARY",
+      "description": "Set Covering Binary IP (4x4) \u2014 Strengthen coverage >= 1 to exact partitioning == 1",
+      "psir_sha256": "8b564f2b45c2797bb924afe98f3acf06a1c856dfef3426233371a46d74e19037",
+      "expected": "REJECT",
+      "expected_mut_rule": "FRM-02",
+      "actual_gate": "FAILED",
+      "static_failures": [],
+      "projection_strategy": "direct_qf",
+      "z3_logic": "QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "FAILED",
+        "FRM-03": "NOT_APPLICABLE",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "PASSED",
+        "FRM-07": "PASSED"
+      },
+      "counterexample": {
+        "rule_id": "FRM-02",
+        "obligation": "PO-COMP",
+        "disagreement": "candidate_rejects_allowed",
+        "revalidated": true,
+        "counterexample_decision": {
+          "build": {
+            "L1": "1",
+            "L2": "0",
+            "L3": "1",
+            "L4": "0"
+          }
+        },
+        "psir_feasible": true,
+        "psir_violations": []
+      },
+      "counterexample_valid": true,
+      "runtime_ms": 60.25,
+      "solver_invoked": false,
+      "solver_runtime_ms": null,
+      "e2e_solution_status": null,
+      "reported_business_objective_exact": null,
+      "business_decision": null,
+      "derived_observations": null,
+      "verdict": "PASS"
+    },
+    {
+      "case_id": "D05-VALID",
+      "domain_id": "D05",
+      "model_class": "IP_GENERAL",
+      "description": "General Integer Machine Count IP \u2014 Valid baseline",
+      "psir_sha256": "6fefe9abf0268a4e0f5e7f59bde189776096db0cfafbe07a5186a728466c8d3d",
+      "expected": "ACCEPT",
+      "expected_mut_rule": null,
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "direct_qf",
+      "z3_logic": "QF_LIRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-03": "NOT_APPLICABLE",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "PASSED",
+        "FRM-07": "PASSED"
+      },
+      "counterexample": {},
+      "counterexample_valid": null,
+      "runtime_ms": 69.19,
+      "solver_invoked": true,
+      "solver_runtime_ms": 6.243,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "reported_business_objective_exact": "560",
+      "business_decision": {
+        "count": {
+          "M1": "0",
+          "M2": "2",
+          "M3": "1"
+        }
+      },
+      "derived_observations": null,
+      "verdict": "PASS"
+    },
+    {
+      "case_id": "D05-MUT",
+      "domain_id": "D05",
+      "model_class": "IP_GENERAL",
+      "description": "General Integer Machine Count IP \u2014 Tighten minimum output target from 25 to 28",
+      "psir_sha256": "6fefe9abf0268a4e0f5e7f59bde189776096db0cfafbe07a5186a728466c8d3d",
+      "expected": "REJECT",
+      "expected_mut_rule": "FRM-02",
+      "actual_gate": "FAILED",
+      "static_failures": [],
+      "projection_strategy": "direct_qf",
+      "z3_logic": "QF_LIRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "FAILED",
+        "FRM-03": "NOT_APPLICABLE",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "PASSED",
+        "FRM-07": "PASSED"
+      },
+      "counterexample": {
+        "rule_id": "FRM-02",
+        "obligation": "PO-COMP",
+        "disagreement": "candidate_rejects_allowed",
+        "revalidated": true,
+        "counterexample_decision": {
+          "count": {
+            "M1": "0",
+            "M2": "2",
+            "M3": "1"
+          }
+        },
+        "psir_feasible": true,
+        "psir_violations": []
+      },
+      "counterexample_valid": true,
+      "runtime_ms": 65.02,
+      "solver_invoked": false,
+      "solver_runtime_ms": null,
+      "e2e_solution_status": null,
+      "reported_business_objective_exact": null,
+      "business_decision": null,
+      "derived_observations": null,
+      "verdict": "PASS"
+    },
+    {
+      "case_id": "D06-VALID",
+      "domain_id": "D06",
+      "model_class": "MILP",
+      "description": "Capacitated Facility Location MILP (Big-M) \u2014 Valid baseline",
+      "psir_sha256": "04c0cdc1ba95079db8dfd0274c5f01658506e5c03230af63f366381b75ee91b7",
+      "expected": "ACCEPT",
+      "expected_mut_rule": null,
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "direct_qf",
+      "z3_logic": "QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-03": "NOT_APPLICABLE",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "PASSED",
+        "FRM-07": "PASSED"
+      },
+      "counterexample": {},
+      "counterexample_valid": null,
+      "runtime_ms": 71.5,
+      "solver_invoked": true,
+      "solver_runtime_ms": 0.857,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "reported_business_objective_exact": "805",
+      "business_decision": {
+        "open_w": {
+          "W1": "1",
+          "W2": "0"
+        },
+        "ship": [
+          {
+            "key": [
+              "W1",
+              "C1"
+            ],
+            "value": "20"
+          },
+          {
+            "key": [
+              "W1",
+              "C2"
+            ],
+            "value": "25"
+          },
+          {
+            "key": [
+              "W1",
+              "C3"
+            ],
+            "value": "15"
+          },
+          {
+            "key": [
+              "W2",
+              "C1"
+            ],
+            "value": "0"
+          },
+          {
+            "key": [
+              "W2",
+              "C2"
+            ],
+            "value": "0"
+          },
+          {
+            "key": [
+              "W2",
+              "C3"
+            ],
+            "value": "0"
+          }
+        ]
+      },
+      "derived_observations": null,
+      "verdict": "PASS"
+    },
+    {
+      "case_id": "D06-MUT",
+      "domain_id": "D06",
+      "model_class": "MILP",
+      "description": "Capacitated Facility Location MILP (Big-M) \u2014 Big-M too small: scale linking capacity by 1/2 (cuts valid plans)",
+      "psir_sha256": "04c0cdc1ba95079db8dfd0274c5f01658506e5c03230af63f366381b75ee91b7",
+      "expected": "REJECT",
+      "expected_mut_rule": "FRM-02",
+      "actual_gate": "FAILED",
+      "static_failures": [],
+      "projection_strategy": "direct_qf",
+      "z3_logic": "QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "FAILED",
+        "FRM-03": "NOT_APPLICABLE",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "PASSED",
+        "FRM-07": "PASSED"
+      },
+      "counterexample": {
+        "rule_id": "FRM-02",
+        "obligation": "PO-COMP",
+        "disagreement": "candidate_rejects_allowed",
+        "revalidated": true,
+        "counterexample_decision": {
+          "open_w": {
+            "W1": "1",
+            "W2": "1"
+          },
+          "ship": [
+            {
+              "key": [
+                "W1",
+                "C1"
+              ],
+              "value": "20"
+            },
+            {
+              "key": [
+                "W1",
+                "C2"
+              ],
+              "value": "29/2"
+            },
+            {
+              "key": [
+                "W2",
+                "C2"
+              ],
+              "value": "21/2"
+            },
+            {
+              "key": [
+                "W2",
+                "C3"
+              ],
+              "value": "15"
+            }
+          ]
+        },
+        "psir_feasible": true,
+        "psir_violations": []
+      },
+      "counterexample_valid": true,
+      "runtime_ms": 70.45,
+      "solver_invoked": false,
+      "solver_runtime_ms": null,
+      "e2e_solution_status": null,
+      "reported_business_objective_exact": null,
+      "business_decision": null,
+      "derived_observations": null,
+      "verdict": "PASS"
+    },
+    {
+      "case_id": "D07-VALID",
+      "domain_id": "D07",
+      "model_class": "MILP",
+      "description": "Semi-Continuous Minimum-Lot-Size MILP \u2014 Valid baseline",
+      "psir_sha256": "06eba67c565d7ecead16dfb98678914032a0795719cf68db38878d688575b95d",
+      "expected": "ACCEPT",
+      "expected_mut_rule": null,
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "direct_qf",
+      "z3_logic": "QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-03": "NOT_APPLICABLE",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "PASSED",
+        "FRM-07": "PASSED"
+      },
+      "counterexample": {},
+      "counterexample_valid": null,
+      "runtime_ms": 55.32,
+      "solver_invoked": true,
+      "solver_runtime_ms": 4.969,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "reported_business_objective_exact": "1320",
+      "business_decision": {
+        "run": {
+          "L1": "1",
+          "L2": "1"
+        },
+        "prod": {
+          "L1": "40",
+          "L2": "20"
+        }
+      },
+      "derived_observations": null,
+      "verdict": "PASS"
+    },
+    {
+      "case_id": "D07-MUT",
+      "domain_id": "D07",
+      "model_class": "MILP",
+      "description": "Semi-Continuous Minimum-Lot-Size MILP \u2014 Omit minimum-lot lower linking constraint q[l] >= Lmin[l] * z[l]",
+      "psir_sha256": "06eba67c565d7ecead16dfb98678914032a0795719cf68db38878d688575b95d",
+      "expected": "REJECT",
+      "expected_mut_rule": "FRM-01",
+      "actual_gate": "FAILED",
+      "static_failures": [],
+      "projection_strategy": "direct_qf",
+      "z3_logic": "QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "FAILED",
+        "FRM-02": "PASSED",
+        "FRM-03": "NOT_APPLICABLE",
+        "FRM-04": "NOT_APPLICABLE",
+        "FRM-05": "PASSED",
+        "FRM-06": "PASSED",
+        "FRM-07": "PASSED"
+      },
+      "counterexample": {
+        "rule_id": "FRM-01",
+        "obligation": "PO-SOUND",
+        "disagreement": "candidate_accepts_forbidden",
+        "revalidated": true,
+        "counterexample_decision": {
+          "run": {
+            "L1": "1",
+            "L2": "1"
+          },
+          "prod": {
+            "L1": "0",
+            "L2": "1/2"
+          }
+        },
+        "psir_feasible": false,
+        "psir_violations": [
+          "R-ON"
+        ]
+      },
+      "counterexample_valid": true,
+      "runtime_ms": 52.04,
+      "solver_invoked": false,
+      "solver_runtime_ms": null,
+      "e2e_solution_status": null,
+      "reported_business_objective_exact": null,
+      "business_decision": null,
+      "derived_observations": null,
+      "verdict": "PASS"
+    },
+    {
+      "case_id": "D08-VALID",
+      "domain_id": "D08",
+      "model_class": "MILP",
+      "description": "3-Period Lot-Sizing & Inventory MILP (prev_obs) \u2014 Valid baseline",
+      "psir_sha256": "858aa7eac0761e5a91ff2ea20a2701fded4c80b7b40d6712fcce213626faa552",
+      "expected": "ACCEPT",
+      "expected_mut_rule": null,
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "triangular_witness",
+      "z3_logic": "QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-03": "PASSED",
+        "FRM-04": "PASSED",
+        "FRM-05": "PASSED",
+        "FRM-06": "PASSED",
+        "FRM-07": "PASSED"
+      },
+      "counterexample": {},
+      "counterexample_valid": null,
+      "runtime_ms": 97.11,
+      "solver_invoked": true,
+      "solver_runtime_ms": 12.804,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "reported_business_objective_exact": "1192",
+      "business_decision": {
+        "order": {
+          "T1": "11",
+          "T2": "0",
+          "T3": "6"
+        },
+        "open": {
+          "T1": "1",
+          "T2": "0",
+          "T3": "1"
+        }
+      },
+      "derived_observations": {
+        "stock_end": {
+          "T1": "8",
+          "T2": "0",
+          "T3": "0"
+        }
+      },
+      "verdict": "PASS"
+    },
+    {
+      "case_id": "D08-MUT",
+      "domain_id": "D08",
+      "model_class": "MILP",
+      "description": "3-Period Lot-Sizing & Inventory MILP (prev_obs) \u2014 Flip holding cost sign (+h*stk -> -h*stk) in objective",
+      "psir_sha256": "858aa7eac0761e5a91ff2ea20a2701fded4c80b7b40d6712fcce213626faa552",
+      "expected": "REJECT",
+      "expected_mut_rule": "FRM-05",
+      "actual_gate": "FAILED",
+      "static_failures": [],
+      "projection_strategy": "triangular_witness",
+      "z3_logic": "QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-03": "PASSED",
+        "FRM-04": "PASSED",
+        "FRM-05": "FAILED",
+        "FRM-06": "FAILED",
+        "FRM-07": "PASSED"
+      },
+      "counterexample": {
+        "rule_id": "FRM-05",
+        "obligation": "PO-OBJ-PREF",
+        "disagreement": "preference_mismatch",
+        "revalidated": true,
+        "left_decision": {
+          "order": {
+            "T1": "5",
+            "T2": "12",
+            "T3": "0"
+          },
+          "open": {
+            "T1": "1",
+            "T2": "1",
+            "T3": "0"
+          }
+        },
+        "right_decision": {
+          "order": {
+            "T1": "703/140",
+            "T2": "1679/140",
+            "T3": "0"
+          },
+          "open": {
+            "T1": "1",
+            "T2": "1",
+            "T3": "0"
+          }
+        },
+        "psir_preference": "prefer_left",
+        "mir_preference": "tie"
+      },
+      "counterexample_valid": true,
+      "runtime_ms": 106.61,
+      "solver_invoked": false,
+      "solver_runtime_ms": null,
+      "e2e_solution_status": null,
+      "reported_business_objective_exact": null,
+      "business_decision": null,
+      "derived_observations": null,
+      "verdict": "PASS"
+    }
+  ]
+}
