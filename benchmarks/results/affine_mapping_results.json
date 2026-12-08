@@ -1,0 +1,377 @@
+{
+  "psir_sha256_locked": "d8bf066a8be29a62386888b533bdd238056aea038a8708b1e82c714aa7a34d60",
+  "metrics": {
+    "total_cases": 12,
+    "equivalent_cases": 8,
+    "faulty_cases": 4,
+    "true_acceptance": 8,
+    "e2e_verified_optimal": 8,
+    "true_rejection": 4,
+    "false_acceptance": 0,
+    "false_rejection": 0,
+    "inconclusive_count": 0,
+    "solver_gate_bypass_count": 0,
+    "psir_hash_immutable": true,
+    "average_verification_runtime_ms": 135.46
+  },
+  "cases": [
+    {
+      "test_id": "A01",
+      "description": "Uniform scaling shorthand x[p] = 1/2 * u[p] (no x in MIR)",
+      "expected": "ACCEPT",
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "quantified_qe",
+      "z3_logic": "LRA, QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-04": "PASSED",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "runtime_ms": 966.21,
+      "solver_invoked": true,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "mir_primal": {
+        "u[A]": 80.0,
+        "u[B]": 40.0
+      },
+      "business_decision": {
+        "qty": {
+          "A": "40",
+          "B": "20"
+        }
+      },
+      "reported_business_objective_exact": "2200000",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "A02",
+      "description": "Unit-converting scaling x[p] = 100 * ub[p] (batch100 -> unit)",
+      "expected": "ACCEPT",
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "quantified_qe",
+      "z3_logic": "LRA, QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-04": "PASSED",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "runtime_ms": 46.72,
+      "solver_invoked": true,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "mir_primal": {
+        "ub[A]": 0.4,
+        "ub[B]": 0.2
+      },
+      "business_decision": {
+        "qty": {
+          "A": "40",
+          "B": "20"
+        }
+      },
+      "reported_business_objective_exact": "2200000",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "A03",
+      "description": "Shifted origin change of variables x[p] = z[p] + 10 (z >= -10)",
+      "expected": "ACCEPT",
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "quantified_qe",
+      "z3_logic": "LRA, QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-04": "PASSED",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "runtime_ms": 51.62,
+      "solver_invoked": true,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "mir_primal": {
+        "z[A]": 30.0,
+        "z[B]": 10.0
+      },
+      "business_decision": {
+        "qty": {
+          "A": "40",
+          "B": "20"
+        }
+      },
+      "reported_business_objective_exact": "2200000",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "A04",
+      "description": "Many-to-one split x[A] = y1 + y2, x[B] = xb (no x in MIR)",
+      "expected": "ACCEPT",
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "quantified_qe",
+      "z3_logic": "LRA, QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-04": "PASSED",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "runtime_ms": 77.9,
+      "solver_invoked": true,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "mir_primal": {
+        "xb": 20.0,
+        "y1": 40.0,
+        "y2": 0.0
+      },
+      "business_decision": {
+        "qty": {
+          "A": "40",
+          "B": "20"
+        }
+      },
+      "reported_business_objective_exact": "2200000",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "A05",
+      "description": "Signed free-variable decomposition x[p] = pos[p] - neg[p]",
+      "expected": "ACCEPT",
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "quantified_qe",
+      "z3_logic": "LRA, QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-04": "PASSED",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "runtime_ms": 59.57,
+      "solver_invoked": true,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "mir_primal": {
+        "neg[A]": 0.0,
+        "neg[B]": 0.0,
+        "pos[A]": 40.0,
+        "pos[B]": 20.0
+      },
+      "business_decision": {
+        "qty": {
+          "A": "40",
+          "B": "20"
+        }
+      },
+      "reported_business_objective_exact": "2200000",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "A06",
+      "description": "Rotated linear basis s=xA+xB, d=xA-xB => xA=(s+d)/2, xB=(s-d)/2",
+      "expected": "ACCEPT",
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "quantified_qe",
+      "z3_logic": "LRA, QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-04": "PASSED",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "runtime_ms": 50.34,
+      "solver_invoked": true,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "mir_primal": {
+        "d": 20.0,
+        "s": 60.0
+      },
+      "business_decision": {
+        "qty": {
+          "A": "40",
+          "B": "20"
+        }
+      },
+      "reported_business_objective_exact": "2200000",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "A07",
+      "description": "Pure V-rep convex hull conv{(0,0),(50,0),(40,20),(0,40)} with ZERO x in MIR",
+      "expected": "ACCEPT",
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "quantified_qe",
+      "z3_logic": "LRA, QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-04": "PASSED",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "runtime_ms": 48.19,
+      "solver_invoked": true,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "mir_primal": {
+        "lam[V0]": 0.0,
+        "lam[V1]": 0.0,
+        "lam[V2]": 1.0,
+        "lam[V3]": 0.0
+      },
+      "business_decision": {
+        "qty": {
+          "A": "40",
+          "B": "20"
+        }
+      },
+      "reported_business_objective_exact": "2200000",
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "A08",
+      "description": "Adversarial wrong scale factor (scale='1' instead of '1/2')",
+      "expected": "REJECT",
+      "actual_gate": "FAILED",
+      "static_failures": [],
+      "projection_strategy": "quantified_qe",
+      "z3_logic": "LRA, QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "FAILED",
+        "FRM-02": "PASSED",
+        "FRM-04": "PASSED",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "runtime_ms": 51.31,
+      "solver_invoked": false,
+      "e2e_solution_status": null,
+      "mir_primal": null,
+      "business_decision": null,
+      "reported_business_objective_exact": null,
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "A09",
+      "description": "Adversarial shifted lower bound forgot z >= -10 (used z >= 0)",
+      "expected": "REJECT",
+      "actual_gate": "FAILED",
+      "static_failures": [],
+      "projection_strategy": "quantified_qe",
+      "z3_logic": "LRA, QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "FAILED",
+        "FRM-04": "PASSED",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "runtime_ms": 37.05,
+      "solver_invoked": false,
+      "e2e_solution_status": null,
+      "mir_primal": null,
+      "business_decision": null,
+      "reported_business_objective_exact": null,
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "A10",
+      "description": "Adversarial non-deterministic objective on split (40000*y1 + 35000*y2)",
+      "expected": "REJECT",
+      "actual_gate": "FAILED",
+      "static_failures": [],
+      "projection_strategy": "quantified_qe",
+      "z3_logic": "LRA, QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-04": "FAILED",
+        "FRM-05": "FAILED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "runtime_ms": 55.91,
+      "solver_invoked": false,
+      "e2e_solution_status": null,
+      "mir_primal": null,
+      "business_decision": null,
+      "reported_business_objective_exact": null,
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "A11",
+      "description": "Adversarial broken pure V-rep hull missing vertex (0,40) (no x in MIR)",
+      "expected": "REJECT",
+      "actual_gate": "FAILED",
+      "static_failures": [],
+      "projection_strategy": "quantified_qe",
+      "z3_logic": "LRA, QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "FAILED",
+        "FRM-04": "PASSED",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "runtime_ms": 45.25,
+      "solver_invoked": false,
+      "e2e_solution_status": null,
+      "mir_primal": null,
+      "business_decision": null,
+      "reported_business_objective_exact": null,
+      "verdict": "PASS"
+    },
+    {
+      "test_id": "A12",
+      "description": "Privacy Proxy round-trip on rotated affine decision_mapping (confidential SKU labels)",
+      "expected": "ACCEPT",
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "static_failures": [],
+      "projection_strategy": "quantified_qe",
+      "z3_logic": "LRA, QF_LRA",
+      "formal_statuses": {
+        "FRM-01": "PASSED",
+        "FRM-02": "PASSED",
+        "FRM-03": "NOT_APPLICABLE",
+        "FRM-04": "PASSED",
+        "FRM-05": "PASSED",
+        "FRM-06": "NOT_APPLICABLE",
+        "FRM-07": "PASSED"
+      },
+      "runtime_ms": 0.0,
+      "solver_invoked": true,
+      "e2e_solution_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "mir_primal": {
+        "d": 20.0,
+        "s": 60.0
+      },
+      "business_decision": {
+        "qty": {
+          "SKU_Alpha_Rahasia": "40",
+          "SKU_Beta_Rahasia": "20"
+        }
+      },
+      "reported_business_objective_exact": "2200000",
+      "verdict": "PASS"
+    }
+  ]
+}

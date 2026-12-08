@@ -248,6 +248,8 @@ def encode_lifted_mir(
     aux_override_terms: Mapping[VarCoord, str] | None = None,
 ) -> EncodedMIR:
     """Build the lifted MIR feasibility formula M_hat(x, y) and objective f_M(x, y)."""
+    from mmve.mir.mapping import collect_all_affine_maps
+
     coord_terms: dict[VarCoord, str] = {}
     aux_symbols: dict[VarCoord, str] = {}
     clauses: list[str] = []
@@ -255,6 +257,8 @@ def encode_lifted_mir(
 
     for entry in decision_mapping:
         mode = entry["mode"]
+        if mode == "affine":
+            continue
         var_id = entry["variable"]
         var_coords = sorted(c for c in instance.variables if c[0] == var_id)
         support_keys = {c[1] for c in var_coords}
@@ -275,6 +279,26 @@ def encode_lifted_mir(
                     sname = smt_sym_name(aux_prefix, coord[0], coord[1])
                     coord_terms[coord] = sname
                     aux_symbols[coord] = sname
+
+    # Any remaining MIR coordinates (e.g. referenced via mode='affine') become internal SMT symbols
+    for coord in sorted(instance.variables.keys()):
+        if coord not in coord_terms:
+            if aux_override_terms and coord in aux_override_terms:
+                coord_terms[coord] = aux_override_terms[coord]
+            else:
+                sname = smt_sym_name(aux_prefix, coord[0], coord[1])
+                coord_terms[coord] = sname
+                aux_symbols[coord] = sname
+
+    # Emit exact affine linking equalities: x[field, key] == offset + sum(coeff * v[coord])
+    for cmap in collect_all_affine_maps(decision_mapping, psir, instance):
+        rhs_terms: list[str] = []
+        if cmap.offset != 0:
+            rhs_terms.append(smt_rational(cmap.offset))
+        for coord, coeff in cmap.terms:
+            rhs_terms.append(smt_mul_const(coeff, coord_terms[coord]))
+        rhs = smt_add(rhs_terms) if rhs_terms else "0.0"
+        clauses.append(f"(= {psir_syms[(cmap.field_id, cmap.key)]} {rhs})")
 
     # Domain & bound clauses for every MIR coordinate
     for coord, var in sorted(instance.variables.items()):
@@ -610,7 +634,10 @@ def build_objective_determinism_query(
     instance: CanonicalInstance,
     decision_mapping: list[dict[str, Any]],
 ) -> SMTQuery | None:
-    aux_var_ids = {e["variable"] for e in decision_mapping if e["mode"] in ("derived_observation", "auxiliary")}
+    primary_var_ids = {
+        e["variable"] for e in decision_mapping if e["mode"] in ("direct", "zero_outside_support")
+    }
+    aux_var_ids = set(instance.variable_decls.keys()) - primary_var_ids
     if not any(coord[0] in aux_var_ids for coord, _ in instance.objective.expr.coeffs):
         return None
     enc_p = PSIR_SMT_ENCODERS[psir["contract"]](psir, "")

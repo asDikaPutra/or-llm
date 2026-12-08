@@ -66,6 +66,43 @@ def map_mir_solution_to_business_decision(
         if mode == "auxiliary":
             continue
 
+        if mode == "affine":
+            from mmve.mir.mapping import expand_affine_mapping_entry
+
+            field_id = entry["field"]
+            if field_id not in fields_by_id:
+                errors.append(f"Unknown PSIR decision field {field_id!r} in decision_mapping")
+                continue
+            fdef = fields_by_id[field_id]
+            shape = fdef["shape"]
+            cmaps, _, aff_issues = expand_affine_mapping_entry(entry, psir, instance)
+            if aff_issues:
+                errors.extend(i.message for i in aff_issues)
+                continue
+
+            evaluated: dict[tuple[str, ...], Fraction] = {}
+            for cmap in cmaps:
+                acc = cmap.offset
+                missing = False
+                for coord, coeff in cmap.terms:
+                    if coord not in mir_assignment:
+                        errors.append(f"Missing MIR coordinate {coord[0]}{list(coord[1])} for affine field {field_id!r}")
+                        missing = True
+                        break
+                    acc += coeff * mir_assignment[coord]
+                if not missing:
+                    evaluated[cmap.key] = acc
+
+            if shape == "total_map":
+                decision[field_id] = {k[0]: format_rational(v) for k, v in sorted(evaluated.items())}
+            elif shape == "sparse_tuple":
+                decision[field_id] = [
+                    {"key": list(k), "value": format_rational(v)} for k, v in sorted(evaluated.items())
+                ]
+            else:
+                errors.append(f"Unsupported PSIR field shape {shape!r} for affine field {field_id!r}")
+            continue
+
         field_id = entry["field"]
         var_id = entry["variable"]
         var_coords = sorted(c for c in instance.variables if c[0] == var_id)

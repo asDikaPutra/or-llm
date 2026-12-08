@@ -6,10 +6,11 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from mmve.mir.analyzer import CanonicalInstance
+from mmve.mir.mapping import expand_affine_mapping_entry
 from mmve.types import DiagnosticIssue, RuleStatus
 
 
-VALID_MAPPING_MODES = {"direct", "zero_outside_support", "derived_observation", "auxiliary"}
+VALID_MAPPING_MODES = {"direct", "zero_outside_support", "derived_observation", "auxiliary", "affine"}
 
 
 @dataclass
@@ -36,6 +37,7 @@ def validate_traceability(
 
     mapped_ds: set[str] = set()
     mapped_mir_vars: set[str] = set()
+    direct_mapped_mir_vars: set[str] = set()
     summary: list[dict[str, Any]] = []
 
     trc01_failed = False
@@ -54,6 +56,29 @@ def validate_traceability(
             trc01_failed = True
             continue
 
+        if mode == "affine":
+            if field_id not in ds_ids:
+                issues["TRC-01"].append(
+                    DiagnosticIssue(code="TRC_MAPPING", message=f"Mapped decision_space field {field_id!r} not found", pointer=f"{ptr}/field")
+                )
+                trc01_failed = True
+                continue
+            if field_id in mapped_ds:
+                issues["TRC-01"].append(
+                    DiagnosticIssue(code="TRC_MAPPING", message=f"PSIR field {field_id!r} mapped more than once", pointer=f"{ptr}/field")
+                )
+                trc01_failed = True
+                continue
+            cmaps, ref_vars, aff_issues = expand_affine_mapping_entry(entry, psir, instance, pointer_prefix=ptr)
+            if aff_issues:
+                issues["TRC-01"].extend(aff_issues)
+                trc01_failed = True
+                continue
+            mapped_ds.add(field_id)
+            mapped_mir_vars.update(ref_vars)
+            summary.append({"mode": "affine", "field": field_id, "variables": sorted(ref_vars), "coords": len(cmaps)})
+            continue
+
         if var_id not in mir_var_ids:
             issues["TRC-01"].append(
                 DiagnosticIssue(code="TRC_MAPPING", message=f"Mapped MIR variable {var_id!r} not found", pointer=f"{ptr}/variable")
@@ -61,7 +86,7 @@ def validate_traceability(
             trc01_failed = True
             continue
 
-        if var_id in mapped_mir_vars:
+        if var_id in direct_mapped_mir_vars:
             issues["TRC-01"].append(
                 DiagnosticIssue(code="TRC_MAPPING", message=f"MIR variable {var_id!r} mapped more than once", pointer=f"{ptr}/variable")
             )
@@ -90,6 +115,7 @@ def validate_traceability(
                 trc01_failed = True
                 continue
 
+        direct_mapped_mir_vars.add(var_id)
         mapped_mir_vars.add(var_id)
         summary.append({"mode": mode, "field": field_id, "variable": var_id})
 

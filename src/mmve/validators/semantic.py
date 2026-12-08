@@ -48,9 +48,39 @@ def validate_semantic_static(
         mode = entry["mode"]
         if mode == "auxiliary":
             continue
+        ptr = f"/decision_mapping/{idx}"
+        if mode == "affine":
+            from mmve.mir.mapping import expand_affine_mapping_entry
+
+            cmaps, _, aff_issues = expand_affine_mapping_entry(entry, psir, instance, pointer_prefix=ptr)
+            if aff_issues:
+                issues["SEM-01"].extend(aff_issues)
+                sem01_failed = True
+                continue
+            fdef = fields_by_id[entry["field"]]
+            expected_unit = _psir_unit_to_vector(fdef["unit"])
+            for cmap in cmaps:
+                # For unscaled 1-term identity (coeff == 1, offset == 0), enforce strict unit equality;
+                # non-unit coefficients act as explicit conversion/weight factors (e.g. ton -> kg or convex weights).
+                if len(cmap.terms) == 1 and cmap.terms[0][1] == 1 and cmap.offset == 0:
+                    vid = cmap.terms[0][0][0]
+                    actual_unit = normalize_unit(instance.variable_decls[vid]["unit"])
+                    if not units_equal(expected_unit, actual_unit):
+                        issues["SEM-01"].append(
+                            DiagnosticIssue(
+                                code="SEM_UNIT_MISMATCH",
+                                message=(
+                                    f"Unscaled affine term variable {vid!r} has unit {format_unit(actual_unit)}, "
+                                    f"incompatible with PSIR {entry['field']!r} unit {format_unit(expected_unit)}"
+                                ),
+                                pointer=ptr,
+                            )
+                        )
+                        sem01_failed = True
+            continue
+
         var_id = entry["variable"]
         field_id = entry["field"]
-        ptr = f"/decision_mapping/{idx}"
 
         fdef = fields_by_id[field_id] if mode in ("direct", "zero_outside_support") else obs_by_id[field_id]
         expected_unit = _psir_unit_to_vector(fdef["unit"])

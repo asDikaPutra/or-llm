@@ -110,6 +110,54 @@ def map_business_decision_to_mir(
                         assignment[coord] = aux_values[coord]
             continue
 
+        if mode == "affine":
+            from mmve.mir.mapping import expand_affine_mapping_entry
+
+            cmaps, ref_vars, _ = expand_affine_mapping_entry(entry, psir, instance)
+            field_id = entry["field"]
+            fdef = fields_by_id[field_id]
+            raw_val = decision[field_id]
+            target_by_key: dict[tuple[str, ...], Fraction] = {}
+            if fdef["shape"] == "total_map":
+                for label, sval in raw_val.items():
+                    target_by_key[(label,)] = parse_rational(sval) if isinstance(sval, str) else Fraction(sval)
+            elif fdef["shape"] == "sparse_tuple":
+                for cmap in cmaps:
+                    target_by_key[cmap.key] = Fraction(0)
+                for row in raw_val:
+                    target_by_key[tuple(row["key"])] = (
+                        parse_rational(row["value"]) if isinstance(row["value"], str) else Fraction(row["value"])
+                    )
+
+            if aux_values:
+                for coord in instance.variables:
+                    if coord[0] in ref_vars and coord in aux_values:
+                        assignment[coord] = aux_values[coord]
+                for cmap in cmaps:
+                    if all(c in assignment for c, _ in cmap.terms):
+                        reconstructed = cmap.offset + sum(
+                            (coeff * assignment[c] for c, coeff in cmap.terms), Fraction(0)
+                        )
+                        expected = target_by_key.get(cmap.key, Fraction(0))
+                        if reconstructed != expected:
+                            violations.append(
+                                f"affine_mapping_mismatch:{field_id}{list(cmap.key)} "
+                                f"reconstructed={format_rational(reconstructed)} != expected={format_rational(expected)}"
+                            )
+            else:
+                # Invertible 1-to-1 coordinate affine maps can be inverted directly for behavioral tests
+                coord_usage: dict[VarCoord, int] = {}
+                for cmap in cmaps:
+                    for c, _ in cmap.terms:
+                        coord_usage[c] = coord_usage.get(c, 0) + 1
+                for cmap in cmaps:
+                    if len(cmap.terms) == 1:
+                        coord, coeff = cmap.terms[0]
+                        if coeff != 0 and coord_usage.get(coord, 0) == 1:
+                            expected = target_by_key.get(cmap.key, Fraction(0))
+                            assignment[coord] = (expected - cmap.offset) / coeff
+            continue
+
         field_id = entry["field"]
         var_id = entry["variable"]
         var_coords = [c for c in instance.variables if c[0] == var_id]
