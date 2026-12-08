@@ -98,12 +98,15 @@ def generate_candidate_bundle(
     strategy_hint: str = "",
     guardrail_config: Any | None = None,
     token_counter: list[int] | None = None,
+    privacy_vault: Any | None = None,
+    enforce_egress_leak_check: bool = True,
 ) -> tuple[CandidateBundle | None, str | None]:
     """Invoke a LangChain BaseChatModel to generate or repair a structured MIR CandidateBundle.
 
     Automatically injects relevant verified MIR 0.1.0 modeling patterns on initial generation,
-    enforces output byte-size guardrails, records token usage, and validates strictly against
-    CandidateBundle. Never executes arbitrary code emitted by the LLM.
+    enforces privacy egress leak checks (when privacy_vault is provided), enforces output
+    byte-size guardrails, records token usage, and validates strictly against CandidateBundle.
+    Never executes arbitrary code emitted by the LLM.
     """
     from mmve.llm.guardrails import (
         GuardrailViolationError,
@@ -111,26 +114,34 @@ def generate_candidate_bundle(
         extract_token_usage,
     )
     from mmve.llm.patterns import format_patterns_for_prompt, select_relevant_patterns
+    from mmve.llm.privacy import assert_no_secret_leak
 
     psir_json = json.dumps(psir, indent=2, sort_keys=True)
     if feedback is None:
         patterns = select_relevant_patterns(psir)
+        pattern_text = format_patterns_for_prompt(patterns)
+        if privacy_vault is not None and enforce_egress_leak_check:
+            assert_no_secret_leak(psir_json, privacy_vault)
         chain = GENERATION_PROMPT | chat_model
         response = chain.invoke(
             {
                 "psir_json": psir_json,
-                "pattern_guidance": format_patterns_for_prompt(patterns),
+                "pattern_guidance": pattern_text,
                 "strategy_hint": strategy_hint or "Standard direct/tight formulation.",
             }
         )
     else:
+        prev_json = json.dumps(previous_mir or {}, indent=2, sort_keys=True)
+        fb_json = feedback.model_dump_json(indent=2)
+        if privacy_vault is not None and enforce_egress_leak_check:
+            assert_no_secret_leak(f"{psir_json}\n{prev_json}\n{fb_json}", privacy_vault)
         chain = REPAIR_PROMPT | chat_model
         response = chain.invoke(
             {
                 "psir_json": psir_json,
-                "previous_mir_json": json.dumps(previous_mir or {}, indent=2, sort_keys=True),
+                "previous_mir_json": prev_json,
                 "attempt": feedback.attempt,
-                "feedback_json": feedback.model_dump_json(indent=2),
+                "feedback_json": fb_json,
             }
         )
 

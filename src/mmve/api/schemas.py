@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from mmve.llm.guardrails import GuardrailAudit, GuardrailConfig
 from mmve.llm.model_gen_engine import ClarificationReport, MultiCandidateGenerationResult
+from mmve.llm.privacy import PrivacyConfig
 from mmve.llm.schemas import BrainstormProposal, DraftPSIRProposal
 from mmve.solver.schemas import EndToEndSolveResult, SolutionTolerances, SolverOptions
 
@@ -168,6 +169,20 @@ class SolveRequest(VerifyRequest):
     solution_tolerances: SolutionTolerances = Field(default_factory=SolutionTolerances)
 
 
+class PrivacyPreviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    psir: dict[str, Any]
+    privacy_config: PrivacyConfig | None = None
+
+
+class PrivacyPreviewResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    anonymized_psir: dict[str, Any]
+    summary: dict[str, int]
+
+
 class GenerateAndSolveRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -186,6 +201,7 @@ class GenerateAndSolveRequest(BaseModel):
     solver_options: SolverOptions = Field(default_factory=SolverOptions)
     solution_tolerances: SolutionTolerances = Field(default_factory=SolutionTolerances)
     guardrail_config: GuardrailConfig | None = None
+    privacy_config: PrivacyConfig | None = None
     webhook_url: str | None = None
     idempotency_key: str | None = None
 

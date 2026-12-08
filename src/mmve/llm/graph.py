@@ -52,6 +52,8 @@ class MMVEGraphState(TypedDict, total=False):
     seen_mir_hashes: list[str]
     total_tokens_used: int
     last_attempt_tokens: int
+    anon_candidate_mir: dict[str, Any] | None
+    privacy_summary: dict[str, int]
 
 
 def build_mmve_langgraph(
@@ -66,18 +68,23 @@ def build_mmve_langgraph(
     budgets: FormalBudgets | None = None,
     checkpointer: Any | None = None,
     guardrail_config: Any | None = None,
+    privacy_config: Any | None = None,
 ):
     """Build and compile the LangGraph StateGraph for MMVE-gated MIR generation & bounded repair.
 
-    Graph topology:
-        START -> validate_psir_lock
-          ├─ unconfirmed -> END (NEEDS_CLARIFICATION)
-          └─ confirmed   -> generate_or_repair -> verify_with_mmve
-                                 ▲                    ├─ PASSED_FORMALLY_VERIFIED -> finalize_verified -> END
-                                 │                    ├─ INCONCLUSIVE             -> escalate_human_review -> END
-                                 └─ prepare_repair ◄──┼─ FAILED & attempt <= max_repairs (and within guardrail budgets)
-                                                      └─ FAILED & exhausted/stuck/budget -> escalate_human_review -> END
+    When `privacy_config` is enabled, confidential company entity labels and numeric data
+    are pseudonymized/substituted locally before calling the LLM; the returned MIR is
+    deterministically re-hydrated locally before MMVE formal verification runs on real data.
     """
+    from mmve.llm.privacy import (
+        PrivacyVault,
+        anonymize_psir,
+        anonymize_repair_feedback,
+        rehydrate_mir,
+    )
+
+    # Kept strictly local inside closure (never persisted into serialized LLM prompts)
+    privacy_box: dict[str, Any] = {"anon_psir": None, "vault": None}
 
     def validate_psir_lock(state: MMVEGraphState) -> dict[str, Any]:
         psir = state["psir"]
@@ -120,7 +127,14 @@ def build_mmve_langgraph(
                 "human_review_reason": f"PSIR contract {psir.get('contract')!r} is not supported by MMVE.",
             }
 
-        return {"psir_sha256_lock": locked_hash}
+        summary: dict[str, int] = {}
+        if privacy_config is not None and privacy_config.enabled:
+            anon_psir, vault = anonymize_psir(psir, privacy_config)
+            privacy_box["anon_psir"] = anon_psir
+            privacy_box["vault"] = vault
+            summary = vault.summary()
+
+        return {"psir_sha256_lock": locked_hash, "privacy_summary": summary}
 
     def route_after_psir_check(state: MMVEGraphState) -> str:
         if state.get("status") in (
@@ -133,13 +147,23 @@ def build_mmve_langgraph(
     def generate_or_repair(state: MMVEGraphState) -> dict[str, Any]:
         next_attempt = int(state.get("attempt", 0)) + 1
         token_counter: list[int] = []
+        vault: PrivacyVault | None = privacy_box.get("vault")
+        outbound_psir = privacy_box["anon_psir"] if vault is not None else state["psir"]
+        raw_fb = state.get("repair_feedback")
+        outbound_fb = anonymize_repair_feedback(raw_fb, vault) if (vault is not None and raw_fb is not None) else raw_fb
+        outbound_prev = state.get("anon_candidate_mir") if vault is not None else state.get("candidate_mir")
+
         bundle, err = generate_candidate_bundle(
             chat_model,
-            state["psir"],
-            feedback=state.get("repair_feedback"),
-            previous_mir=state.get("candidate_mir"),
+            outbound_psir,
+            feedback=outbound_fb,
+            previous_mir=outbound_prev,
             guardrail_config=guardrail_config,
             token_counter=token_counter,
+            privacy_vault=vault,
+            enforce_egress_leak_check=(
+                privacy_config.enforce_egress_leak_check if privacy_config is not None else True
+            ),
         )
         used = sum(token_counter)
         total_tokens = int(state.get("total_tokens_used", 0)) + used
@@ -148,14 +172,18 @@ def build_mmve_langgraph(
             return {
                 "attempt": next_attempt,
                 "candidate_mir": None,
+                "anon_candidate_mir": None,
                 "decision_mapping": None,
                 "parse_error": err,
                 "last_attempt_tokens": used,
                 "total_tokens_used": total_tokens,
             }
+
+        real_mir = rehydrate_mir(bundle.mir, vault) if vault is not None else bundle.mir
         return {
             "attempt": next_attempt,
-            "candidate_mir": bundle.mir,
+            "candidate_mir": real_mir,
+            "anon_candidate_mir": bundle.mir if vault is not None else None,
             "decision_mapping": bundle.decision_mapping,
             "objective_regime": bundle.objective_regime,
             "objective_unit_scale": bundle.objective_unit_scale,
@@ -381,6 +409,7 @@ def run_llm_verification_pipeline(
     budgets: FormalBudgets | None = None,
     thread_id: str | None = None,
     guardrail_config: Any | None = None,
+    privacy_config: Any | None = None,
 ) -> PipelineResult:
     """Execute the LangGraph MMVE verification & bounded repair pipeline end-to-end."""
     checkpointer = MemorySaver() if thread_id else None
@@ -395,6 +424,7 @@ def run_llm_verification_pipeline(
         budgets=budgets,
         checkpointer=checkpointer,
         guardrail_config=guardrail_config,
+        privacy_config=privacy_config,
     )
     initial_state: MMVEGraphState = {
         "psir": psir,
@@ -402,6 +432,7 @@ def run_llm_verification_pipeline(
         "attempt": 0,
         "max_repairs": max_repairs,
         "candidate_mir": None,
+        "anon_candidate_mir": None,
         "decision_mapping": None,
         "objective_regime": "deterministic",
         "objective_unit_scale": "1",
@@ -414,12 +445,14 @@ def run_llm_verification_pipeline(
         "seen_mir_hashes": [],
         "total_tokens_used": 0,
         "last_attempt_tokens": 0,
+        "privacy_summary": {},
     }
     config = {"configurable": {"thread_id": thread_id}} if thread_id else None
     final_state: MMVEGraphState = graph.invoke(initial_state, config=config)
 
     status = final_state["status"]
     verified = status == PipelineOutcomeStatus.VERIFIED
+    privacy_used = bool(privacy_config is not None and privacy_config.enabled)
     return PipelineResult(
         status=status,
         psir_sha256=final_state["psir_sha256_lock"],
@@ -427,6 +460,8 @@ def run_llm_verification_pipeline(
         attempts_used=int(final_state.get("attempt", 0)),
         max_repairs=max_repairs,
         total_tokens_used=int(final_state.get("total_tokens_used", 0)),
+        privacy_mode_used=privacy_used,
+        privacy_summary=final_state.get("privacy_summary", {}),
         verified_mir=final_state.get("candidate_mir") if verified else None,
         verified_mapping=final_state.get("decision_mapping") if verified else None,
         final_report=final_state.get("last_report"),

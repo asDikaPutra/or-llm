@@ -37,6 +37,7 @@ mmve serve --host 0.0.0.0 --port 8000
 | `GET /health`, `GET /api/v1/meta` | Publik | Status layanan, versi HiGHS, dialek DB, status auth, kontrak PSIR, dan daftar pola MIR. |
 | `GET /ready` | Publik | Readiness probe (cek DB `SELECT 1` & HiGHS; mengembalikan `503` jika belum siap). |
 | `POST /api/v1/guardrails/check` | `viewer` | Pre-check guardrail deterministik (klasifikasi OR/brainstorming/*off-topic*, sensor PII, blokir secret & *prompt injection*). |
+| `POST /api/v1/privacy/preview` | `viewer` | Pratinjau **Zero-Data-Exposure Privacy Proxy** (`anonymize_psir`): melihat PSIR teranonimisasi (`ENT_001`, placeholder rasional) sebelum dikirim ke LLM eksternal. |
 | `POST /api/v1/psir/validate` | `viewer` | Validasi `PRE-01..03` (termasuk linearitas DSL deklaratif) + klarifikasi tertunda. |
 | `GET /api/v1/psir/history` | `viewer` | Riwayat permanen revisi & konfirmasi PSIR pada tenant pemanggil. |
 | `GET /api/v1/audit/logs` | `viewer` | Audit trail permanen seluruh aksi, keputusan gate, dan persetujuan pada tenant pemanggil. |
@@ -46,8 +47,8 @@ mmve serve --host 0.0.0.0 --port 8000
 | `POST /api/v1/psir/revise` | **`approver`** | Revisi kebutuhan/data PSIR -> naikkan `revision`, reset ke `"draft"`, simpan riwayat. |
 | `POST /api/v1/verify` | `operator` | Verifikasi sinkron 8 tahap MMVE -> `VerificationReport`. |
 | `POST /api/v1/solve` | `operator` | Sinkron MMVE Gate -> Compiler -> HiGHS -> Independent Solution Verifier (`EndToEndSolveResult`). |
-| `POST /api/v1/generate-and-solve` | `operator` | Sinkron `ModelGenerationEngine` -> MMVE Gate -> HiGHS -> Solution Verifier (cek lock `psir_sha256` -> `409`). |
-| `POST /api/v1/jobs/{verify,solve,generate-and-solve}` | `operator` | Submit job asinkron persisten -> `202 Accepted` + `job_id` (mendukung `Idempotency-Key` & SSRF-checked `webhook_url`). |
+| `POST /api/v1/generate-and-solve` | `operator` | Sinkron `ModelGenerationEngine` -> MMVE Gate -> HiGHS -> Solution Verifier (mendukung `privacy_config` Zero-Data-Exposure & cek lock `psir_sha256` -> `409`). |
+| `POST /api/v1/jobs/{verify,solve,generate-and-solve}` | `operator` | Submit job asinkron persisten -> `202 Accepted` + `job_id` (mendukung `privacy_config`, `Idempotency-Key`, & SSRF-checked `webhook_url`). |
 | `GET /api/v1/jobs`, `GET /api/v1/jobs/{job_id}` | `viewer` | Daftar & polling job terisolasi per tenant. |
 | `GET /api/v1/jobs/{job_id}/events` | `viewer` | **SSE (`text/event-stream`)** memancarkan `event: progress` dan `event: done`. |
 | `POST /api/v1/jobs/{job_id}/cancel` | `operator` | Membatalkan job berstatus `QUEUED` milik tenant pemanggil. |

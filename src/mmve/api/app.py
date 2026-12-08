@@ -48,6 +48,8 @@ from mmve.api.schemas import (
     PSIRReviseResponse,
     PSIRValidateRequest,
     PSIRValidateResponse,
+    PrivacyPreviewRequest,
+    PrivacyPreviewResponse,
     ReadinessResponse,
     SolveRequest,
     VerifyRequest,
@@ -70,6 +72,7 @@ from mmve.llm import (
     GuardrailConfig,
     GuardrailViolationError,
     ModelGenerationEngine,
+    anonymize_psir,
     check_input_guardrails,
     revise_psir_requirement,
 )
@@ -368,6 +371,14 @@ def create_app(
     ) -> GuardrailAudit:
         return check_input_guardrails(req.text, config=req.config)
 
+    @app.post("/api/v1/privacy/preview", response_model=PrivacyPreviewResponse, tags=["privacy"])
+    def api_privacy_preview(
+        req: PrivacyPreviewRequest,
+        _principal: Principal = Depends(_require_role(Role.VIEWER)),
+    ) -> PrivacyPreviewResponse:
+        anon_psir, vault = anonymize_psir(req.psir, config=req.privacy_config)
+        return PrivacyPreviewResponse(anonymized_psir=anon_psir, summary=vault.summary())
+
     # -----------------------------------------------------------------------
     # PSIR Lifecycle (Brainstorm -> Extract -> Validate -> Confirm -> Revise -> History)
     # -----------------------------------------------------------------------
@@ -596,7 +607,11 @@ def create_app(
 
     def _exec_generate_and_solve(req: GenerateAndSolveRequest, model: Any) -> GenerateAndSolveResponse:
         scale = _parse_scale_or_422(req.objective_unit_scale)
-        engine = ModelGenerationEngine(model, guardrail_config=req.guardrail_config or GuardrailConfig())
+        engine = ModelGenerationEngine(
+            model,
+            guardrail_config=req.guardrail_config or GuardrailConfig(),
+            privacy_config=req.privacy_config,
+        )
         if req.solve_after_verify:
             gen_res, e2e = engine.generate_verify_and_solve(
                 req.confirmed_psir,

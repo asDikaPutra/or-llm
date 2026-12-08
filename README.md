@@ -57,7 +57,7 @@ flowchart TD
 ├── PROJECT_CONTEXT.md                     # Visi, keputusan, prinsip desain, dan batas jaminan
 ├── ROADMAP.md                             # Peta jalan riset & pengembangan Fase 1–9
 ├── src/mmve/                              # MMVE core, mmve.llm, mmve.solver (HiGHS), mmve.api (FastAPI), CLI
-├── tests/                                 # Suite automated tests (82 uji: fixture, mutasi, formal, LLM, guardrails, solver, CLI, API, security/DB)
+├── tests/                                 # Suite automated tests (85 uji: fixture, mutasi, formal, LLM, guardrails, privacy, solver, CLI, API, security/DB)
 ├── benchmarks/                            # Fase 7–9: Benchmark suite lintas domain, runner, & hasil terukur
 │   ├── suite.py                           # 44 kasus (LP, IP biner/umum, MILP, Epigraph, MUT-01..14, kontrol)
 │   ├── run_evaluation.py                  # Runner evaluasi MMVE Fase 7

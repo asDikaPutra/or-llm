@@ -32,6 +32,15 @@ from mmve.llm.patterns import (
     format_patterns_for_prompt,
     select_relevant_patterns,
 )
+from mmve.llm.privacy import (
+    PrivacyConfig,
+    PrivacyLeakError,
+    PrivacyVault,
+    anonymize_psir,
+    anonymize_repair_feedback,
+    assert_no_secret_leak,
+    rehydrate_mir,
+)
 from mmve.llm.prompts import BRAINSTORM_PROMPT, EXTRACTION_PROMPT, GENERATION_PROMPT, REPAIR_PROMPT
 from mmve.llm.schemas import (
     AttemptRecord,
@@ -64,9 +73,15 @@ __all__ = [
     "PATTERN_LIBRARY",
     "PipelineOutcomeStatus",
     "PipelineResult",
+    "PrivacyConfig",
+    "PrivacyLeakError",
+    "PrivacyVault",
     "REPAIR_PROMPT",
     "RepairFeedback",
     "ScriptedChatModel",
+    "anonymize_psir",
+    "anonymize_repair_feedback",
+    "assert_no_secret_leak",
     "audit_psir_numeric_grounding",
     "brainstorm_optimization_problem",
     "build_mmve_langgraph",
@@ -79,6 +94,7 @@ __all__ = [
     "extract_draft_psir",
     "format_patterns_for_prompt",
     "generate_candidate_bundle",
+    "rehydrate_mir",
     "revise_psir_requirement",
     "run_llm_verification_pipeline",
     "select_relevant_patterns",

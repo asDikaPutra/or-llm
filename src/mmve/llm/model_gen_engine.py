@@ -26,6 +26,7 @@ from mmve.llm.extractor import (
 from mmve.llm.graph import run_llm_verification_pipeline
 from mmve.llm.guardrails import GuardrailAudit, GuardrailConfig
 from mmve.llm.patterns import select_relevant_patterns
+from mmve.llm.privacy import PrivacyConfig
 from mmve.llm.schemas import (
     BrainstormProposal,
     DraftPSIRProposal,
@@ -71,11 +72,13 @@ class ModelGenerationEngine:
         backend: SMTBackend | None = None,
         budgets: FormalBudgets | None = None,
         guardrail_config: GuardrailConfig | None = None,
+        privacy_config: PrivacyConfig | None = None,
     ) -> None:
         self.chat_model = chat_model
         self.backend = backend
         self.budgets = budgets
         self.guardrail_config = guardrail_config
+        self.privacy_config = privacy_config
 
     def brainstorm_problem(self, user_input: str) -> tuple[BrainstormProposal, GuardrailAudit]:
         """Brainstorm and frame an OR/business optimization problem (rejects off-topic/secrets/injection)."""
@@ -172,6 +175,7 @@ class ModelGenerationEngine:
                 backend=self.backend,
                 budgets=self.budgets,
                 guardrail_config=self.guardrail_config,
+                privacy_config=self.privacy_config,
             )
             all_results.append(res)
 

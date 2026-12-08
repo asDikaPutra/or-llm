@@ -99,6 +99,8 @@ class PipelineResult(BaseModel):
     attempts_used: int
     max_repairs: int
     total_tokens_used: int = 0
+    privacy_mode_used: bool = False
+    privacy_summary: dict[str, int] = Field(default_factory=dict)
     verified_mir: dict[str, Any] | None = None
     verified_mapping: list[dict[str, Any]] | None = None
     final_report: VerificationReport | None = None
