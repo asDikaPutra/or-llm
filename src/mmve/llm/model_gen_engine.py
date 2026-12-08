@@ -190,7 +190,7 @@ class ModelGenerationEngine:
                     summary=f"Candidate #{idx + 1} passed MMVE strict_formal gate after {res.attempts_used} attempt(s).",
                 )
 
-            # If PSIR itself needs clarification, do not waste additional candidates
+            # If PSIR itself needs clarification or privacy egress barrier fired, do not waste additional candidates
             if res.status == PipelineOutcomeStatus.NEEDS_CLARIFICATION:
                 return MultiCandidateGenerationResult(
                     status=PipelineOutcomeStatus.NEEDS_CLARIFICATION,
@@ -200,6 +200,19 @@ class ModelGenerationEngine:
                     winning_result=None,
                     all_candidate_results=all_results,
                     summary="Blocked: PSIR requires user clarification/confirmation before generation.",
+                )
+            if (
+                res.status == PipelineOutcomeStatus.NEEDS_HUMAN_REVIEW
+                and "Privacy egress barrier" in res.human_review_reason
+            ):
+                return MultiCandidateGenerationResult(
+                    status=PipelineOutcomeStatus.NEEDS_HUMAN_REVIEW,
+                    selected_candidate_index=None,
+                    candidates_tried=idx + 1,
+                    selected_patterns=selected_patterns,
+                    winning_result=None,
+                    all_candidate_results=all_results,
+                    summary=f"Blocked fail-closed: {res.human_review_reason}",
                 )
 
         return MultiCandidateGenerationResult(

@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from fractions import Fraction
+import threading
 import time
 from typing import Any, TypedDict
+import uuid
 
 from langchain_core.language_models.chat_models import BaseChatModel
 from langgraph.checkpoint.memory import MemorySaver
@@ -54,6 +56,8 @@ class MMVEGraphState(TypedDict, total=False):
     last_attempt_tokens: int
     anon_candidate_mir: dict[str, Any] | None
     privacy_summary: dict[str, int]
+    privacy_session_id: str | None
+    privacy_warnings: list[str]
 
 
 def build_mmve_langgraph(
@@ -73,18 +77,37 @@ def build_mmve_langgraph(
     """Build and compile the LangGraph StateGraph for MMVE-gated MIR generation & bounded repair.
 
     When `privacy_config` is enabled, confidential company entity labels and numeric data
-    are pseudonymized/substituted locally before calling the LLM; the returned MIR is
-    deterministically re-hydrated locally before MMVE formal verification runs on real data.
+    are pseudonymized/substituted locally inside a thread-safe per-invocation vault before
+    calling the LLM; the returned MIR and decision_mapping are deterministically re-hydrated
+    and audited locally before MMVE formal verification runs on real data.
     """
     from mmve.llm.privacy import (
+        PrivacyLeakError,
         PrivacyVault,
         anonymize_psir,
         anonymize_repair_feedback,
+        audit_rehydrated_bundle,
+        rehydrate_decision_mapping,
         rehydrate_mir,
     )
 
-    # Kept strictly local inside closure (never persisted into serialized LLM prompts)
-    privacy_box: dict[str, Any] = {"anon_psir": None, "vault": None}
+    # Thread-safe per-invocation local vault registry (never serialized to LLMs; cleaned on finish)
+    privacy_lock = threading.Lock()
+    privacy_sessions: dict[str, tuple[dict[str, Any], PrivacyVault]] = {}
+
+    def _get_privacy_session(state: MMVEGraphState) -> tuple[dict[str, Any] | None, PrivacyVault | None]:
+        sid = state.get("privacy_session_id")
+        if not sid:
+            return None, None
+        with privacy_lock:
+            pair = privacy_sessions.get(sid)
+        return pair if pair is not None else (None, None)
+
+    def _cleanup_privacy_session(state: MMVEGraphState) -> None:
+        sid = state.get("privacy_session_id")
+        if sid:
+            with privacy_lock:
+                privacy_sessions.pop(sid, None)
 
     def validate_psir_lock(state: MMVEGraphState) -> dict[str, Any]:
         psir = state["psir"]
@@ -128,13 +151,20 @@ def build_mmve_langgraph(
             }
 
         summary: dict[str, int] = {}
+        session_id: str | None = None
         if privacy_config is not None and privacy_config.enabled:
             anon_psir, vault = anonymize_psir(psir, privacy_config)
-            privacy_box["anon_psir"] = anon_psir
-            privacy_box["vault"] = vault
+            session_id = uuid.uuid4().hex
+            with privacy_lock:
+                privacy_sessions[session_id] = (anon_psir, vault)
             summary = vault.summary()
 
-        return {"psir_sha256_lock": locked_hash, "privacy_summary": summary}
+        return {
+            "psir_sha256_lock": locked_hash,
+            "privacy_summary": summary,
+            "privacy_session_id": session_id,
+            "privacy_warnings": [],
+        }
 
     def route_after_psir_check(state: MMVEGraphState) -> str:
         if state.get("status") in (
@@ -147,24 +177,38 @@ def build_mmve_langgraph(
     def generate_or_repair(state: MMVEGraphState) -> dict[str, Any]:
         next_attempt = int(state.get("attempt", 0)) + 1
         token_counter: list[int] = []
-        vault: PrivacyVault | None = privacy_box.get("vault")
-        outbound_psir = privacy_box["anon_psir"] if vault is not None else state["psir"]
+        anon_psir, vault = _get_privacy_session(state)
+        outbound_psir = anon_psir if (vault is not None and anon_psir is not None) else state["psir"]
         raw_fb = state.get("repair_feedback")
         outbound_fb = anonymize_repair_feedback(raw_fb, vault) if (vault is not None and raw_fb is not None) else raw_fb
         outbound_prev = state.get("anon_candidate_mir") if vault is not None else state.get("candidate_mir")
 
-        bundle, err = generate_candidate_bundle(
-            chat_model,
-            outbound_psir,
-            feedback=outbound_fb,
-            previous_mir=outbound_prev,
-            guardrail_config=guardrail_config,
-            token_counter=token_counter,
-            privacy_vault=vault,
-            enforce_egress_leak_check=(
-                privacy_config.enforce_egress_leak_check if privacy_config is not None else True
-            ),
-        )
+        try:
+            bundle, err = generate_candidate_bundle(
+                chat_model,
+                outbound_psir,
+                feedback=outbound_fb,
+                previous_mir=outbound_prev,
+                guardrail_config=guardrail_config,
+                token_counter=token_counter,
+                privacy_vault=vault,
+                enforce_egress_leak_check=(
+                    privacy_config.enforce_egress_leak_check if privacy_config is not None else True
+                ),
+            )
+        except PrivacyLeakError as exc:
+            return {
+                "attempt": next_attempt,
+                "candidate_mir": None,
+                "anon_candidate_mir": None,
+                "decision_mapping": None,
+                "parse_error": str(exc),
+                "status": PipelineOutcomeStatus.NEEDS_HUMAN_REVIEW,
+                "human_review_reason": f"Privacy egress barrier triggered (fail-closed): {exc}",
+                "last_attempt_tokens": 0,
+                "total_tokens_used": int(state.get("total_tokens_used", 0)),
+            }
+
         used = sum(token_counter)
         total_tokens = int(state.get("total_tokens_used", 0)) + used
 
@@ -175,19 +219,45 @@ def build_mmve_langgraph(
                 "anon_candidate_mir": None,
                 "decision_mapping": None,
                 "parse_error": err,
+                "privacy_warnings": [],
                 "last_attempt_tokens": used,
                 "total_tokens_used": total_tokens,
             }
 
-        real_mir = rehydrate_mir(bundle.mir, vault) if vault is not None else bundle.mir
+        if vault is not None:
+            real_mir = rehydrate_mir(bundle.mir, vault)
+            real_mapping = rehydrate_decision_mapping(bundle.decision_mapping, vault)
+            audit = audit_rehydrated_bundle(bundle.mir, real_mir, real_mapping, vault)
+            if audit.has_hard_errors:
+                return {
+                    "attempt": next_attempt,
+                    "candidate_mir": None,
+                    "anon_candidate_mir": bundle.mir,
+                    "decision_mapping": None,
+                    "parse_error": (
+                        "PRIVACY_UNRESOLVED_PSEUDONYM: LLM emitted unknown/hallucinated entity pseudonym(s) "
+                        f"{audit.unresolved_pseudonyms} that do not exist in psir['data']. "
+                        f"Valid pseudonyms are: {sorted(vault.pseudonym_to_entity.keys())}."
+                    ),
+                    "privacy_warnings": audit.suspicious_non_placeholder_constants,
+                    "last_attempt_tokens": used,
+                    "total_tokens_used": total_tokens,
+                }
+            privacy_warnings = audit.suspicious_non_placeholder_constants
+        else:
+            real_mir = bundle.mir
+            real_mapping = bundle.decision_mapping
+            privacy_warnings = []
+
         return {
             "attempt": next_attempt,
             "candidate_mir": real_mir,
             "anon_candidate_mir": bundle.mir if vault is not None else None,
-            "decision_mapping": bundle.decision_mapping,
+            "decision_mapping": real_mapping,
             "objective_regime": bundle.objective_regime,
             "objective_unit_scale": bundle.objective_unit_scale,
             "parse_error": None,
+            "privacy_warnings": privacy_warnings,
             "last_attempt_tokens": used,
             "total_tokens_used": total_tokens,
         }
@@ -200,6 +270,10 @@ def build_mmve_langgraph(
         attempt_tokens = int(state.get("last_attempt_tokens", 0))
         total_tokens = int(state.get("total_tokens_used", 0))
 
+        # Fast-path fail-closed escalation (e.g. PrivacyLeakError in generate_or_repair)
+        if state.get("status") == PipelineOutcomeStatus.NEEDS_HUMAN_REVIEW:
+            return {}
+
         # Integrity guard: ensure locked PSIR was never mutated across iterations
         if sha256_canonical_json(state["psir"]) != state["psir_sha256_lock"]:
             return {
@@ -208,13 +282,18 @@ def build_mmve_langgraph(
                 "human_review_reason": "PSIR integrity violation: PSIR hash changed during repair loop.",
             }
 
-        # Handle malformed LLM JSON envelope as a repairable FAILED attempt
+        # Handle malformed LLM JSON envelope or unresolved privacy pseudonyms as a repairable FAILED attempt
         if state.get("parse_error") or state.get("candidate_mir") is None or state.get("decision_mapping") is None:
             err_msg = state.get("parse_error") or "Missing candidate_mir or decision_mapping"
+            rule_tag = (
+                "PRIVACY_UNRESOLVED_PSEUDONYM"
+                if err_msg.startswith("PRIVACY_UNRESOLVED_PSEUDONYM")
+                else "LLM_SCHEMA"
+            )
             fb = RepairFeedback(
                 attempt=attempt,
                 gate_decision=GateDecision.FAILED,
-                failed_rules=["LLM_SCHEMA"],
+                failed_rules=[rule_tag],
                 parse_error=err_msg,
                 summary=err_msg,
             )
@@ -225,7 +304,7 @@ def build_mmve_langgraph(
                     mir_sha256=None,
                     gate_decision=GateDecision.FAILED,
                     evidence_level="rejected",
-                    failed_rules=["LLM_SCHEMA"],
+                    failed_rules=[rule_tag],
                     parse_error=err_msg,
                     repair_feedback=fb,
                     elapsed_ms=elapsed_ms,
@@ -274,6 +353,27 @@ def build_mmve_langgraph(
         failed = [r.rule_id for r in report.rules if r.status == RuleStatus.FAILED]
         inconc = [r.rule_id for r in report.rules if r.status == RuleStatus.INCONCLUSIVE]
         fb = build_repair_feedback(report, attempt=attempt) if report.gate.decision == GateDecision.FAILED else None
+
+        # If verification failed and privacy audit saw hardcoded non-placeholder constants (e.g. manual Big-M),
+        # attach a clear diagnostic hint so the LLM replaces them with symbolic PSIR parameters on retry.
+        privacy_warnings = list(state.get("privacy_warnings", []))
+        if fb is not None and privacy_warnings:
+            hint_msg = (
+                "Privacy-mode diagnostic: detected hardcoded non-placeholder constant(s) "
+                f"{privacy_warnings} in MIR. Never compute derived literals or manual Big-M "
+                "constants from synthetic placeholder numbers; copy exact PSIR parameter "
+                "placeholders into MIR 'parameters' and reference them symbolically."
+            )
+            fb.static_errors.append(
+                {
+                    "rule_id": "PRIVACY_DERIVED_CONSTANT",
+                    "code": "PRIVACY_DERIVED_CONSTANT",
+                    "pointer": "/parameters",
+                    "message": hint_msg,
+                }
+            )
+            fb.summary = f"{fb.summary}; {hint_msg}"
+
         mir_hash = report.artifacts.mir.sha256
 
         history.append(
@@ -346,9 +446,11 @@ def build_mmve_langgraph(
         return {"repair_feedback": state.get("repair_feedback")}
 
     def finalize_verified(state: MMVEGraphState) -> dict[str, Any]:
+        _cleanup_privacy_session(state)
         return {"status": PipelineOutcomeStatus.VERIFIED}
 
     def escalate_human_review(state: MMVEGraphState) -> dict[str, Any]:
+        _cleanup_privacy_session(state)
         if state.get("human_review_reason"):
             return {"status": PipelineOutcomeStatus.NEEDS_HUMAN_REVIEW}
         report = state.get("last_report")
@@ -446,6 +548,8 @@ def run_llm_verification_pipeline(
         "total_tokens_used": 0,
         "last_attempt_tokens": 0,
         "privacy_summary": {},
+        "privacy_session_id": None,
+        "privacy_warnings": [],
     }
     config = {"configurable": {"thread_id": thread_id}} if thread_id else None
     final_state: MMVEGraphState = graph.invoke(initial_state, config=config)

@@ -104,6 +104,7 @@ REPAIR_PROMPT = ChatPromptTemplate.from_messages(
             "Locked Confirmed PSIR 0.1.0:\n{psir_json}\n\n"
             "Previous MIR candidate:\n{previous_mir_json}\n\n"
             "Structured MMVE RepairFeedback (Attempt {attempt}):\n{feedback_json}\n\n"
+            "Additional constraints:\n{privacy_guidance}\n\n"
             "Return the repaired JSON bundle containing 'mir' and 'decision_mapping'.",
         ),
     ]

@@ -114,27 +114,32 @@ def generate_candidate_bundle(
         extract_token_usage,
     )
     from mmve.llm.patterns import format_patterns_for_prompt, select_relevant_patterns
-    from mmve.llm.privacy import assert_no_secret_leak
+    from mmve.llm.privacy import PRIVACY_MODE_GUIDANCE, assert_no_secret_leak
 
     psir_json = json.dumps(psir, indent=2, sort_keys=True)
     if feedback is None:
         patterns = select_relevant_patterns(psir)
         pattern_text = format_patterns_for_prompt(patterns)
+        base_hint = strategy_hint or "Standard direct/tight formulation."
+        effective_hint = (
+            f"{base_hint}\n\n{PRIVACY_MODE_GUIDANCE}" if privacy_vault is not None else base_hint
+        )
         if privacy_vault is not None and enforce_egress_leak_check:
-            assert_no_secret_leak(psir_json, privacy_vault)
+            assert_no_secret_leak(f"{psir_json}\n{effective_hint}", privacy_vault)
         chain = GENERATION_PROMPT | chat_model
         response = chain.invoke(
             {
                 "psir_json": psir_json,
                 "pattern_guidance": pattern_text,
-                "strategy_hint": strategy_hint or "Standard direct/tight formulation.",
+                "strategy_hint": effective_hint,
             }
         )
     else:
         prev_json = json.dumps(previous_mir or {}, indent=2, sort_keys=True)
         fb_json = feedback.model_dump_json(indent=2)
+        privacy_note = PRIVACY_MODE_GUIDANCE if privacy_vault is not None else "None."
         if privacy_vault is not None and enforce_egress_leak_check:
-            assert_no_secret_leak(f"{psir_json}\n{prev_json}\n{fb_json}", privacy_vault)
+            assert_no_secret_leak(f"{psir_json}\n{prev_json}\n{fb_json}\n{privacy_note}", privacy_vault)
         chain = REPAIR_PROMPT | chat_model
         response = chain.invoke(
             {
@@ -142,6 +147,7 @@ def generate_candidate_bundle(
                 "previous_mir_json": prev_json,
                 "attempt": feedback.attempt,
                 "feedback_json": fb_json,
+                "privacy_guidance": privacy_note,
             }
         )
 

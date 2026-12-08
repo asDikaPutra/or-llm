@@ -289,3 +289,233 @@ def test_fastapi_privacy_preview_and_private_generate_and_solve() -> None:
         assert body["solve"]["solution_verification"]["recomputed_psir_objective_exact"] == "10050000"
         assert "SKU_Farmasi_Rahasia" not in seen_prompts[0]
         assert "4250000" not in seen_prompts[0]
+        assert "ZERO-DATA-EXPOSURE PRIVACY MODE ACTIVE" in seen_prompts[0]
+
+
+def test_collision_free_placeholders_and_metadata_scrubbing() -> None:
+    """Real data containing 'ENT_001' or '101'/'102' must never collide; metadata & observations must be scrubbed."""
+    from mmve.llm import rehydrate_decision_mapping
+
+    psir = _confidential_knapsack_psir()
+    psir["problem_id"] = "pt_garuda_q4_secret_plan"
+    psir["scope"]["instance_id"] = "garuda_2026_confidential"
+    psir["scope"]["exclusions"] = ["Exclude SKU_Impor_VIP special batch 4250000"]
+    psir["baseline"]["authority"] = "budi.santoso@garuda.co.id"
+    psir["sources"][0]["document"] = "SAP_ERP_PROD_CONFIDENTIAL.xlsx"
+    psir["data"]["items"] = ["ENT_001", "SKU_Impor_VIP", "SKU_Eksklusif_Z"]
+    psir["data"]["weight_kg"] = {"ENT_001": "101", "SKU_Impor_VIP": "102", "SKU_Eksklusif_Z": "3100"}
+    psir["data"]["value_idr"] = {"ENT_001": "4250000", "SKU_Impor_VIP": "5800000", "SKU_Eksklusif_Z": "7900000"}
+    psir["observations"] = [
+        {
+            "id": "obs_dummy",
+            "value_type": "real",
+            "unit": "one",
+            "axes": [],
+            "description": "Tracking ENT_001 and SKU_Impor_VIP",
+            "definition": {"op": "decision", "field": "pick", "keys": [{"const": "SKU_Impor_VIP"}]},
+        }
+    ]
+
+    anon, vault = anonymize_psir(psir, PrivacyConfig(placeholder_base=101))
+    anon_json = json.dumps(anon)
+
+    # Prefix switched away from ENT_ because real entity literally named ENT_001
+    assert vault.entity_prefix == "PRIV_ENT_"
+    # Numeric placeholders strictly disjoint from real numbers ("101", "102", "3100", ...)
+    real_nums = {"101", "102", "3100", "4250000", "5800000", "7900000", "4000"}
+    assert set(vault.placeholder_to_real.keys()).isdisjoint(real_nums)
+
+    # Zero leakage of confidential metadata, sources, authority, or entities
+    for secret in (
+        "pt_garuda_q4_secret_plan",
+        "garuda_2026_confidential",
+        "budi.santoso@garuda.co.id",
+        "SAP_ERP_PROD_CONFIDENTIAL.xlsx",
+        "SKU_Impor_VIP",
+        "SKU_Eksklusif_Z",
+        "4250000",
+    ):
+        assert secret not in anon_json
+
+    # Observation AST literal entity anonymized & decision_mapping re-hydrates cleanly
+    vip_pseudo = vault.entity_to_pseudonym["SKU_Impor_VIP"]
+    assert anon["observations"][0]["definition"]["keys"][0]["const"] == vip_pseudo
+    rehydrated_map = rehydrate_decision_mapping(
+        [{"field": "pick", "variable": "x", "fixed_index": [vip_pseudo]}],
+        vault,
+    )
+    assert rehydrated_map[0]["fixed_index"] == ["SKU_Impor_VIP"]
+
+
+def test_hallucinated_pseudonym_caught_and_repaired_before_z3() -> None:
+    """If LLM invents unknown pseudonym ENT_999, local audit rejects before Z3 and guides repair."""
+    real_psir = _confidential_knapsack_psir()
+    anon_psir, _ = anonymize_psir(real_psir)
+    hallucinated_mir = _mir_from_anon_psir(anon_psir, relation="le")
+    hallucinated_mir["sets"][0]["members"] = ["ENT_001", "ENT_002", "ENT_999"]
+    good_mir = _mir_from_anon_psir(anon_psir, relation="le")
+    mapping = [{"field": "pick", "variable": "x", "mode": "direct"}]
+
+    seen_prompts: list[str] = []
+
+    def _responder(messages: list[Any], idx: int) -> str:
+        seen_prompts.append("\n".join(str(m.content) for m in messages))
+        chosen = hallucinated_mir if idx == 0 else good_mir
+        return json.dumps({"mir": chosen, "decision_mapping": mapping, "rationale": f"try {idx + 1}"})
+
+    engine = ModelGenerationEngine(ScriptedChatModel(responder=_responder), privacy_config=PrivacyConfig(enabled=True))
+    gen_res, e2e = engine.generate_verify_and_solve(real_psir, max_repairs=2)
+
+    assert gen_res.status == PipelineOutcomeStatus.VERIFIED
+    assert gen_res.winning_result is not None
+    assert gen_res.winning_result.attempts_used == 2
+    assert gen_res.winning_result.history[0].failed_rules == ["PRIVACY_UNRESOLVED_PSEUDONYM"]
+    assert "PRIVACY_UNRESOLVED_PSEUDONYM" in seen_prompts[1]
+    assert "ENT_999" in seen_prompts[1]
+    assert e2e is not None and e2e.solution_verification is not None
+    assert e2e.solution_verification.recomputed_psir_objective_exact == "10050000"
+
+
+def test_derived_bigm_constant_triggers_privacy_diagnostic_and_repairs() -> None:
+    """If LLM hardcodes a derived constant ('500') instead of PSIR placeholder, repair feedback flags PRIVACY_DERIVED_CONSTANT."""
+    real_psir = _confidential_knapsack_psir()
+    anon_psir, _ = anonymize_psir(real_psir)
+    bad_const_mir = _mir_from_anon_psir(anon_psir, relation="le")
+    # LLM wrongly invents hardcoded capacity "500" instead of copying placeholder from anon_psir
+    bad_const_mir["parameters"][2]["values"][0]["value"] = "500"
+    good_mir = _mir_from_anon_psir(anon_psir, relation="le")
+    mapping = [{"field": "pick", "variable": "x", "mode": "direct"}]
+
+    seen_prompts: list[str] = []
+
+    def _responder(messages: list[Any], idx: int) -> str:
+        seen_prompts.append("\n".join(str(m.content) for m in messages))
+        chosen = bad_const_mir if idx == 0 else good_mir
+        return json.dumps({"mir": chosen, "decision_mapping": mapping, "rationale": f"try {idx + 1}"})
+
+    engine = ModelGenerationEngine(ScriptedChatModel(responder=_responder), privacy_config=PrivacyConfig(enabled=True))
+    gen_res, e2e = engine.generate_verify_and_solve(real_psir, max_repairs=2)
+
+    assert gen_res.status == PipelineOutcomeStatus.VERIFIED
+    assert gen_res.winning_result is not None
+    assert gen_res.winning_result.attempts_used == 2
+    assert "PRIVACY_DERIVED_CONSTANT" in seen_prompts[1]
+    assert "parameter:W=500" in seen_prompts[1]
+    assert "4000" not in seen_prompts[1]
+    assert e2e is not None and e2e.solution_verification is not None
+    assert e2e.solution_verification.recomputed_psir_objective_exact == "10050000"
+
+
+def test_behavioral_failures_redaction_and_strategy_hint_egress_barrier() -> None:
+    """anonymize_repair_feedback must redact behavioral_failures; strategy_hint leaks must raise PrivacyLeakError."""
+    from mmve.llm import RepairFeedback, anonymize_repair_feedback, generate_candidate_bundle
+    from mmve.types import GateDecision
+
+    real_psir = _confidential_knapsack_psir()
+    anon_psir, vault = anonymize_psir(real_psir)
+
+    fb = RepairFeedback(
+        attempt=1,
+        gate_decision=GateDecision.FAILED,
+        failed_rules=["BEH-01"],
+        behavioral_failures=[
+            {
+                "rule_id": "BEH-01",
+                "detail": {
+                    "decision": {"pick": {"SKU_Farmasi_Rahasia": "1"}},
+                    "expected": "4250000",
+                    "actual": "5800000",
+                },
+            }
+        ],
+        summary="Mismatch on SKU_Farmasi_Rahasia expected 4250000",
+    )
+    scrubbed = anonymize_repair_feedback(fb, vault)
+    scrubbed_json = scrubbed.model_dump_json()
+    assert "SKU_Farmasi_Rahasia" not in scrubbed_json
+    assert "4250000" not in scrubbed_json
+    assert "5800000" not in scrubbed_json
+    assert "[REDACTED_COUNTEREXAMPLE_NUM]" in scrubbed_json
+
+    # Hard egress barrier also catches leaks injected through strategy_hint
+    dummy_model = ScriptedChatModel(responses=["{}"])
+    with pytest.raises(PrivacyLeakError):
+        generate_candidate_bundle(
+            dummy_model,
+            anon_psir,
+            strategy_hint="Prioritize SKU_Farmasi_Rahasia profit 4250000",
+            privacy_vault=vault,
+        )
+
+
+def test_concurrent_shared_langgraph_vault_isolation() -> None:
+    """One compiled LangGraph reused concurrently across two different tenants must never cross-contaminate vaults."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from mmve.llm import build_mmve_langgraph
+    from mmve.types import sha256_canonical_json
+
+    psir_a = _confidential_knapsack_psir()
+    psir_b = copy.deepcopy(psir_a)
+    psir_b["problem_id"] = "tenant_b_knapsack"
+    psir_b["data"] = {
+        "items": ["TenantB_Alpha", "TenantB_Beta", "TenantB_Gamma"],
+        "weight_kg": {"TenantB_Alpha": "700", "TenantB_Beta": "900", "TenantB_Gamma": "1800"},
+        "value_idr": {"TenantB_Alpha": "1100000", "TenantB_Beta": "1900000", "TenantB_Gamma": "2500000"},
+        "max_weight_kg": "2000",
+    }
+
+    def _dynamic_llm(messages: list[Any], _idx: int) -> str:
+        # Parse the exact anonymized PSIR embedded in the human prompt
+        human_text = str(messages[-1].content)
+        start = human_text.index("Confirmed PSIR 0.1.0:\n") + len("Confirmed PSIR 0.1.0:\n")
+        end = human_text.index("\n\nRelevant verified MIR")
+        seen_anon = json.loads(human_text[start:end])
+        mir = _mir_from_anon_psir(seen_anon, relation="le")
+        return json.dumps(
+            {"mir": mir, "decision_mapping": [{"field": "pick", "variable": "x", "mode": "direct"}], "rationale": "ok"}
+        )
+
+    shared_graph = build_mmve_langgraph(
+        ScriptedChatModel(responder=_dynamic_llm),
+        privacy_config=PrivacyConfig(enabled=True),
+    )
+
+    def _invoke(psir: dict[str, Any]) -> dict[str, Any]:
+        return shared_graph.invoke(
+            {
+                "psir": psir,
+                "psir_sha256_lock": sha256_canonical_json(psir),
+                "attempt": 0,
+                "max_repairs": 1,
+                "candidate_mir": None,
+                "anon_candidate_mir": None,
+                "decision_mapping": None,
+                "objective_regime": "deterministic",
+                "objective_unit_scale": "1",
+                "parse_error": None,
+                "last_report": None,
+                "repair_feedback": None,
+                "history": [],
+                "clarification_questions": [],
+                "human_review_reason": "",
+                "seen_mir_hashes": [],
+                "total_tokens_used": 0,
+                "last_attempt_tokens": 0,
+                "privacy_summary": {},
+                "privacy_session_id": None,
+                "privacy_warnings": [],
+            }
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        fut_a = pool.submit(_invoke, psir_a)
+        fut_b = pool.submit(_invoke, psir_b)
+        res_a = fut_a.result()
+        res_b = fut_b.result()
+
+    assert res_a["status"] == PipelineOutcomeStatus.VERIFIED
+    assert res_b["status"] == PipelineOutcomeStatus.VERIFIED
+    assert res_a["candidate_mir"]["sets"][0]["members"] == ["SKU_Farmasi_Rahasia", "SKU_Impor_VIP", "SKU_Eksklusif_Z"]
+    assert res_b["candidate_mir"]["sets"][0]["members"] == ["TenantB_Alpha", "TenantB_Beta", "TenantB_Gamma"]
+

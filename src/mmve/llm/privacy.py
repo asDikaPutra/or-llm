@@ -2,26 +2,35 @@
 
 Allows external cloud LLMs (Gemini, OpenAI, Anthropic) to synthesize and repair MIR 0.1.0
 formulations WITHOUT ever seeing confidential company entity names (SKUs, warehouses,
-workers, customers) or sensitive numerical data (profit margins, supplier fees, budgets,
-capacities, demands).
+workers, customers), confidential metadata (problem_id, source documents, approver names),
+or sensitive numerical data (profit margins, supplier fees, budgets, capacities, demands).
 
 How it works:
 1. `anonymize_psir(psir)`:
-   - Pseudonymizes every business entity label in `psir["data"]` (`ENT_001`, `ENT_002`, ...)
-     while keeping structural top-level `psir["data"]` field keys intact so JSON pointers
-     and declarative predicates remain valid.
-   - Replaces every non-zero numeric leaf in `psir["data"]` with a unique, rank-preserving
-     synthetic rational placeholder (`"101"`, `"102"`, ... for positive; `"-101"`, ... for
-     negative; `"0"` stays `"0"`), hiding real financial/operational magnitudes and ratios.
-   - Scrubs real entity labels and sensitive numbers from prose fields (descriptions,
-     statements, provenance transformations).
-2. External LLM generates/repairs `anon_mir` purely over `anon_psir`.
-3. `rehydrate_mir(anon_mir, vault)` deterministically restores exact real entity names and
-   exact real rational strings locally before running MMVE (Z3) + HiGHS + Solution Verifier.
-4. `anonymize_repair_feedback(feedback, vault)` scrubs real entities & counterexample numbers
-   before sending repair feedback back to the LLM.
-5. `assert_no_secret_leak(outbound_text, vault)` acts as a hard egress barrier guaranteeing
-   no protected entity name or sensitive numeric value leaks to an external LLM.
+   - Selects collision-free pseudonym prefix (`ENT_` or fallback `PRIV_ENT_`) and
+     collision-free, unique, rank-preserving synthetic rational placeholders disjoint from
+     all real numeric values in `psir["data"]`.
+   - Pseudonymizes every business entity label in `psir["data"]` while keeping structural
+     top-level `psir["data"]` field keys intact so JSON pointers and declarative predicates
+     remain valid.
+   - Anonymizes literal entity strings inside declarative `requirements[].predicate`,
+     `observations[].definition`, and `objective.expression`.
+   - Scrubs real entity labels, sensitive numbers, and identifying metadata (`problem_id`,
+     `scope.instance_id`, `scope.description`, `scope.exclusions`, `baseline.authority`,
+     `sources[].document/section/anchor`, `open_questions`, prose statements).
+2. `PRIVACY_MODE_GUIDANCE` instructs the external LLM that entity labels and numeric values
+   are opaque placeholders so it never invents derived constants (e.g. manual Big-M numbers)
+   or drops constraints based on placeholder magnitudes.
+3. `rehydrate_mir(anon_mir, vault)` and `rehydrate_decision_mapping(mapping, vault)`
+   deterministically restore exact real entity names and exact real rational strings locally
+   before running MMVE (Z3) + HiGHS + Solution Verifier.
+4. `audit_rehydrated_bundle(anon_mir, real_mir, real_mapping, vault)` catches hallucinated
+   or unresolved pseudonyms (`PRIVACY_UNRESOLVED_PSEUDONYM`) and flags suspicious hardcoded
+   non-placeholder constants so repair feedback immediately guides the LLM.
+5. `anonymize_repair_feedback(feedback, vault)` scrubs real entities, metadata, and
+   counterexample / behavioral-failure numeric values before sending feedback back to the LLM.
+6. `assert_no_secret_leak(outbound_text, vault)` acts as a hard egress barrier guaranteeing
+   no protected entity name, identifying metadata, or sensitive numeric value leaks outbound.
 """
 
 from __future__ import annotations
@@ -35,6 +44,21 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from mmve.llm.schemas import RepairFeedback
 from mmve.types import RATIONAL_RE, parse_rational
+
+
+PRIVACY_MODE_GUIDANCE = (
+    "ZERO-DATA-EXPOSURE PRIVACY MODE ACTIVE: Every entity label (e.g. ENT_001) and every "
+    "non-zero numeric value in psir['data'] is an opaque symbolic placeholder that will be "
+    "re-hydrated locally to real company data before formal Z3 verification and HiGHS solving. "
+    "Strict rules for Privacy Mode: "
+    "(1) NEVER compute, sum, multiply, or invent derived numeric literals (such as manual Big-M "
+    "constants like '200' or '1000') from placeholder numbers; ALWAYS copy exact unmodified "
+    "placeholder strings into named MIR 'parameters' and reference those parameters symbolically "
+    "(e.g., use capacity/upper-bound parameters directly for Big-M linking). "
+    "(2) NEVER omit constraints assuming one placeholder is smaller/larger than another. "
+    "(3) Use ONLY entity pseudonyms that actually appear in psir['data'] verbatim across "
+    "sets, parameters, variables, and decision_mapping."
+)
 
 
 class PrivacyLeakError(RuntimeError):
@@ -59,12 +83,14 @@ class PrivacyVault(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    entity_prefix: str = "ENT_"
     entity_to_pseudonym: dict[str, str] = Field(default_factory=dict)
     pseudonym_to_entity: dict[str, str] = Field(default_factory=dict)
     # pointer -> (real_rational_str, placeholder_rational_str)
     slot_mappings: dict[str, tuple[str, str]] = Field(default_factory=dict)
     placeholder_to_real: dict[str, str] = Field(default_factory=dict)
     sensitive_real_numbers: list[str] = Field(default_factory=list)
+    redacted_metadata_terms: list[str] = Field(default_factory=list)
 
     def summary(self) -> dict[str, int]:
         return {
@@ -73,8 +99,35 @@ class PrivacyVault(BaseModel):
         }
 
 
+class RehydrationAuditResult(BaseModel):
+    """Result of local post-rehydration integrity audit on an LLM-generated MIR bundle."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    unresolved_pseudonyms: list[str] = Field(default_factory=list)
+    suspicious_non_placeholder_constants: list[str] = Field(default_factory=list)
+
+    @property
+    def has_hard_errors(self) -> bool:
+        return bool(self.unresolved_pseudonyms)
+
+
 def _is_rational_str(val: Any) -> bool:
     return isinstance(val, str) and bool(RATIONAL_RE.fullmatch(val))
+
+
+def _choose_entity_prefix(entities: list[str]) -> str:
+    """Pick a pseudonym prefix guaranteed not to collide with any real entity label."""
+    candidates = ("ENT_", "PRIV_ENT_", "ANON_ENT_", "MMVE_ENT_")
+    for prefix in candidates:
+        if not any(ent.startswith(prefix) for ent in entities):
+            return prefix
+    idx = 1
+    while True:
+        prefix = f"P{idx}_ENT_"
+        if not any(ent.startswith(prefix) for ent in entities):
+            return prefix
+        idx += 1
 
 
 def _collect_entities_and_numeric_leaves(
@@ -115,7 +168,7 @@ def _collect_entities_and_numeric_leaves(
 
 
 def _scrub_text(text: str, vault: PrivacyVault) -> str:
-    """Replace real entity names and sensitive numeric literals inside prose text."""
+    """Replace real entity names, redacted metadata terms, and sensitive numeric literals in prose."""
     out = text
     # Replace longest entity names first to prevent partial prefix collisions
     for real_ent in sorted(vault.entity_to_pseudonym.keys(), key=len, reverse=True):
@@ -126,7 +179,15 @@ def _scrub_text(text: str, vault: PrivacyVault) -> str:
                 vault.entity_to_pseudonym[real_ent],
                 out,
             )
-    # Replace sensitive numbers (multi-digit or fractions, preserving 0 and 1)
+    # Replace redacted metadata identifiers (e.g. confidential problem_id or authority)
+    for term in sorted(set(vault.redacted_metadata_terms), key=len, reverse=True):
+        if len(term) >= 4:
+            out = re.sub(
+                rf"(?<![A-Za-z0-9_]){re.escape(term)}(?![A-Za-z0-9_])",
+                "[REDACTED_META]",
+                out,
+            )
+    # Replace sensitive numbers (multi-digit or fractions, preserving 0, 1, -1)
     for num_str in sorted(set(vault.sensitive_real_numbers), key=len, reverse=True):
         if num_str in ("0", "1", "-1"):
             continue
@@ -153,16 +214,19 @@ def anonymize_psir(
 
     entities, numeric_leaves = _collect_entities_and_numeric_leaves(data)
 
-    # 1. Assign deterministic bijective pseudonyms to business entity labels
+    # 1. Assign deterministic collision-free bijective pseudonyms to business entity labels
     if cfg.anonymize_entities:
+        prefix = _choose_entity_prefix(entities)
+        vault.entity_prefix = prefix
         for idx, ent in enumerate(entities, start=1):
-            pseudo = f"ENT_{idx:03d}"
+            pseudo = f"{prefix}{idx:03d}"
             vault.entity_to_pseudonym[ent] = pseudo
             vault.pseudonym_to_entity[pseudo] = ent
 
-    # 2. Assign unique rank-preserving synthetic rational placeholders to non-zero numeric leaves
+    # 2. Assign unique rank-preserving synthetic rational placeholders disjoint from real numbers
     path_to_placeholder: dict[tuple[str | int, ...], str] = {}
     if cfg.anonymize_numbers:
+        real_number_set = {raw_val for _, raw_val in numeric_leaves}
         pos_leaves: list[tuple[Fraction, tuple[str | int, ...], str]] = []
         neg_leaves: list[tuple[Fraction, tuple[str | int, ...], str]] = []
         for path, raw_val in numeric_leaves:
@@ -179,6 +243,8 @@ def anonymize_psir(
 
         counter = cfg.placeholder_base
         for _, path, raw_val in pos_leaves:
+            while str(counter) in real_number_set or f"-{counter}" in real_number_set:
+                counter += 1
             ph = str(counter)
             counter += 1
             path_to_placeholder[path] = ph
@@ -190,6 +256,8 @@ def anonymize_psir(
 
         neg_counter = cfg.placeholder_base
         for _, path, raw_val in neg_leaves:
+            while f"-{neg_counter}" in real_number_set or str(neg_counter) in real_number_set:
+                neg_counter += 1
             ph = f"-{neg_counter}"
             neg_counter += 1
             path_to_placeholder[path] = ph
@@ -221,7 +289,7 @@ def anonymize_psir(
 
     anon["data"] = _transform_data(data, (), 0)
 
-    # 4. Also anonymize any literal entity strings inside declarative predicates/objective expressions
+    # 4. Anonymize literal entity strings inside declarative predicates, observations, and objective ASTs
     def _transform_ast_literals(node: Any) -> Any:
         if isinstance(node, dict):
             return {k: _transform_ast_literals(v) for k, v in node.items()}
@@ -234,24 +302,85 @@ def anonymize_psir(
     for req in anon.get("requirements", []):
         if "predicate" in req:
             req["predicate"] = _transform_ast_literals(req["predicate"])
-    if "objective" in anon and "expression" in anon["objective"]:
+    for obs in anon.get("observations", []):
+        if "definition" in obs:
+            obs["definition"] = _transform_ast_literals(obs["definition"])
+    if isinstance(anon.get("objective"), dict) and "expression" in anon["objective"]:
         anon["objective"]["expression"] = _transform_ast_literals(anon["objective"]["expression"])
 
-    # 5. Scrub confidential entity names & numbers from prose fields
+    # 5. Scrub confidential entity names, numbers, and identifying metadata from prose & headers
     if cfg.scrub_prose:
-        if isinstance(anon.get("scope"), dict) and isinstance(anon["scope"].get("description"), str):
-            anon["scope"]["description"] = _scrub_text(anon["scope"]["description"], vault)
-        for section in ("assumptions", "requirements"):
+        # Identifying header metadata (keep contract, revision, schema keys intact)
+        if isinstance(anon.get("problem_id"), str) and anon["problem_id"]:
+            vault.redacted_metadata_terms.append(anon["problem_id"])
+            anon["problem_id"] = "anon_problem"
+
+        if isinstance(anon.get("scope"), dict):
+            if isinstance(anon["scope"].get("instance_id"), str) and anon["scope"]["instance_id"]:
+                vault.redacted_metadata_terms.append(anon["scope"]["instance_id"])
+                anon["scope"]["instance_id"] = "anon_instance"
+            if isinstance(anon["scope"].get("description"), str):
+                anon["scope"]["description"] = _scrub_text(anon["scope"]["description"], vault)
+            if isinstance(anon["scope"].get("exclusions"), list):
+                anon["scope"]["exclusions"] = [
+                    _scrub_text(ex, vault) if isinstance(ex, str) else ex
+                    for ex in anon["scope"]["exclusions"]
+                ]
+
+        if isinstance(anon.get("baseline"), dict):
+            for meta_key in ("authority", "confirmed_by"):
+                if isinstance(anon["baseline"].get(meta_key), str) and anon["baseline"][meta_key]:
+                    vault.redacted_metadata_terms.append(anon["baseline"][meta_key])
+                    anon["baseline"][meta_key] = "redacted_authority"
+            if isinstance(anon["baseline"].get("notes"), str):
+                anon["baseline"]["notes"] = _scrub_text(anon["baseline"]["notes"], vault)
+
+        for src in anon.get("sources", []):
+            if isinstance(src, dict):
+                for src_key in ("document", "section", "anchor", "notes"):
+                    if isinstance(src.get(src_key), str) and src[src_key]:
+                        src[src_key] = "[REDACTED_SOURCE]"
+
+        for section in ("assumptions", "requirements", "observations"):
             for item in anon.get(section, []):
-                if isinstance(item.get("statement"), str):
-                    item["statement"] = _scrub_text(item["statement"], vault)
+                if isinstance(item, dict):
+                    for text_key in ("statement", "description"):
+                        if isinstance(item.get(text_key), str):
+                            item[text_key] = _scrub_text(item[text_key], vault)
+
+        for q in anon.get("open_questions", []):
+            if isinstance(q, dict):
+                for q_key in ("question", "resolution", "context"):
+                    if isinstance(q.get(q_key), str):
+                        q[q_key] = _scrub_text(q[q_key], vault)
+
         if isinstance(anon.get("objective"), dict) and isinstance(anon["objective"].get("statement"), str):
             anon["objective"]["statement"] = _scrub_text(anon["objective"]["statement"], vault)
+
         for prov in anon.get("data_provenance", []):
-            if isinstance(prov.get("transformation"), str):
+            if isinstance(prov, dict) and isinstance(prov.get("transformation"), str):
                 prov["transformation"] = _scrub_text(prov["transformation"], vault)
 
     return anon, vault
+
+
+def _restore_value(node: Any, vault: PrivacyVault) -> Any:
+    """Recursively restore pseudonyms and synthetic rational placeholders in a JSON structure."""
+    if isinstance(node, dict):
+        out: dict[str, Any] = {}
+        for k, v in node.items():
+            new_k = vault.pseudonym_to_entity.get(k, k)
+            out[new_k] = _restore_value(v, vault)
+        return out
+    if isinstance(node, list):
+        return [_restore_value(x, vault) for x in node]
+    if isinstance(node, str):
+        if node in vault.pseudonym_to_entity:
+            return vault.pseudonym_to_entity[node]
+        if node in vault.placeholder_to_real:
+            return vault.placeholder_to_real[node]
+        return node
+    return node
 
 
 def rehydrate_mir(anon_mir: dict[str, Any], vault: PrivacyVault) -> dict[str, Any]:
@@ -259,36 +388,116 @@ def rehydrate_mir(anon_mir: dict[str, Any], vault: PrivacyVault) -> dict[str, An
 
     Runs 100% locally inside the company's environment before MMVE formal verification & HiGHS solving.
     """
+    return _restore_value(copy.deepcopy(anon_mir), vault)
 
-    def _restore(node: Any) -> Any:
+
+def rehydrate_decision_mapping(
+    anon_mapping: list[dict[str, Any]],
+    vault: PrivacyVault,
+) -> list[dict[str, Any]]:
+    """Deterministically restore any real entity labels referenced inside decision_mapping."""
+    return _restore_value(copy.deepcopy(anon_mapping), vault)
+
+
+def audit_rehydrated_bundle(
+    anon_mir: dict[str, Any],
+    real_mir: dict[str, Any],
+    real_mapping: list[dict[str, Any]],
+    vault: PrivacyVault,
+) -> RehydrationAuditResult:
+    """Audit a locally re-hydrated MIR + decision_mapping for LLM privacy-mode mistakes.
+
+    1. Hard error (`unresolved_pseudonyms`): LLM hallucinated an entity pseudonym like `ENT_099`
+       that did not exist in `vault.pseudonym_to_entity` and therefore remained unmapped.
+    2. Diagnostic warning (`suspicious_non_placeholder_constants`): LLM placed numeric strings
+       in `parameters[].values` or `literal` AST nodes that were NOT copied from `anon_psir`
+       placeholders and are not structural constants (`0`, `1`, `-1`) — e.g. a manually derived
+       Big-M constant computed from placeholder numbers.
+    """
+    unresolved: list[str] = []
+    seen_unresolved: set[str] = set()
+    pseudo_re = re.compile(rf"^{re.escape(vault.entity_prefix)}\d+$")
+
+    def _scan_unresolved(node: Any) -> None:
         if isinstance(node, dict):
-            out: dict[str, Any] = {}
             for k, v in node.items():
-                new_k = vault.pseudonym_to_entity.get(k, k)
-                out[new_k] = _restore(v)
-            return out
-        if isinstance(node, list):
-            return [_restore(x) for x in node]
-        if isinstance(node, str):
-            if node in vault.pseudonym_to_entity:
-                return vault.pseudonym_to_entity[node]
-            if node in vault.placeholder_to_real:
-                return vault.placeholder_to_real[node]
-            return node
-        return node
+                if isinstance(k, str) and pseudo_re.match(k) and k not in seen_unresolved:
+                    seen_unresolved.add(k)
+                    unresolved.append(k)
+                _scan_unresolved(v)
+        elif isinstance(node, list):
+            for item in node:
+                _scan_unresolved(item)
+        elif isinstance(node, str) and pseudo_re.match(node) and node not in seen_unresolved:
+            seen_unresolved.add(node)
+            unresolved.append(node)
 
-    return _restore(copy.deepcopy(anon_mir))
+    _scan_unresolved(real_mir)
+    _scan_unresolved(real_mapping)
+
+    suspicious: list[str] = []
+    seen_suspicious: set[str] = set()
+    structural = {"0", "1", "-1"}
+
+    if vault.placeholder_to_real:
+        # Check MIR parameters values in anon_mir (before rehydration)
+        for param in anon_mir.get("parameters", []):
+            if not isinstance(param, dict):
+                continue
+            pid = param.get("id", "?")
+            for entry in param.get("values", []):
+                val = entry.get("value") if isinstance(entry, dict) else None
+                if (
+                    _is_rational_str(val)
+                    and val not in structural
+                    and val not in vault.placeholder_to_real
+                ):
+                    tag = f"parameter:{pid}={val}"
+                    if tag not in seen_suspicious:
+                        seen_suspicious.add(tag)
+                        suspicious.append(tag)
+
+        # Check literal nodes inside constraints and objective of anon_mir
+        def _scan_literals(node: Any, ctx: str) -> None:
+            if isinstance(node, dict):
+                if node.get("op") == "literal":
+                    val = node.get("value")
+                    if (
+                        _is_rational_str(val)
+                        and val not in structural
+                        and val not in vault.placeholder_to_real
+                    ):
+                        tag = f"{ctx}:literal={val}"
+                        if tag not in seen_suspicious:
+                            seen_suspicious.add(tag)
+                            suspicious.append(tag)
+                for v in node.values():
+                    _scan_literals(v, ctx)
+            elif isinstance(node, list):
+                for item in node:
+                    _scan_literals(item, ctx)
+
+        for cons in anon_mir.get("constraints", []):
+            if isinstance(cons, dict):
+                _scan_literals(cons, f"constraint:{cons.get('id', '?')}")
+        if isinstance(anon_mir.get("objective"), dict):
+            _scan_literals(anon_mir["objective"], "objective")
+
+    return RehydrationAuditResult(
+        unresolved_pseudonyms=unresolved,
+        suspicious_non_placeholder_constants=suspicious,
+    )
 
 
 def anonymize_repair_feedback(feedback: RepairFeedback, vault: PrivacyVault) -> RepairFeedback:
-    """Scrub real entity names and real numeric counterexample values from RepairFeedback before LLM retry."""
+    """Scrub real entity names, metadata, and numeric counterexample/behavioral values before LLM retry."""
 
     def _scrub_obj(obj: Any, *, redact_numbers: bool = False) -> Any:
         if isinstance(obj, dict):
             out: dict[str, Any] = {}
             for k, v in obj.items():
                 new_k = vault.entity_to_pseudonym.get(k, _scrub_text(k, vault) if isinstance(k, str) else k)
-                # Redact numeric values inside counterexample decisions/objectives so real data never leaks
+                # Redact numeric values inside counterexamples and behavioral failures so real data never leaks
                 child_redact = redact_numbers or k in (
                     "counterexample_decision",
                     "counterexample_aux",
@@ -301,6 +510,10 @@ def anonymize_repair_feedback(feedback: RepairFeedback, vault: PrivacyVault) -> 
                     "objective_y1",
                     "objective_y2",
                     "observation_mismatches",
+                    "behavioral_failures",
+                    "decision",
+                    "expected",
+                    "actual",
                 )
                 out[new_k] = _scrub_obj(v, redact_numbers=child_redact)
             return out
@@ -320,7 +533,7 @@ def anonymize_repair_feedback(feedback: RepairFeedback, vault: PrivacyVault) -> 
 
 
 def assert_no_secret_leak(outbound_text: str, vault: PrivacyVault) -> None:
-    """Hard egress barrier: verify no confidential entity name (>= 3 chars) or sensitive number appears in outbound text."""
+    """Hard egress barrier: verify no confidential entity, metadata, or sensitive number leaks outbound."""
     leaked_entities: list[str] = []
     for ent in vault.entity_to_pseudonym:
         # Check non-trivial entity identifiers (>= 3 chars) to avoid false positives on short labels like "A" or "B"
