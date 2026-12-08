@@ -2,6 +2,57 @@
 
 export type WorkspaceTab = 'workbench' | 'psve' | 'privacy' | 'governance';
 export type ConnectionMode = 'demo' | 'live';
+export type PromptMode = 'extract' | 'brainstorm' | 'revise';
+
+export interface BrainstormProposal {
+  problem_framing: string;
+  recommended_model_class: 'LP' | 'IP' | 'MILP' | 'NEEDS_REFORMULATION';
+  candidate_decisions: string[];
+  candidate_objectives: string[];
+  candidate_constraints: string[];
+  clarifying_questions: string[];
+  scope_notes: string;
+}
+
+export interface GuardrailAudit {
+  allowed: boolean;
+  intent: string;
+  sanitized_text: string;
+  warnings: string[];
+  violation?: {
+    code: string;
+    category: string;
+    message: string;
+  } | null;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  timestamp: string;
+  mode: PromptMode | 'system';
+  text: string;
+  guardrailBlocked?: { code: string; message: string } | null;
+  brainstorm?: BrainstormProposal | null;
+  psveSummary?: {
+    problemId: string;
+    specValidation: string;
+    feasibility: string;
+    gateAction: string;
+    attemptsUsed: number;
+    conflictMus?: string[];
+    openQuestionsCount?: number;
+  } | null;
+  revisionSummary?: {
+    requirementId: string;
+    newRevision: number;
+  } | null;
+  solveSummary?: {
+    solverStatus: string;
+    objectiveValue: number | null;
+    solutionVerification: string;
+  } | null;
+}
 
 export interface SourceCorpusEntry {
   source_id: string;

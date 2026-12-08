@@ -9,24 +9,29 @@ import {
   Play,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   Unlock,
 } from 'lucide-react';
 import type {
+  ChatMessage,
   ConnectionMode,
   GenerateAndSolveResponse,
   PSVEConfirmedHandoff,
   PSVEDraftExtractionResult,
   PSVEReport,
+  PromptMode,
   TraceBundle,
 } from '../types/mmve';
-import { DEMO_SCENARIOS, type DemoScenarioPreset } from '../data/demoScenarios';
+import type { DemoScenarioPreset } from '../data/demoScenarios';
+import { PromptComposerPanel } from './PromptComposerPanel';
 import { SpanHighlighter } from './SpanHighlighter';
 
 interface WorkbenchViewProps {
   mode: ConnectionMode;
   activeStep: 1 | 2 | 3 | 4;
   onSelectStep: (step: 1 | 2 | 3 | 4) => void;
+  promptMode: PromptMode;
+  onChangePromptMode: (m: PromptMode) => void;
+  messages: ChatMessage[];
   selectedPresetId: DemoScenarioPreset['id'];
   onSelectPreset: (id: DemoScenarioPreset['id']) => void;
   requirementsText: string;
@@ -45,7 +50,7 @@ interface WorkbenchViewProps {
   solveResponse: GenerateAndSolveResponse | null;
   busyStage: string | null;
   errorBanner: string | null;
-  onRunExtraction: () => void;
+  onSubmitPrompt: (text: string, overrideMode?: PromptMode, targetReqId?: string) => void;
   onConfirmSpecification: (payload: {
     confirmedBy: string;
     confirmedAssumptions: string[];
@@ -75,6 +80,9 @@ export function WorkbenchView({
   mode,
   activeStep,
   onSelectStep,
+  promptMode,
+  onChangePromptMode,
+  messages,
   selectedPresetId,
   onSelectPreset,
   requirementsText,
@@ -93,7 +101,7 @@ export function WorkbenchView({
   solveResponse,
   busyStage,
   errorBanner,
-  onRunExtraction,
+  onSubmitPrompt,
   onConfirmSpecification,
   onSimulateTamper,
   onRunGenerateAndSolve,
@@ -283,98 +291,32 @@ export function WorkbenchView({
       )}
 
       {/* ================================================================= */}
-      {/* STEP 1: Natural Language Requirements & Pre-LLM Guardrails         */}
+      {/* STEP 1: Conversational Prompt Studio & Pre-LLM Guardrails          */}
       {/* ================================================================= */}
       {activeStep === 1 && (
-        <div className="surface-card stack-md">
-          <div>
-            <h2 className="section-title">1. Kebutuhan Optimasi &amp; Skenario Uji</h2>
-            <p className="section-desc" style={{ marginBottom: 12 }}>
-              Pilih salah satu skenario uji empiris PSVE/MMVE atau tulis kebutuhan operasional Anda dalam Bahasa
-              Indonesia / Inggris. Input melewati <em>Pre-LLM Guardrails</em> sebelum ekstraksi.
-            </p>
-            <div className="preset-row" role="group" aria-label="Skenario bawaan">
-              {DEMO_SCENARIOS.map((sc) => (
-                <button
-                  key={sc.id}
-                  id={`preset-btn-${sc.id}`}
-                  type="button"
-                  className={`preset-btn ${selectedPresetId === sc.id ? 'active' : ''}`}
-                  onClick={() => handlePresetClick(sc.id)}
-                >
-                  <span>{sc.label}</span>
-                  <span className="chip chip-neutral" style={{ fontSize: 10.5, padding: '1px 7px' }}>
-                    {sc.badge}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="requirements-textarea" className="field-label">
-              Teks Kebutuhan Sumber (akan dikunci dengan SourceCorpus SHA-256)
-            </label>
-            <textarea
-              id="requirements-textarea"
-              className="textarea"
-              value={requirementsText}
-              onChange={(e) => onChangeRequirementsText(e.target.value)}
-              placeholder="Deskripsikan produk/keputusan, kendala kapasitas, domain bilangan, dan tujuan optimasi..."
-            />
-          </div>
-
-          {mode === 'live' && (
-            <div className="tonal-panel row-gap">
-              <div style={{ minWidth: 160 }}>
-                <label htmlFor="provider-select" className="field-label">
-                  Provider LLM
-                </label>
-                <select
-                  id="provider-select"
-                  className="select"
-                  value={provider}
-                  onChange={(e) => onChangeProvider(e.target.value as typeof provider)}
-                >
-                  <option value="gemini">Google AI Studio (Gemini)</option>
-                  <option value="openai">OpenAI</option>
-                  <option value="anthropic">Anthropic</option>
-                  <option value="ollama">Ollama (Lokal)</option>
-                  <option value="mock">Mock Server</option>
-                </select>
-              </div>
-              <div style={{ flex: '1 1 220px' }}>
-                <label htmlFor="model-name-input" className="field-label">
-                  Nama Model
-                </label>
-                <input
-                  id="model-name-input"
-                  className="input mono"
-                  value={modelName}
-                  onChange={(e) => onChangeModelName(e.target.value)}
-                  placeholder="gemini-3.5-flash-lite"
-                />
-              </div>
-            </div>
-          )}
-
-          <div className="row-between">
-            <span style={{ fontSize: 12.5, color: 'var(--md-on-surface-muted)' }}>
-              Anti-self-confirmation aktif: ekstraktor selalu memaksa <span className="mono">baseline.status = "draft"</span>.
-            </span>
-            <button
-              id="run-psve-extract-btn"
-              type="button"
-              className="btn btn-primary"
-              disabled={Boolean(busyStage) || !requirementsText.trim()}
-              onClick={onRunExtraction}
-            >
-              <Sparkles size={15} />
-              <span>{busyStage === 'extract' ? 'Menjalankan PSVE…' : 'Ekstrak & Verifikasi PSVE'}</span>
-              <ArrowRight size={15} />
-            </button>
-          </div>
-        </div>
+        <PromptComposerPanel
+          mode={mode}
+          promptMode={promptMode}
+          onChangePromptMode={onChangePromptMode}
+          messages={messages}
+          draftText={requirementsText}
+          onChangeDraftText={onChangeRequirementsText}
+          selectedPresetId={selectedPresetId}
+          onSelectPreset={handlePresetClick}
+          provider={provider}
+          onChangeProvider={onChangeProvider}
+          modelName={modelName}
+          onChangeModelName={onChangeModelName}
+          psir={psir}
+          psveReport={psveReport}
+          handoff={handoff}
+          solveResponse={solveResponse}
+          busyStage={busyStage}
+          onSubmitPrompt={onSubmitPrompt}
+          onGoToStep={onSelectStep}
+          onOpenPsveStudio={onOpenPsveStudio}
+          onOpenPrivacyTab={onOpenPrivacyTab}
+        />
       )}
 
       {/* ================================================================= */}

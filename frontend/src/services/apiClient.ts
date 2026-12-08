@@ -1,6 +1,8 @@
 import type {
   AuditLogRecord,
+  BrainstormProposal,
   GenerateAndSolveResponse,
+  GuardrailAudit,
   HealthResponse,
   JobEvent,
   JobRecord,
@@ -66,6 +68,45 @@ async function requestJson<T>(
 
 export async function checkApiHealth(cfg: ApiClientConfig): Promise<HealthResponse> {
   return requestJson<HealthResponse>(cfg, '/health', { method: 'GET' });
+}
+
+export async function apiGuardrailCheck(
+  cfg: ApiClientConfig,
+  text: string,
+): Promise<GuardrailAudit> {
+  return requestJson<GuardrailAudit>(cfg, '/api/v1/guardrails/check', {
+    method: 'POST',
+    body: JSON.stringify({ text }),
+  });
+}
+
+export async function apiBrainstorm(
+  cfg: ApiClientConfig,
+  payload: {
+    user_input: string;
+    provider?: 'gemini' | 'openai' | 'anthropic' | 'ollama' | 'mock';
+    model_name?: string;
+  },
+): Promise<{ proposal: BrainstormProposal; guardrail_audit: GuardrailAudit }> {
+  return requestJson(cfg, '/api/v1/psir/brainstorm', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function apiRevisePsir(
+  cfg: ApiClientConfig,
+  payload: {
+    psir: Record<string, unknown>;
+    requirement_id: string;
+    new_statement: string;
+    data_updates?: Record<string, unknown>;
+  },
+): Promise<{ draft_psir: Record<string, unknown>; revision: number }> {
+  return requestJson(cfg, '/api/v1/psir/revise', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
 }
 
 export async function apiPsveExtract(

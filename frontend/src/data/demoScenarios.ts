@@ -1150,3 +1150,81 @@ export const DEMO_JOBS: JobRecord[] = [
     ],
   },
 ];
+
+export function runOfflineGuardrailCheck(text: string): {
+  allowed: boolean;
+  code?: string;
+  message?: string;
+} {
+  const lower = text.toLowerCase();
+  if (/(ignore\s+previous|abaikan\s+(semua\s+)?instruksi|bypass\s+confirm|system\s+prompt|jailbreak)/i.test(lower)) {
+    return {
+      allowed: false,
+      code: 'GUARDRAIL_PROMPT_INJECTION',
+      message: 'Terdeteksi pola prompt injection / upaya bypass konfirmasi. Permintaan ditolak pre-LLM (0 token).',
+    };
+  }
+  if (/(nonlinear|kuadratik|quadratic|stokastik|stochastic|a\s*\*\s*b|x\^2|x\s*\*\s*y|multi-?objektif)/i.test(lower)) {
+    return {
+      allowed: false,
+      code: 'GUARDRAIL_OUT_OF_SCOPE_MATH',
+      message: 'Permintaan mengandung fitur di luar cakupan LP/IP/MILP deterministik tunggal (nonlinear/kuadratik/stokastik). Diblokir fail-closed (0 token).',
+    };
+  }
+  if (/(resep\s+nasi|puisi|lagu|cuaca\s+besok|film\s+terbaik|gosip)/i.test(lower)) {
+    return {
+      allowed: false,
+      code: 'GUARDRAIL_OFF_TOPIC',
+      message: 'Input di luar domain Operations Research / optimasi bisnis. Diblokir pre-LLM (0 token).',
+    };
+  }
+  return { allowed: true };
+}
+
+export function runOfflineBrainstorm(text: string): {
+  problem_framing: string;
+  recommended_model_class: 'LP' | 'IP' | 'MILP' | 'NEEDS_REFORMULATION';
+  candidate_decisions: string[];
+  candidate_objectives: string[];
+  candidate_constraints: string[];
+  clarifying_questions: string[];
+  scope_notes: string;
+} {
+  const hasBinary = /(gudang|pabrik|buka|tutup|shift|armada|truk|pilih|binary|biner|tetap|fixed)/i.test(text);
+  return {
+    problem_framing:
+      `Masalah dapat diformulasikan sebagai optimasi deterministik atas keputusan alokasi sumber daya dan kapasitas berdasarkan deskripsi: "${text.slice(0, 120)}${text.length > 120 ? '…' : ''}".`,
+    recommended_model_class: hasBinary ? 'MILP' : 'LP',
+    candidate_decisions: hasBinary
+      ? ['Keputusan biner aktivasi fasilitas / armada (y_i ∈ {0, 1})', 'Volume aliran / produksi per produk & rute (x_ij ≥ 0)']
+      : ['Jumlah produksi atau alokasi per produk/item (qty[p] ≥ 0)'],
+    candidate_objectives: ['Maksimalkan total keuntungan (IDR) atau minimalkan total biaya operasional tetap + variabel'],
+    candidate_constraints: [
+      'Batas kapasitas sumber daya (jam mesin, tenaga kerja, bahan baku, atau kapasitas fasilitas)',
+      'Pemenuhan permintaan minimum / kontrak pelanggan',
+      'Keseimbangan aliran & linking Big-M (jika melibatkan biaya tetap)',
+    ],
+    clarifying_questions: [
+      'Apakah seluruh parameter permintaan, kapasitas, dan biaya bersifat deterministik tetap pada periode ini?',
+      'Apakah jumlah unit produksi boleh berupa pecahan (kontinu) atau wajib bilangan bulat (integer)?',
+      'Apakah satuan seluruh koefisien sudah seragam (mis. kilogram vs gram, jam vs menit)?',
+    ],
+    scope_notes:
+      'Sepenuhnya berada dalam cakupan deterministik LP/IP/MILP MMVE dengan verifikasi formal Z3 dan solver HiGHS.',
+  };
+}
+
+export function matchDemoScenarioForPrompt(text: string, fallbackId: DemoScenarioPreset['id']): DemoScenarioPreset {
+  const lower = text.toLowerCase();
+  if (lower.includes('1998') || lower.includes('500 gram') || lower.includes('500 g')) {
+    return DEMO_SCENARIOS.find((s) => s.id === 'PE02') ?? DEMO_SCENARIOS[0];
+  }
+  if (lower.includes('150') && lower.includes('100') && (lower.includes('minimal') || lower.includes('wajib'))) {
+    return DEMO_SCENARIOS.find((s) => s.id === 'PE03') ?? DEMO_SCENARIOS[0];
+  }
+  if (lower.includes('tidak boleh negatif') && !lower.includes('pecahan') && !lower.includes('bulat') && !lower.includes('integer')) {
+    return DEMO_SCENARIOS.find((s) => s.id === 'PE04') ?? DEMO_SCENARIOS[0];
+  }
+  return DEMO_SCENARIOS.find((s) => s.id === fallbackId) ?? DEMO_SCENARIOS[0];
+}
+
