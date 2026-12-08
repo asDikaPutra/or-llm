@@ -5,12 +5,14 @@ from __future__ import annotations
 import copy
 from dataclasses import dataclass, field
 from fractions import Fraction
+from itertools import product
 import random
 from typing import Any
 
 from mmve.formal.witness import extract_triangular_witness
 from mmve.mir.analyzer import CanonicalInstance, VarCoord, analyze_mir
 from mmve.mir.evaluator import eval_affine, evaluate_canonical, map_business_decision_to_mir
+from mmve.psir.loader import resolve_json_pointer
 from mmve.psir.oracles import compare_objective_preference, evaluate_psir_decision
 from mmve.types import RuleStatus, format_rational, parse_rational
 
@@ -52,7 +54,6 @@ def _complete_aux_for_decision(
     if assignment is None:
         return None, viols
 
-    # Fill any still-missing aux coords via triangular witness if available
     missing_aux = [c for c in aux_coords if c not in assignment]
     if missing_aux:
         tri = extract_triangular_witness(instance, primary_coords, aux_coords)
@@ -60,6 +61,173 @@ def _complete_aux_for_decision(
             for c in missing_aux:
                 assignment[c] = eval_affine(tri[c], assignment)
     return assignment, []
+
+
+def _generate_boundary_and_property_decisions(
+    psir: dict[str, Any],
+    property_samples: int,
+    seed: int,
+) -> list[dict[str, Any]]:
+    """Generate deterministic boundary-targeted + seeded property decisions for ANY PSIR contract."""
+    rng = random.Random(seed)
+    contract = psir["contract"]
+    data = psir["data"]
+    decisions: list[dict[str, Any]] = []
+
+    # 1. Domain-aware boundary cases for built-in contracts
+    if contract == "production":
+        products = data["products"]
+        limits = {p: parse_rational(data["max_output_kg"][p]) for p in products}
+        decisions.append({"quantity_kg": {p: "0" for p in products}})
+        for p in products:
+            # At limit, above limit, negative, and fractional
+            decisions.append({"quantity_kg": {q: format_rational(limits[q]) if q == p else "0" for q in products}})
+            decisions.append({"quantity_kg": {q: format_rational(limits[q] + 1) if q == p else "0" for q in products}})
+            decisions.append({"quantity_kg": {q: "-1" if q == p else "0" for q in products}})
+            decisions.append({"quantity_kg": {q: "1/2" if q == p else "0" for q in products}})
+    elif contract == "shift_assignment":
+        workers = data["workers"]
+        shifts = data["shifts"]
+        avail = {w: set(data["available_shifts"][w]) for w in workers}
+        # Exercise every eligible pair individually in a valid-like pattern and double-cover pattern
+        for s in shifts:
+            elig_w = [w for w in workers if s in avail[w]]
+            # Double-cover on shift s (targets MUT-02 eq -> ge) + 1 worker on other shifts
+            if len(elig_w) >= 2:
+                rows = [{"key": [elig_w[0], s], "value": "1"}, {"key": [elig_w[1], s], "value": "1"}]
+                used = {elig_w[0], elig_w[1]}
+                for s2 in shifts:
+                    if s2 == s:
+                        continue
+                    cand_w = [w for w in workers if s2 in avail[w] and w not in used]
+                    if cand_w:
+                        rows.append({"key": [cand_w[0], s2], "value": "1"})
+                        used.add(cand_w[0])
+                decisions.append({"assignment_share": rows})
+        # Exercise every eligible (w, s) pair inside a greedy feasible completion (targets MUT-12 narrow support!)
+        for w0 in workers:
+            for s0 in data["available_shifts"][w0]:
+                rows = [{"key": [w0, s0], "value": "1"}]
+                used_w = {w0}
+                for s2 in shifts:
+                    if s2 == s0:
+                        continue
+                    cand_w = [w for w in workers if s2 in avail[w] and w not in used_w]
+                    if cand_w:
+                        rows.append({"key": [cand_w[0], s2], "value": "1"})
+                        used_w.add(cand_w[0])
+                decisions.append({"assignment_share": rows})
+        # Fractional assignment (targets MUT-05 binary relaxation)
+        decisions.append(
+            {
+                "assignment_share": [
+                    {"key": [w, s], "value": "1/2"}
+                    for w in workers
+                    for s in data["available_shifts"][w]
+                ]
+            }
+        )
+    elif contract == "inventory":
+        periods = data["periods"]
+        caps = {t: parse_rational(data["capacity_kg"][t]) for t in periods}
+        demands = {t: parse_rational(data["demand_kg"][t]) for t in periods}
+        # Full-capacity order plan (targets MUT-04 tightened upper bound < capacity!)
+        decisions.append(
+            {
+                "order_kg": {t: format_rational(caps[t]) for t in periods},
+                "slot_open": {t: "1" for t in periods},
+            }
+        )
+        # Demand-matching plan
+        decisions.append(
+            {
+                "order_kg": {t: format_rational(demands[t]) for t in periods},
+                "slot_open": {t: "1" for t in periods},
+            }
+        )
+        # Closed-slot positive order (targets MUT-01 drop activation)
+        decisions.append(
+            {
+                "order_kg": {t: format_rational(demands[t]) for t in periods},
+                "slot_open": {t: "0" if i == len(periods) - 1 else "1" for i, t in enumerate(periods)},
+            }
+        )
+    else:
+        # Generic boundary vectors (all-0, single-1, single-(-1), single-1/2) for any registered contract
+        for fdef in psir["decision_space"]:
+            if fdef["shape"] == "total_map" and len(psir["decision_space"]) == 1:
+                fid = fdef["id"]
+                _, labels = resolve_json_pointer(psir, fdef["axes"][0])
+                decisions.append({fid: {lbl: "0" for lbl in labels}})
+                for lbl in labels:
+                    decisions.append({fid: {k: "1" if k == lbl else "0" for k in labels}})
+                    decisions.append({fid: {k: "-1" if k == lbl else "0" for k in labels}})
+                    decisions.append({fid: {k: "1/2" if k == lbl else "0" for k in labels}})
+
+    # 2. Seeded random samples (works generically for ANY PSIR contract via decision_space!)
+    for _ in range(property_samples):
+        decisions.append(_sample_generic_or_contract_decision(psir, rng))
+
+    return decisions
+
+
+def _sample_generic_or_contract_decision(psir: dict[str, Any], rng: random.Random) -> dict[str, Any]:
+    """Sample a rational/integer decision for built-in or arbitrary registered PSIR contracts."""
+    contract = psir["contract"]
+    data = psir["data"]
+
+    if contract == "production":
+        pool = [Fraction(k, 2) for k in range(-2, 13)]
+        return {"quantity_kg": {p: format_rational(rng.choice(pool)) for p in data["products"]}}
+
+    if contract == "shift_assignment":
+        val_pool = [Fraction(0), Fraction(1), Fraction(1, 2)]
+        rows = []
+        for w in data["workers"]:
+            for s in data["shifts"]:
+                v = rng.choice(val_pool)
+                if v != 0:
+                    rows.append({"key": [w, s], "value": format_rational(v)})
+        return {"assignment_share": rows}
+
+    if contract == "inventory":
+        q_pool = [Fraction(k, 2) for k in range(-1, 13)]
+        y_pool = [Fraction(0), Fraction(1), Fraction(1, 2)]
+        return {
+            "order_kg": {t: format_rational(rng.choice(q_pool)) for t in data["periods"]},
+            "slot_open": {t: format_rational(rng.choice(y_pool)) for t in data["periods"]},
+        }
+
+    # Contract-agnostic generic sampler driven purely by PSIR decision_space metadata
+    generic_pool = [
+        Fraction(-2),
+        Fraction(-1),
+        Fraction(0),
+        Fraction(1, 2),
+        Fraction(1),
+        Fraction(2),
+        Fraction(3),
+        Fraction(4),
+        Fraction(5),
+    ]
+    decision: dict[str, Any] = {}
+    for fdef in psir["decision_space"]:
+        fid = fdef["id"]
+        axis_lists: list[list[str]] = []
+        for ax_ptr in fdef.get("axes", []):
+            _, ax_val = resolve_json_pointer(psir, ax_ptr)
+            axis_lists.append(list(ax_val))
+        if fdef["shape"] == "total_map":
+            labels = axis_lists[0] if axis_lists else []
+            decision[fid] = {lbl: format_rational(rng.choice(generic_pool)) for lbl in labels}
+        elif fdef["shape"] == "sparse_tuple":
+            rows = []
+            for combo in product(*axis_lists):
+                v = rng.choice(generic_pool)
+                if v != 0:
+                    rows.append({"key": list(combo), "value": format_rational(v)})
+            decision[fid] = rows
+    return decision
 
 
 def run_behavioral_suite(
@@ -75,7 +243,7 @@ def run_behavioral_suite(
     seed: int = 0,
     explicit_candidate_observations: dict[str, dict[str, Any]] | None = None,
 ) -> BehavioralSuiteResult:
-    """Run BEH-01 (explicit cases), BEH-02 (preferences & objective values), BEH-03 (seeded property), BEH-04 (metamorphic)."""
+    """Run BEH-01 (explicit cases), BEH-02 (preferences & objective values), BEH-03 (boundary + property + pairwise prefs), BEH-04 (metamorphic)."""
     outcomes: dict[str, BehavioralRuleOutcome] = {}
     cases_list = cases or []
     prefs_list = preferences or []
@@ -108,18 +276,15 @@ def run_behavioral_suite(
                 m_feasible = False
                 m_obj = None
                 m_viols = map_viols
+            elif any(c not in assignment for c in instance.variables):
+                m_feasible = False
+                m_obj = None
+                m_viols = ["incomplete_aux_completion"]
             else:
-                if any(c not in assignment for c in instance.variables):
-                    # Cannot complete aux vars for infeasible case where oracle didn't emit obs ->
-                    # check primary bounds/constraints or skip aux-only check if oracle already infeasible
-                    m_feasible = False
-                    m_obj = None
-                    m_viols = ["incomplete_aux_completion"]
-                else:
-                    m_eval = evaluate_canonical(instance, assignment)
-                    m_feasible = m_eval.feasible
-                    m_obj = m_eval.objective
-                    m_viols = m_eval.violations
+                m_eval = evaluate_canonical(instance, assignment)
+                m_feasible = m_eval.feasible
+                m_obj = m_eval.objective
+                m_viols = m_eval.violations
 
             case_evals[cid] = (p_eval, (m_feasible, m_obj, assignment))
 
@@ -140,7 +305,6 @@ def run_behavioral_suite(
                     }
                 )
             elif p_eval.feasible and m_feasible and cand_obs is not None:
-                # Check derived observations when explicit candidate observations were provided
                 for entry in decision_mapping:
                     if entry["mode"] != "derived_observation":
                         continue
@@ -172,6 +336,9 @@ def run_behavioral_suite(
 
     # --- BEH-02: Preferences & reported objective values ---
     require_val = bool(psir["objective"].get("require_reported_value", False))
+    p_dir = psir["objective"]["direction"]
+    m_dir = instance.objective.sense
+
     if not prefs_list and not (require_val and cases_list):
         outcomes["BEH-02"] = BehavioralRuleOutcome(
             rule_id="BEH-02",
@@ -180,9 +347,6 @@ def run_behavioral_suite(
         )
     else:
         beh02_failures: list[dict[str, Any]] = []
-        p_dir = psir["objective"]["direction"]
-        m_dir = instance.objective.sense
-
         for pref in prefs_list:
             pid = pref["id"]
             l_id, r_id = pref["left"], pref["right"]
@@ -230,7 +394,7 @@ def run_behavioral_suite(
             },
         )
 
-    # --- BEH-03: Deterministic seeded boundary & property-based sampling ---
+    # --- BEH-03: Deterministic boundary + generic property sampling + pairwise preference checks ---
     if property_samples <= 0:
         outcomes["BEH-03"] = BehavioralRuleOutcome(
             rule_id="BEH-03",
@@ -238,21 +402,15 @@ def run_behavioral_suite(
             evidence={"reason": "Property sampling disabled"},
         )
     else:
-        rng = random.Random(seed)
-        contract = psir["contract"]
+        sample_decisions = _generate_boundary_and_property_decisions(psir, property_samples, seed)
         prop_failures: list[dict[str, Any]] = []
         sampled_count = 0
-        feasible_count = 0
+        feasible_points: list[tuple[dict[str, Any], Fraction, Fraction]] = []
 
-        for _ in range(property_samples):
-            decision = _sample_decision_for_contract(contract, psir["data"], rng)
-            if decision is None:
-                break
+        for decision in sample_decisions:
             sampled_count += 1
             p_eval = evaluate_psir_decision(psir, decision)
-            if p_eval.feasible:
-                feasible_count += 1
-            assignment, map_viols = _complete_aux_for_decision(
+            assignment, _ = _complete_aux_for_decision(
                 instance,
                 psir,
                 decision_mapping,
@@ -263,7 +421,7 @@ def run_behavioral_suite(
                 m_f = False
                 m_obj = None
             elif any(c not in assignment for c in instance.variables):
-                # Cannot uniquely determine aux vars without triangular witness -> skip ambiguous point
+                # Auxiliary variables not functionally determined (e.g., epigraph) -> cannot judge directly here
                 continue
             else:
                 m_eval = evaluate_canonical(instance, assignment)
@@ -282,46 +440,53 @@ def run_behavioral_suite(
                     }
                 )
                 break
-            if (
-                require_val
-                and p_eval.feasible
-                and m_f
-                and p_eval.objective is not None
-                and m_obj is not None
-                and objective_unit_scale * m_obj != p_eval.objective
-            ):
-                prop_failures.append(
-                    {
-                        "disagreement": "reported_value_mismatch",
-                        "decision": decision,
-                        "psir_objective": format_rational(p_eval.objective),
-                        "mir_objective": format_rational(m_obj),
-                    }
-                )
-                break
 
-        if sampled_count == 0:
-            outcomes["BEH-03"] = BehavioralRuleOutcome(
-                rule_id="BEH-03",
-                status=RuleStatus.NOT_APPLICABLE,
-                evidence={"reason": f"No property generator registered for contract {contract!r}"},
-            )
-        else:
-            outcomes["BEH-03"] = BehavioralRuleOutcome(
-                rule_id="BEH-03",
-                status=RuleStatus.FAILED if prop_failures else RuleStatus.PASSED,
-                evidence={
-                    "seed": seed,
-                    "samples_evaluated": sampled_count,
-                    "feasible_samples": feasible_count,
-                    "failures": prop_failures,
-                    "evidence_level": "testing_only",
-                },
-            )
+            if p_eval.feasible and m_f and p_eval.objective is not None and m_obj is not None:
+                if require_val and objective_unit_scale * m_obj != p_eval.objective:
+                    prop_failures.append(
+                        {
+                            "disagreement": "reported_value_mismatch",
+                            "decision": decision,
+                            "psir_objective": format_rational(p_eval.objective),
+                            "mir_objective": format_rational(m_obj),
+                        }
+                    )
+                    break
+                feasible_points.append((decision, p_eval.objective, m_obj))
+
+        # Check pairwise objective preferences across sampled feasible points
+        if not prop_failures and len(feasible_points) >= 2:
+            for idx in range(len(feasible_points) - 1):
+                d1, po1, mo1 = feasible_points[idx]
+                d2, po2, mo2 = feasible_points[idx + 1]
+                p_ord = compare_objective_preference(p_dir, po1, po2)
+                m_ord = compare_objective_preference(m_dir, mo1, mo2)
+                if p_ord != m_ord:
+                    prop_failures.append(
+                        {
+                            "disagreement": "opposite_preference",
+                            "left_decision": d1,
+                            "right_decision": d2,
+                            "psir_preference": p_ord,
+                            "mir_preference": m_ord,
+                        }
+                    )
+                    break
+
+        outcomes["BEH-03"] = BehavioralRuleOutcome(
+            rule_id="BEH-03",
+            status=RuleStatus.FAILED if prop_failures else RuleStatus.PASSED,
+            evidence={
+                "seed": seed,
+                "samples_evaluated": sampled_count,
+                "feasible_samples": len(feasible_points),
+                "failures": prop_failures,
+                "evidence_level": "testing_only",
+            },
+        )
 
     # --- BEH-04: Metamorphic invariance checks (MR-1: permutation, MR-4: relation flip with negation) ---
     mr_failures: list[str] = []
-    # MR-1: Reverse declaration order of constraints and sets.members
     perm_doc = copy.deepcopy(mir_doc)
     perm_doc["constraints"] = list(reversed(perm_doc["constraints"]))
     for s in perm_doc["sets"]:
@@ -334,7 +499,6 @@ def run_behavioral_suite(
     elif perm_res.instance.objective.expr != instance.objective.expr:
         mr_failures.append("MR-1: permuted MIR changed canonical objective")
 
-    # MR-4: Flip le <-> ge with negated operands on constraints
     flip_doc = copy.deepcopy(mir_doc)
     for con in flip_doc["constraints"]:
         if con["relation"] in ("le", "ge"):
@@ -363,33 +527,3 @@ def run_behavioral_suite(
     )
 
     return BehavioralSuiteResult(outcomes=outcomes)
-
-
-def _sample_decision_for_contract(
-    contract: str,
-    data: dict[str, Any],
-    rng: random.Random,
-) -> dict[str, Any] | None:
-    """Deterministic rational/integer decision sampler for built-in contracts."""
-    if contract == "production":
-        pool = [Fraction(k, 2) for k in range(-2, 11)]
-        return {
-            "quantity_kg": {p: format_rational(rng.choice(pool)) for p in data["products"]}
-        }
-    if contract == "shift_assignment":
-        val_pool = [Fraction(0), Fraction(1), Fraction(1, 2)]
-        rows = []
-        for w in data["workers"]:
-            for s in data["shifts"]:
-                v = rng.choice(val_pool)
-                if v != 0:
-                    rows.append({"key": [w, s], "value": format_rational(v)})
-        return {"assignment_share": rows}
-    if contract == "inventory":
-        q_pool = [Fraction(k, 2) for k in range(-1, 12)]
-        y_pool = [Fraction(0), Fraction(1), Fraction(1, 2)]
-        return {
-            "order_kg": {t: format_rational(rng.choice(q_pool)) for t in data["periods"]},
-            "slot_open": {t: format_rational(rng.choice(y_pool)) for t in data["periods"]},
-        }
-    return None

@@ -343,3 +343,19 @@ def test_metamorphic_redundant_constraint_and_additive_shift_without_reported_va
     assert report.gate.decision == GateDecision.PASSED_FORMALLY_VERIFIED
     assert report.rule_map()["FRM-05"].status == RuleStatus.PASSED
     assert report.rule_map()["FRM-06"].status == RuleStatus.NOT_APPLICABLE
+
+
+def test_persistent_z3_backend_auto_respawns_after_worker_termination() -> None:
+    """Verify persistent isolated Z3 worker cleanly recovers after kill/close."""
+    from mmve import ResourceLimits, Z3SubprocessBackend
+
+    with Z3SubprocessBackend(persistent=True) as backend:
+        smt = "(declare-const x Real)\n(assert (= x (/ 3 2)))"
+        r1 = backend.solve(logic="QF_LRA", smt2_body=smt, symbols=[("x", "Real")], limits=ResourceLimits(timeout_ms=3000))
+        assert r1.status == "sat" and r1.model["x"] == Fraction(3, 2)
+
+        # Simulate unexpected worker death and confirm clean respawn on next query
+        backend.close()
+        r2 = backend.solve(logic="QF_LRA", smt2_body=smt, symbols=[("x", "Real")], limits=ResourceLimits(timeout_ms=3000))
+        assert r2.status == "sat" and r2.model["x"] == Fraction(3, 2)
+

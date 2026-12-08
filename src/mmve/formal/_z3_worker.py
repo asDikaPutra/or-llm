@@ -1,24 +1,8 @@
 """Isolated Z3 worker process invoked by mmve.formal.backend.
 
-Reads a JSON payload from stdin:
-  {
-    "logic": "QF_LIRA",
-    "smt2_body": "...",
-    "symbols": [["x_A", "Real"], ...],
-    "timeout_ms": 15000,
-    "rlimit": 0,
-    "memory_mb": 2048,
-    "seed": 0
-  }
-Writes a JSON response to stdout:
-  {
-    "status": "sat" | "unsat" | "unknown" | "error",
-    "backend": "z3",
-    "version": "...",
-    "elapsed_ms": ...,
-    "model": {"x_A": "5/2", ...},
-    "reason_unknown": "..."
-  }
+Supports both single-shot mode (default) and persistent line-delimited JSON mode
+(`--persistent`), creating a fresh z3.SolverFor(logic) per query so zero state
+leaks between obligations while avoiding repeated Python + libz3 startup overhead.
 """
 
 from __future__ import annotations
@@ -41,7 +25,6 @@ def _apply_memory_limit(memory_mb: int | None) -> None:
         if hard == resource.RLIM_INFINITY or limit_bytes <= hard:
             resource.setrlimit(resource.RLIMIT_AS, (limit_bytes, hard))
     except (ValueError, OSError):
-        # Best-effort OS memory cap; do not fail if host forbids lowering RLIMIT_AS
         pass
 
 
@@ -59,16 +42,8 @@ def _extract_exact_value(val: z3.ExprRef) -> str:
     raise ValueError(f"Non-exact or unsupported Z3 model value: {val!r}")
 
 
-def main() -> int:
+def _solve_payload(payload: dict[str, Any]) -> dict[str, Any]:
     start = time.perf_counter()
-    try:
-        payload: dict[str, Any] = json.loads(sys.stdin.read())
-    except Exception as exc:
-        print(json.dumps({"status": "error", "backend": "z3", "version": z3.get_version_string(), "reason_unknown": f"Invalid worker payload: {exc}"}))
-        return 0
-
-    _apply_memory_limit(payload.get("memory_mb"))
-
     logic = payload.get("logic", "QF_LIRA")
     smt2_body = payload["smt2_body"]
     symbols = payload.get("symbols", [])
@@ -88,7 +63,7 @@ def main() -> int:
         elapsed_ms = round((time.perf_counter() - start) * 1000.0, 3)
 
         if result == z3.unsat:
-            out = {
+            return {
                 "status": "unsat",
                 "backend": "z3",
                 "version": z3.get_version_string(),
@@ -96,14 +71,14 @@ def main() -> int:
                 "model": {},
                 "reason_unknown": "",
             }
-        elif result == z3.sat:
+        if result == z3.sat:
             model = solver.model()
             extracted: dict[str, str] = {}
             for name, sort_name in symbols:
                 const = z3.Real(name) if sort_name == "Real" else z3.Int(name)
                 evaluated = model.eval(const, model_completion=True)
                 extracted[name] = _extract_exact_value(evaluated)
-            out = {
+            return {
                 "status": "sat",
                 "backend": "z3",
                 "version": z3.get_version_string(),
@@ -111,18 +86,17 @@ def main() -> int:
                 "model": extracted,
                 "reason_unknown": "",
             }
-        else:
-            out = {
-                "status": "unknown",
-                "backend": "z3",
-                "version": z3.get_version_string(),
-                "elapsed_ms": elapsed_ms,
-                "model": {},
-                "reason_unknown": solver.reason_unknown() or "unknown",
-            }
+        return {
+            "status": "unknown",
+            "backend": "z3",
+            "version": z3.get_version_string(),
+            "elapsed_ms": elapsed_ms,
+            "model": {},
+            "reason_unknown": solver.reason_unknown() or "unknown",
+        }
     except Exception as exc:
         elapsed_ms = round((time.perf_counter() - start) * 1000.0, 3)
-        out = {
+        return {
             "status": "error",
             "backend": "z3",
             "version": z3.get_version_string(),
@@ -131,7 +105,52 @@ def main() -> int:
             "reason_unknown": str(exc),
         }
 
-    print(json.dumps(out))
+
+def main() -> int:
+    persistent = "--persistent" in sys.argv
+    if persistent:
+        mem_applied = False
+        for line in sys.stdin:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                payload = json.loads(line)
+            except Exception as exc:
+                resp = {
+                    "status": "error",
+                    "backend": "z3",
+                    "version": z3.get_version_string(),
+                    "elapsed_ms": 0.0,
+                    "model": {},
+                    "reason_unknown": f"Invalid worker payload: {exc}",
+                }
+            else:
+                if not mem_applied:
+                    _apply_memory_limit(payload.get("memory_mb"))
+                    mem_applied = True
+                resp = _solve_payload(payload)
+            sys.stdout.write(json.dumps(resp) + "\n")
+            sys.stdout.flush()
+        return 0
+
+    try:
+        payload = json.loads(sys.stdin.read())
+    except Exception as exc:
+        print(
+            json.dumps(
+                {
+                    "status": "error",
+                    "backend": "z3",
+                    "version": z3.get_version_string(),
+                    "reason_unknown": f"Invalid worker payload: {exc}",
+                }
+            )
+        )
+        return 0
+
+    _apply_memory_limit(payload.get("memory_mb"))
+    print(json.dumps(_solve_payload(payload)))
     return 0
 
 

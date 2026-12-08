@@ -58,7 +58,7 @@ flowchart TD
 ├── PROJECT_CONTEXT.md                     # Visi, keputusan, prinsip desain, dan batas jaminan
 ├── ROADMAP.md                             # Peta jalan riset & pengembangan Fase 1–9
 ├── src/mmve/                              # Fase 6: Library MMVE (parser, validator, oracle, SMT, gate)
-├── tests/                                 # Suite automated tests (44 uji: fixture, mutasi, formal, benchmark)
+├── tests/                                 # Suite automated tests (45 uji: fixture, mutasi, formal, benchmark)
 ├── benchmarks/                            # Fase 7: Benchmark suite lintas domain, runner, & hasil terukur
 │   ├── suite.py                           # 44 kasus (LP, IP biner/umum, MILP, Epigraph, MUT-01..14, kontrol)
 │   ├── run_evaluation.py                  # Runner evaluasi reproducible
@@ -109,7 +109,7 @@ Detail API dan contoh pemanggilan Python tersedia di [docs/api_reference.md](doc
 python3 benchmarks/run_evaluation.py --output benchmarks/results/phase7_results.json
 ```
 
-Hasil ringkas pada 44 kasus (lihat [docs/evaluation_report.md](docs/evaluation_report.md)): `FAR = 0,0%`, `FRR = 0,0%`, `MDR Full MMVE = 100,0%` vs `MDR Behavioral+Static = 72,7%`, `Inconclusive (didukung) = 0,0%`, `Inconclusive (kontrol) = 100,0%`, `Proof Coverage = 100,0% (168/168)`.
+Hasil ringkas pada 44 kasus (lihat [docs/evaluation_report.md](docs/evaluation_report.md)): `FAR = 0,0%`, `FRR = 0,0%`, `MDR Full MMVE = 100,0%` vs `MDR Behavioral+Static = 90,9%`, `Inconclusive (didukung) = 0,0%`, `Inconclusive (kontrol) = 100,0%`, `Proof Coverage = 100,0% (168/168)`, median runtime `575 ms`.
 
 ### 3. Pemeriksaan mandiri oracle fixture (Fase 3, tanpa dependensi eksternal)
 

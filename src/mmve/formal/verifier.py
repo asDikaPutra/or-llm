@@ -135,8 +135,36 @@ def run_formal_verification(
     budgets: FormalBudgets | None = None,
 ) -> FormalSuiteResult:
     """Execute FRM-01..FRM-07 according to docs/formal_verification_protocol.md."""
-    solver = backend or Z3SubprocessBackend()
+    owned_backend = backend is None
+    solver: SMTBackend = backend if backend is not None else Z3SubprocessBackend()
     cfg = budgets or FormalBudgets()
+    try:
+        return _run_formal_verification_impl(
+            psir=psir,
+            instance=instance,
+            decision_mapping=decision_mapping,
+            objective_unit_scale=objective_unit_scale,
+            objective_regime=objective_regime,
+            declared_witness=declared_witness,
+            solver=solver,
+            cfg=cfg,
+        )
+    finally:
+        if owned_backend and isinstance(solver, Z3SubprocessBackend):
+            solver.close()
+
+
+def _run_formal_verification_impl(
+    *,
+    psir: dict[str, Any],
+    instance: CanonicalInstance,
+    decision_mapping: list[dict[str, Any]],
+    objective_unit_scale: Fraction,
+    objective_regime: str,
+    declared_witness: dict[VarCoord, AffineExpr] | None,
+    solver: SMTBackend,
+    cfg: FormalBudgets,
+) -> FormalSuiteResult:
     outcomes: dict[str, FormalRuleOutcome] = {}
 
     contract = psir["contract"]
