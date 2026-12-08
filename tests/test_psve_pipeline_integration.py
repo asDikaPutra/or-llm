@@ -676,11 +676,27 @@ def test_psve_phase7_cli_and_fastapi_endpoints(tmp_path: Path, capsys: pytest.Ca
             [AIMessage(content=f"Confirmed PSIR 0.1.0:\n{json.dumps(psir)}\n\nRelevant verified")]
         ).generations[0].message.content
     )
+    ext_psir = json.loads(json.dumps(psir).replace('"src_ref"', '"src_user"'))
+    ext_trace = json.loads(json.dumps(trace).replace('"src_ref"', '"src_user"'))
+    scripted_queue = [
+        json.dumps({"psir": ext_psir, "trace_bundle": ext_trace}),
+        json.dumps(handoff_mir_bundle),
+    ]
     app = create_app(
-        chat_model_resolver=lambda _prov, _name: ScriptedChatModel(responses=[json.dumps(handoff_mir_bundle)]),
+        chat_model_resolver=lambda _prov, _name: ScriptedChatModel(
+            responses=[scripted_queue.pop(0)] if scripted_queue else [json.dumps(handoff_mir_bundle)]
+        ),
         database_url=f"sqlite:///{tmp_path / 'psve_api.db'}",
     )
     client = TestClient(app)
+
+    r_ext = client.post(
+        "/api/v1/psve/extract",
+        json={"user_requirements": REF_TEXT, "provider": "mock", "max_repairs": 0},
+    )
+    assert r_ext.status_code == 200
+    assert r_ext.json()["specification_validation"] == "PASSED"
+    assert r_ext.json()["gate_action"] == "CLARIFY_OR_CONFIRM"
 
     r_ver = client.post("/api/v1/psve/verify", json={"psir": psir, "trace_bundle": trace})
     assert r_ver.status_code == 200

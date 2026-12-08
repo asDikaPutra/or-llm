@@ -183,6 +183,19 @@ class PrivacyPreviewResponse(BaseModel):
     summary: dict[str, int]
 
 
+class PSVEExtractRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    user_requirements: str = Field(..., min_length=1)
+    contract_hint: str = "declarative"
+    language: Literal["id", "en", "mixed"] = "id"
+    max_repairs: int = Field(default=2, ge=0, le=5)
+    z3_timeout_ms: int = Field(default=5000, ge=100, le=60000)
+    provider: Literal["openai", "gemini", "anthropic", "ollama", "mock"] = "gemini"
+    model_name: str | None = None
+    guardrail_config: GuardrailConfig | None = None
+
+
 class PSVEVerifyRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

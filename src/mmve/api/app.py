@@ -50,6 +50,7 @@ from mmve.api.schemas import (
     PSIRValidateResponse,
     PSVEConfirmRequest,
     PSVEConfirmResponse,
+    PSVEExtractRequest,
     PSVEVerifyRequest,
     PrivacyPreviewRequest,
     PrivacyPreviewResponse,
@@ -608,6 +609,44 @@ def create_app(
                     status_code=status.HTTP_409_CONFLICT,
                     detail="PSIR SHA-256 lock mismatch: confirmed_psir was modified after confirmation.",
                 )
+
+    @app.post("/api/v1/psve/extract", tags=["psve"])
+    def api_psve_extract(
+        req: PSVEExtractRequest,
+        request: Request,
+        principal: Principal = Depends(_require_role(Role.OPERATOR)),
+    ) -> dict[str, Any]:
+        model = _resolve_model(resolver, req.provider, req.model_name)
+        engine = ModelGenerationEngine(model, guardrail_config=req.guardrail_config)
+        try:
+            ext = engine.extract_verified_requirements(
+                req.user_requirements,
+                contract_hint=req.contract_hint,
+                language=req.language,
+                max_repairs=req.max_repairs,
+                z3_timeout_ms=req.z3_timeout_ms,
+            )
+        except GuardrailViolationError as exc:
+            _audit(request, principal, action="psve.extract", decision=exc.violation.code)
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=exc.violation.model_dump(),
+            ) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
+        _audit(
+            request,
+            principal,
+            action="psve.extract",
+            decision=ext.gate_action,
+            resource_id=str((ext.psir or {}).get("problem_id", "")),
+            details={
+                "spec_validation": ext.specification_validation,
+                "attempts_used": ext.attempts_used,
+                "total_tokens_used": ext.total_tokens_used,
+            },
+        )
+        return ext.model_dump(mode="json")
 
     @app.post("/api/v1/psve/verify", response_model=PSVEReport, tags=["psve"])
     def api_psve_verify(
