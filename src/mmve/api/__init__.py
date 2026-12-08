@@ -1,0 +1,50 @@
+"""FastAPI service layer for MMVE (optional `mmve[api]` extra)."""
+
+from mmve.api.app import app, create_app
+from mmve.api.jobs import JobManager
+from mmve.api.schemas import (
+    GenerateAndSolveRequest,
+    GenerateAndSolveResponse,
+    HealthResponse,
+    JobEvent,
+    JobKind,
+    JobListResponse,
+    JobRecord,
+    JobStatus,
+    JobSubmitResponse,
+    PSIRConfirmRequest,
+    PSIRConfirmResponse,
+    PSIRExtractRequest,
+    PSIRExtractResponse,
+    PSIRReviseRequest,
+    PSIRReviseResponse,
+    PSIRValidateRequest,
+    PSIRValidateResponse,
+    SolveRequest,
+    VerifyRequest,
+)
+
+__all__ = [
+    "GenerateAndSolveRequest",
+    "GenerateAndSolveResponse",
+    "HealthResponse",
+    "JobEvent",
+    "JobKind",
+    "JobListResponse",
+    "JobManager",
+    "JobRecord",
+    "JobStatus",
+    "JobSubmitResponse",
+    "PSIRConfirmRequest",
+    "PSIRConfirmResponse",
+    "PSIRExtractRequest",
+    "PSIRExtractResponse",
+    "PSIRReviseRequest",
+    "PSIRReviseResponse",
+    "PSIRValidateRequest",
+    "PSIRValidateResponse",
+    "SolveRequest",
+    "VerifyRequest",
+    "app",
+    "create_app",
+]

@@ -56,8 +56,8 @@ flowchart TD
 ├── pyproject.toml                         # Konfigurasi package mmve (core + LangChain/LangGraph + highspy)
 ├── PROJECT_CONTEXT.md                     # Visi, keputusan, prinsip desain, dan batas jaminan
 ├── ROADMAP.md                             # Peta jalan riset & pengembangan Fase 1–9
-├── src/mmve/                              # Fase 6, 8 & 9: MMVE core, mmve.llm, dan mmve.solver (HiGHS)
-├── tests/                                 # Suite automated tests (69 uji: fixture, mutasi, formal, LLM, solver, CLI, deklaratif)
+├── src/mmve/                              # MMVE core, mmve.llm, mmve.solver (HiGHS), mmve.api (FastAPI), CLI
+├── tests/                                 # Suite automated tests (74 uji: fixture, mutasi, formal, LLM, solver, CLI, deklaratif, API)
 ├── benchmarks/                            # Fase 7–9: Benchmark suite lintas domain, runner, & hasil terukur
 │   ├── suite.py                           # 44 kasus (LP, IP biner/umum, MILP, Epigraph, MUT-01..14, kontrol)
 │   ├── run_evaluation.py                  # Runner evaluasi MMVE Fase 7
@@ -76,7 +76,8 @@ flowchart TD
 │   ├── evaluation_report.md               # Fase 7: Laporan evaluasi empiris & analisis keterbatasan
 │   ├── llm_integration.md                 # Fase 8: Arsitektur LangChain/LangGraph & evaluasi LLM
 │   ├── compiler_and_solver.md             # Fase 9: Compiler deterministik, HiGHS, & solution verifier
-│   └── model_generation_engine.md         # Fase 10: Declarative PSIR Rule DSL & ModelGenerationEngine
+│   ├── model_generation_engine.md         # Fase 10: Declarative PSIR Rule DSL & ModelGenerationEngine
+│   └── api_service.md                     # Layanan FastAPI HTTP/SSE & job asinkron (/api/v1)
 ├── schemas/
 │   └── mir/
 │       └── 0.1.0.schema.json              # JSON Schema Draft 2020-12 untuk MIR 0.1.0
@@ -96,12 +97,12 @@ flowchart TD
 
 ---
 
-## Menjalankan MMVE, Demo CLI, Pengujian & Benchmark
+## Menjalankan MMVE, Demo CLI, FastAPI Service, Pengujian & Benchmark
 
-### 1. Demo CLI & Pemakaian Langsung
+### 1. Demo CLI & FastAPI Server
 
 ```bash
-pip install -e ".[dev]"
+pip install -e ".[dev,api]"
 
 # Demo end-to-end offline (tanpa API key): LLM fault -> MMVE repair -> HiGHS -> Solution Verifier
 mmve demo
@@ -110,6 +111,9 @@ mmve demo --scenario knapsack    # Domain baru 0-1 Knapsack (Declarative PSIR, z
 # Verifikasi atau solve profil bawaan / file sendiri
 mmve verify --profile production_fixed
 mmve solve --profile inventory_fixed
+
+# Jalankan FastAPI HTTP/SSE server (Swagger UI di /docs, lihat docs/api_service.md)
+mmve serve --host 0.0.0.0 --port 8000
 
 # Jalankan dengan provider LLM sungguhan (opsional: pip install 'mmve[gemini]' / 'mmve[openai]')
 mmve llm-solve --profile production_fixed --provider gemini
@@ -121,7 +125,7 @@ mmve llm-solve --profile production_fixed --provider gemini
 pytest -v
 ```
 
-Detail API tersedia di [docs/api_reference.md](docs/api_reference.md), integrasi LangChain/LangGraph di [docs/llm_integration.md](docs/llm_integration.md), compiler/solver HiGHS di [docs/compiler_and_solver.md](docs/compiler_and_solver.md), dan Declarative PSIR + Model Generation Engine di [docs/model_generation_engine.md](docs/model_generation_engine.md).
+Detail API library tersedia di [docs/api_reference.md](docs/api_reference.md), layanan HTTP/SSE FastAPI di [docs/api_service.md](docs/api_service.md), integrasi LangChain/LangGraph di [docs/llm_integration.md](docs/llm_integration.md), compiler/solver HiGHS di [docs/compiler_and_solver.md](docs/compiler_and_solver.md), dan Declarative PSIR + Model Generation Engine di [docs/model_generation_engine.md](docs/model_generation_engine.md).
 
 ### 3. Reproduksi Benchmark Evaluasi (Fase 7–9)
 

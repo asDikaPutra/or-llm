@@ -582,7 +582,23 @@ def build_parser() -> argparse.ArgumentParser:
     p_llm.add_argument("--json", action="store_true", help="Output structured JSON")
     p_llm.set_defaults(func=_cmd_llm_solve)
 
+    # serve
+    p_serve = sub.add_parser("serve", help="Run the MMVE FastAPI HTTP/SSE server via uvicorn")
+    p_serve.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
+    p_serve.add_argument("--port", type=int, default=8000, help="Bind port (default: 8000)")
+    p_serve.add_argument("--reload", action="store_true", help="Enable auto-reload for development")
+    p_serve.set_defaults(func=_cmd_serve)
+
     return parser
+
+
+def _cmd_serve(args: argparse.Namespace) -> int:
+    try:
+        import uvicorn
+    except ImportError as exc:
+        raise RuntimeError("Install API dependencies first: pip install 'mmve[api]'") from exc
+    uvicorn.run("mmve.api.app:app", host=args.host, port=args.port, reload=args.reload)
+    return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:

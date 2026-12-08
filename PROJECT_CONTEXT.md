@@ -20,7 +20,8 @@ Fokus saat ini adalah penelitian dan pengembangan Mathematical Model Verificatio
 - Compiler deterministik, adapter solver **HiGHS (`highspy`)**, dan *independent solution verifier* Fase 9 tersedia pada package [mmve.solver](src/mmve/solver/__init__.py) dengan dokumentasi di [docs/compiler_and_solver.md](docs/compiler_and_solver.md) serta hasil *differential testing* dan end-to-end di [benchmarks/results/phase9_solver_eval.json](benchmarks/results/phase9_solver_eval.json) (`12/12` deterministik, `575/575` *assignment* ekuivalen, `12/12` paritas `presolve` & Z3 eksak, `11/11` end-to-end, `7/7` audit *fault-injection*, `2/2` *gate-blocked*).
 - Declarative PSIR Rule Engine (`contract="declarative"`), pustaka pola MIR 0.1.0, `ModelGenerationEngine` (klarifikasi + *multi-candidate verified generation*), serta CLI `mmve` Fase 10 tersedia pada [declarative.py](src/mmve/psir/declarative.py), [model_gen_engine.py](src/mmve/llm/model_gen_engine.py), [cli.py](src/mmve/cli.py), dan [docs/model_generation_engine.md](docs/model_generation_engine.md).
 - Teknologi yang disetujui hingga Fase 10: Python 3.12, `jsonschema` (Draft 2020-12), `pydantic` v2, `z3-solver` (subproses terisolasi persisten), `langchain-core`, `langgraph`, `highspy` (HiGHS langsung), dan `pytest`.
-- Pemilihan domain produk bisnis dan layanan HTTP API (kandidat FastAPI sebagai lapisan tipis di atas skema Pydantic v2) tetap terpisah dari inti MMVE.
+- Lapisan layanan HTTP/SSE opsional berbasis **FastAPI (`mmve[api]`)** tersedia pada [mmve.api](src/mmve/api/__init__.py) ([docs/api_service.md](docs/api_service.md)) untuk frontend, integrasi sistem bisnis (`Idempotency-Key`, webhook, lock `psir_sha256`), dan eksekusi asinkron (`/api/v1/jobs/*` + SSE) sambil menjaga inti MMVE tetap terpisah dari framework web.
+- Pemilihan domain produk bisnis tetap terpisah dari inti MMVE.
 
 ## 3. Tiga pertanyaan fundamental
 ### A. Mathematical Model Anatomy
