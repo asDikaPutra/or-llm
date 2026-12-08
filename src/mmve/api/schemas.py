@@ -7,8 +7,9 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from mmve.llm.guardrails import GuardrailAudit, GuardrailConfig
 from mmve.llm.model_gen_engine import ClarificationReport, MultiCandidateGenerationResult
-from mmve.llm.schemas import DraftPSIRProposal
+from mmve.llm.schemas import BrainstormProposal, DraftPSIRProposal
 from mmve.solver.schemas import EndToEndSolveResult, SolutionTolerances, SolverOptions
 
 
@@ -23,6 +24,29 @@ class HealthResponse(BaseModel):
     solver_version: str = ""
     supported_contracts: list[str] = Field(default_factory=list)
     modeling_patterns: list[str] = Field(default_factory=list)
+
+
+class GuardrailCheckRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str
+    config: GuardrailConfig | None = None
+
+
+class BrainstormRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    user_input: str = Field(..., min_length=1)
+    provider: Literal["openai", "gemini", "anthropic", "ollama", "mock"] = "gemini"
+    model_name: str | None = None
+    guardrail_config: GuardrailConfig | None = None
+
+
+class BrainstormResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    proposal: BrainstormProposal
+    guardrail_audit: GuardrailAudit
 
 
 class PSIRValidateRequest(BaseModel):
@@ -49,6 +73,7 @@ class PSIRExtractRequest(BaseModel):
     contract_hint: str = "declarative"
     provider: Literal["openai", "gemini", "anthropic", "ollama", "mock"] = "gemini"
     model_name: str | None = None
+    guardrail_config: GuardrailConfig | None = None
 
 
 class PSIRExtractResponse(BaseModel):
@@ -135,6 +160,7 @@ class GenerateAndSolveRequest(BaseModel):
     solve_after_verify: bool = True
     solver_options: SolverOptions = Field(default_factory=SolverOptions)
     solution_tolerances: SolutionTolerances = Field(default_factory=SolutionTolerances)
+    guardrail_config: GuardrailConfig | None = None
     webhook_url: str | None = None
     idempotency_key: str | None = None
 

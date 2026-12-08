@@ -23,8 +23,11 @@ import highspy
 
 from mmve.api.jobs import JobManager, WebhookSender
 from mmve.api.schemas import (
+    BrainstormRequest,
+    BrainstormResponse,
     GenerateAndSolveRequest,
     GenerateAndSolveResponse,
+    GuardrailCheckRequest,
     HealthResponse,
     JobKind,
     JobListResponse,
@@ -46,7 +49,11 @@ from mmve.cli import _load_chat_model
 from mmve.engine import verify_candidate
 from mmve.llm import (
     PATTERN_LIBRARY,
+    GuardrailAudit,
+    GuardrailConfig,
+    GuardrailViolationError,
     ModelGenerationEngine,
+    check_input_guardrails,
     revise_psir_requirement,
 )
 from mmve.psir.loader import validate_psir
@@ -115,8 +122,8 @@ def create_app(
         version="1.0.0",
         description=(
             "Verification-first Operations Research & LLM API: PSIR lifecycle, "
-            "8-stage formal MMVE gate, LangChain/LangGraph Model Generation Engine, "
-            "deterministic HiGHS solver, independent solution verification, and async jobs."
+            "LLM guardrails & brainstorming, 8-stage formal MMVE gate, LangChain/LangGraph "
+            "Model Generation Engine, deterministic HiGHS solver, independent solution verification, and async jobs."
         ),
         lifespan=lifespan,
     )
@@ -132,7 +139,7 @@ def create_app(
     )
 
     # -----------------------------------------------------------------------
-    # Health & Service Metadata
+    # Health, Service Metadata & Guardrails Pre-Check
     # -----------------------------------------------------------------------
 
     @app.get("/health", response_model=HealthResponse, tags=["system"])
@@ -146,9 +153,28 @@ def create_app(
             modeling_patterns=[p.pattern_id for p in PATTERN_LIBRARY],
         )
 
+    @app.post("/api/v1/guardrails/check", response_model=GuardrailAudit, tags=["guardrails"])
+    def api_check_guardrails(req: GuardrailCheckRequest) -> GuardrailAudit:
+        return check_input_guardrails(req.text, config=req.config)
+
     # -----------------------------------------------------------------------
-    # PSIR Lifecycle (Extract -> Validate/Clarify -> Confirm -> Revise)
+    # PSIR Lifecycle (Brainstorm -> Extract -> Validate/Clarify -> Confirm -> Revise)
     # -----------------------------------------------------------------------
+
+    @app.post("/api/v1/psir/brainstorm", response_model=BrainstormResponse, tags=["psir"])
+    def api_brainstorm_psir(req: BrainstormRequest) -> BrainstormResponse:
+        model = _resolve_model(resolver, req.provider, req.model_name)
+        engine = ModelGenerationEngine(model, guardrail_config=req.guardrail_config)
+        try:
+            proposal, audit = engine.brainstorm_problem(req.user_input)
+        except GuardrailViolationError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=exc.violation.model_dump(),
+            ) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
+        return BrainstormResponse(proposal=proposal, guardrail_audit=audit)
 
     @app.post("/api/v1/psir/validate", response_model=PSIRValidateResponse, tags=["psir"])
     def api_validate_psir(req: PSIRValidateRequest) -> PSIRValidateResponse:
@@ -166,12 +192,17 @@ def create_app(
     @app.post("/api/v1/psir/extract", response_model=PSIRExtractResponse, tags=["psir"])
     def api_extract_psir(req: PSIRExtractRequest) -> PSIRExtractResponse:
         model = _resolve_model(resolver, req.provider, req.model_name)
-        engine = ModelGenerationEngine(model)
+        engine = ModelGenerationEngine(model, guardrail_config=req.guardrail_config)
         try:
             proposal = engine.extract_requirements(
                 req.user_requirements,
                 contract_hint=req.contract_hint,
             )
+        except GuardrailViolationError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=exc.violation.model_dump(),
+            ) from exc
         except Exception as exc:
             raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
         clar = engine.inspect_clarifications(proposal.psir)
@@ -269,7 +300,7 @@ def create_app(
 
     def _exec_generate_and_solve(req: GenerateAndSolveRequest, model: Any) -> GenerateAndSolveResponse:
         scale = _parse_scale_or_422(req.objective_unit_scale)
-        engine = ModelGenerationEngine(model)
+        engine = ModelGenerationEngine(model, guardrail_config=req.guardrail_config or GuardrailConfig())
         if req.solve_after_verify:
             gen_res, e2e = engine.generate_verify_and_solve(
                 req.confirmed_psir,

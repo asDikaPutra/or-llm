@@ -37,6 +37,23 @@ class DraftPSIRProposal(BaseModel):
     psir: dict[str, Any]
     open_questions: list[dict[str, Any]] = Field(default_factory=list)
     unconfirmed_assumptions: list[dict[str, Any]] = Field(default_factory=list)
+    ungrounded_numbers: list[dict[str, Any]] = Field(default_factory=list)
+    guardrail_warnings: list[str] = Field(default_factory=list)
+    detected_intent: str = "OPTIMIZATION_PROBLEM"
+
+
+class BrainstormProposal(BaseModel):
+    """Structured problem-framing output for OR problem brainstorming mode."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    problem_framing: str
+    recommended_model_class: Literal["LP", "IP", "MILP", "NEEDS_REFORMULATION"] = "MILP"
+    candidate_decisions: list[str] = Field(default_factory=list)
+    candidate_objectives: list[str] = Field(default_factory=list)
+    candidate_constraints: list[str] = Field(default_factory=list)
+    clarifying_questions: list[str] = Field(default_factory=list)
+    scope_notes: str = ""
 
 
 class RepairFeedback(BaseModel):
@@ -68,6 +85,7 @@ class AttemptRecord(BaseModel):
     parse_error: str | None = None
     repair_feedback: RepairFeedback | None = None
     elapsed_ms: float = 0.0
+    tokens_used: int = 0
 
 
 class PipelineResult(BaseModel):
@@ -80,6 +98,7 @@ class PipelineResult(BaseModel):
     psir_revision: int | None = None
     attempts_used: int
     max_repairs: int
+    total_tokens_used: int = 0
     verified_mir: dict[str, Any] | None = None
     verified_mapping: list[dict[str, Any]] | None = None
     final_report: VerificationReport | None = None

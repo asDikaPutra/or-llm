@@ -49,6 +49,9 @@ class MMVEGraphState(TypedDict, total=False):
     status: PipelineOutcomeStatus
     clarification_questions: list[dict[str, Any]]
     human_review_reason: str
+    seen_mir_hashes: list[str]
+    total_tokens_used: int
+    last_attempt_tokens: int
 
 
 def build_mmve_langgraph(
@@ -62,6 +65,7 @@ def build_mmve_langgraph(
     backend: SMTBackend | None = None,
     budgets: FormalBudgets | None = None,
     checkpointer: Any | None = None,
+    guardrail_config: Any | None = None,
 ):
     """Build and compile the LangGraph StateGraph for MMVE-gated MIR generation & bounded repair.
 
@@ -71,8 +75,8 @@ def build_mmve_langgraph(
           └─ confirmed   -> generate_or_repair -> verify_with_mmve
                                  ▲                    ├─ PASSED_FORMALLY_VERIFIED -> finalize_verified -> END
                                  │                    ├─ INCONCLUSIVE             -> escalate_human_review -> END
-                                 └─ prepare_repair ◄──┼─ FAILED & attempt <= max_repairs
-                                                      └─ FAILED & attempt > max_repairs -> escalate_human_review -> END
+                                 └─ prepare_repair ◄──┼─ FAILED & attempt <= max_repairs (and within guardrail budgets)
+                                                      └─ FAILED & exhausted/stuck/budget -> escalate_human_review -> END
     """
 
     def validate_psir_lock(state: MMVEGraphState) -> dict[str, Any]:
@@ -128,18 +132,26 @@ def build_mmve_langgraph(
 
     def generate_or_repair(state: MMVEGraphState) -> dict[str, Any]:
         next_attempt = int(state.get("attempt", 0)) + 1
+        token_counter: list[int] = []
         bundle, err = generate_candidate_bundle(
             chat_model,
             state["psir"],
             feedback=state.get("repair_feedback"),
             previous_mir=state.get("candidate_mir"),
+            guardrail_config=guardrail_config,
+            token_counter=token_counter,
         )
+        used = sum(token_counter)
+        total_tokens = int(state.get("total_tokens_used", 0)) + used
+
         if bundle is None:
             return {
                 "attempt": next_attempt,
                 "candidate_mir": None,
                 "decision_mapping": None,
                 "parse_error": err,
+                "last_attempt_tokens": used,
+                "total_tokens_used": total_tokens,
             }
         return {
             "attempt": next_attempt,
@@ -148,12 +160,17 @@ def build_mmve_langgraph(
             "objective_regime": bundle.objective_regime,
             "objective_unit_scale": bundle.objective_unit_scale,
             "parse_error": None,
+            "last_attempt_tokens": used,
+            "total_tokens_used": total_tokens,
         }
 
     def verify_with_mmve(state: MMVEGraphState) -> dict[str, Any]:
         t0 = time.perf_counter()
         attempt = int(state["attempt"])
         history = list(state.get("history", []))
+        seen_hashes = list(state.get("seen_mir_hashes", []))
+        attempt_tokens = int(state.get("last_attempt_tokens", 0))
+        total_tokens = int(state.get("total_tokens_used", 0))
 
         # Integrity guard: ensure locked PSIR was never mutated across iterations
         if sha256_canonical_json(state["psir"]) != state["psir_sha256_lock"]:
@@ -184,13 +201,24 @@ def build_mmve_langgraph(
                     parse_error=err_msg,
                     repair_feedback=fb,
                     elapsed_ms=elapsed_ms,
+                    tokens_used=attempt_tokens,
                 )
             )
-            return {
+            out: dict[str, Any] = {
                 "last_report": None,
                 "repair_feedback": fb,
                 "history": history,
             }
+            if (
+                guardrail_config is not None
+                and guardrail_config.max_total_tokens is not None
+                and total_tokens > guardrail_config.max_total_tokens
+            ):
+                out["status"] = PipelineOutcomeStatus.NEEDS_HUMAN_REVIEW
+                out["human_review_reason"] = (
+                    f"LLM token budget guardrail exceeded ({total_tokens} > {guardrail_config.max_total_tokens})."
+                )
+            return out
 
         try:
             kappa = parse_rational(state.get("objective_unit_scale", "1"))
@@ -218,24 +246,51 @@ def build_mmve_langgraph(
         failed = [r.rule_id for r in report.rules if r.status == RuleStatus.FAILED]
         inconc = [r.rule_id for r in report.rules if r.status == RuleStatus.INCONCLUSIVE]
         fb = build_repair_feedback(report, attempt=attempt) if report.gate.decision == GateDecision.FAILED else None
+        mir_hash = report.artifacts.mir.sha256
 
         history.append(
             AttemptRecord(
                 attempt=attempt,
-                mir_sha256=report.artifacts.mir.sha256,
+                mir_sha256=mir_hash,
                 gate_decision=report.gate.decision,
                 evidence_level=report.gate.evidence_level,
                 failed_rules=failed,
                 inconclusive_rules=inconc,
                 repair_feedback=fb,
                 elapsed_ms=elapsed_ms,
+                tokens_used=attempt_tokens,
             )
         )
-        return {
+
+        # Guardrail checks after FAILED verification: duplicate-MIR early-stop & token budget cap
+        is_duplicate = mir_hash is not None and mir_hash in seen_hashes
+        if mir_hash is not None:
+            seen_hashes.append(mir_hash)
+
+        update: dict[str, Any] = {
             "last_report": report,
             "repair_feedback": fb,
             "history": history,
+            "seen_mir_hashes": seen_hashes,
         }
+
+        if report.gate.decision == GateDecision.FAILED and guardrail_config is not None:
+            if guardrail_config.stop_on_duplicate_mir and is_duplicate:
+                update["status"] = PipelineOutcomeStatus.NEEDS_HUMAN_REVIEW
+                update["human_review_reason"] = (
+                    f"Duplicate MIR candidate ({mir_hash[:12]}...) repeated during repair loop "
+                    "(early-stopped by guardrail to prevent infinite/stuck retries)."
+                )
+            elif (
+                guardrail_config.max_total_tokens is not None
+                and total_tokens > guardrail_config.max_total_tokens
+            ):
+                update["status"] = PipelineOutcomeStatus.NEEDS_HUMAN_REVIEW
+                update["human_review_reason"] = (
+                    f"LLM token budget guardrail exceeded ({total_tokens} > {guardrail_config.max_total_tokens})."
+                )
+
+        return update
 
     def route_after_verify(state: MMVEGraphState) -> str:
         if state.get("status") == PipelineOutcomeStatus.NEEDS_HUMAN_REVIEW:
@@ -325,6 +380,7 @@ def run_llm_verification_pipeline(
     backend: SMTBackend | None = None,
     budgets: FormalBudgets | None = None,
     thread_id: str | None = None,
+    guardrail_config: Any | None = None,
 ) -> PipelineResult:
     """Execute the LangGraph MMVE verification & bounded repair pipeline end-to-end."""
     checkpointer = MemorySaver() if thread_id else None
@@ -338,6 +394,7 @@ def run_llm_verification_pipeline(
         backend=backend,
         budgets=budgets,
         checkpointer=checkpointer,
+        guardrail_config=guardrail_config,
     )
     initial_state: MMVEGraphState = {
         "psir": psir,
@@ -354,6 +411,9 @@ def run_llm_verification_pipeline(
         "history": [],
         "clarification_questions": [],
         "human_review_reason": "",
+        "seen_mir_hashes": [],
+        "total_tokens_used": 0,
+        "last_attempt_tokens": 0,
     }
     config = {"configurable": {"thread_id": thread_id}} if thread_id else None
     final_state: MMVEGraphState = graph.invoke(initial_state, config=config)
@@ -366,6 +426,7 @@ def run_llm_verification_pipeline(
         psir_revision=psir.get("revision") if isinstance(psir, dict) else None,
         attempts_used=int(final_state.get("attempt", 0)),
         max_repairs=max_repairs,
+        total_tokens_used=int(final_state.get("total_tokens_used", 0)),
         verified_mir=final_state.get("candidate_mir") if verified else None,
         verified_mapping=final_state.get("decision_mapping") if verified else None,
         final_report=final_state.get("last_report"),

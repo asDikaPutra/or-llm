@@ -25,7 +25,9 @@ uvicorn mmve.api.app:app --host 0.0.0.0 --port 8000 --reload
 | Method & Path | Fungsi |
 |---|---|
 | `GET /health`, `GET /api/v1/meta` | Status layanan, versi HiGHS, daftar kontrak PSIR (`production`, `shift_assignment`, `inventory`, `declarative`), dan daftar pola MIR. |
-| `POST /api/v1/psir/extract` | Ekstraksi kebutuhan teks bebas -> *draft PSIR* (`status="draft"`) + daftar klarifikasi tertunda. |
+| `POST /api/v1/guardrails/check` | Pre-check guardrail deterministik (klasifikasi `OPTIMIZATION_PROBLEM` / `PROBLEM_BRAINSTORMING` / `OUT_OF_SCOPE_MATH` / `OFF_TOPIC`, sensor PII, blokir secret & *prompt injection*). |
+| `POST /api/v1/psir/brainstorm` | Brainstorming perumusan masalah OR/bisnis (keputusan, objektif, kendala, pertanyaan klarifikasi); menolak topik non-optimasi dengan `400`. |
+| `POST /api/v1/psir/extract` | Ekstraksi kebutuhan teks bebas -> *draft PSIR* (`status="draft"`) + audit *numeric grounding* + daftar klarifikasi tertunda (dilindungi guardrail input). |
 | `POST /api/v1/psir/validate` | Validasi `PRE-01..03` (termasuk linearitas DSL deklaratif) + ringkasan `open_questions` & `assumptions`. |
 | `POST /api/v1/psir/confirm` | Menerapkan jawaban klarifikasi & konfirmasi asumsi -> mengembalikan `confirmed_psir` + `psir_sha256` lock. |
 | `POST /api/v1/psir/revise` | Merevisi kebutuhan/data PSIR, menaikkan `revision`, dan mereset `baseline.status` kembali ke `"draft"`. |

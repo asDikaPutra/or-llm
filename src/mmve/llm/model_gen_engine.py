@@ -18,10 +18,20 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from mmve.formal.backend import SMTBackend
 from mmve.formal.verifier import FormalBudgets
-from mmve.llm.extractor import confirm_psir, extract_draft_psir
+from mmve.llm.extractor import (
+    brainstorm_optimization_problem,
+    confirm_psir,
+    extract_draft_psir,
+)
 from mmve.llm.graph import run_llm_verification_pipeline
+from mmve.llm.guardrails import GuardrailAudit, GuardrailConfig
 from mmve.llm.patterns import select_relevant_patterns
-from mmve.llm.schemas import DraftPSIRProposal, PipelineOutcomeStatus, PipelineResult
+from mmve.llm.schemas import (
+    BrainstormProposal,
+    DraftPSIRProposal,
+    PipelineOutcomeStatus,
+    PipelineResult,
+)
 from mmve.solver.pipeline import solve_verified_llm_result
 from mmve.solver.schemas import EndToEndSolveResult, SolutionTolerances, SolverOptions
 
@@ -60,10 +70,20 @@ class ModelGenerationEngine:
         *,
         backend: SMTBackend | None = None,
         budgets: FormalBudgets | None = None,
+        guardrail_config: GuardrailConfig | None = None,
     ) -> None:
         self.chat_model = chat_model
         self.backend = backend
         self.budgets = budgets
+        self.guardrail_config = guardrail_config
+
+    def brainstorm_problem(self, user_input: str) -> tuple[BrainstormProposal, GuardrailAudit]:
+        """Brainstorm and frame an OR/business optimization problem (rejects off-topic/secrets/injection)."""
+        return brainstorm_optimization_problem(
+            self.chat_model,
+            user_input,
+            guardrail_config=self.guardrail_config,
+        )
 
     def extract_requirements(
         self,
@@ -76,6 +96,7 @@ class ModelGenerationEngine:
             self.chat_model,
             user_requirements,
             contract_hint=contract_hint,
+            guardrail_config=self.guardrail_config,
         )
 
     @staticmethod
@@ -150,6 +171,7 @@ class ModelGenerationEngine:
                 property_samples=property_samples,
                 backend=self.backend,
                 budgets=self.budgets,
+                guardrail_config=self.guardrail_config,
             )
             all_results.append(res)
 

@@ -1,8 +1,25 @@
 """Phase 8 LangChain + LangGraph LLM orchestration layer for MMVE."""
 
-from mmve.llm.extractor import confirm_psir, extract_draft_psir, revise_psir_requirement
+from mmve.llm.extractor import (
+    brainstorm_optimization_problem,
+    confirm_psir,
+    extract_draft_psir,
+    revise_psir_requirement,
+)
 from mmve.llm.generator import build_repair_feedback, generate_candidate_bundle
 from mmve.llm.graph import MMVEGraphState, build_mmve_langgraph, run_llm_verification_pipeline
+from mmve.llm.guardrails import (
+    GuardrailAudit,
+    GuardrailConfig,
+    GuardrailViolation,
+    GuardrailViolationError,
+    InputIntent,
+    audit_psir_numeric_grounding,
+    check_input_guardrails,
+    check_output_size_guardrail,
+    classify_or_intent,
+    enforce_input_guardrails,
+)
 from mmve.llm.mock_models import ScriptedChatModel
 from mmve.llm.model_gen_engine import (
     ClarificationReport,
@@ -15,9 +32,10 @@ from mmve.llm.patterns import (
     format_patterns_for_prompt,
     select_relevant_patterns,
 )
-from mmve.llm.prompts import EXTRACTION_PROMPT, GENERATION_PROMPT, REPAIR_PROMPT
+from mmve.llm.prompts import BRAINSTORM_PROMPT, EXTRACTION_PROMPT, GENERATION_PROMPT, REPAIR_PROMPT
 from mmve.llm.schemas import (
     AttemptRecord,
+    BrainstormProposal,
     CandidateBundle,
     DraftPSIRProposal,
     PipelineOutcomeStatus,
@@ -27,11 +45,18 @@ from mmve.llm.schemas import (
 
 __all__ = [
     "AttemptRecord",
+    "BRAINSTORM_PROMPT",
+    "BrainstormProposal",
     "CandidateBundle",
     "ClarificationReport",
     "DraftPSIRProposal",
     "EXTRACTION_PROMPT",
     "GENERATION_PROMPT",
+    "GuardrailAudit",
+    "GuardrailConfig",
+    "GuardrailViolation",
+    "GuardrailViolationError",
+    "InputIntent",
     "MMVEGraphState",
     "ModelGenerationEngine",
     "ModelingPattern",
@@ -42,9 +67,15 @@ __all__ = [
     "REPAIR_PROMPT",
     "RepairFeedback",
     "ScriptedChatModel",
+    "audit_psir_numeric_grounding",
+    "brainstorm_optimization_problem",
     "build_mmve_langgraph",
     "build_repair_feedback",
+    "check_input_guardrails",
+    "check_output_size_guardrail",
+    "classify_or_intent",
     "confirm_psir",
+    "enforce_input_guardrails",
     "extract_draft_psir",
     "format_patterns_for_prompt",
     "generate_candidate_bundle",

@@ -96,13 +96,20 @@ def generate_candidate_bundle(
     feedback: RepairFeedback | None = None,
     previous_mir: dict[str, Any] | None = None,
     strategy_hint: str = "",
+    guardrail_config: Any | None = None,
+    token_counter: list[int] | None = None,
 ) -> tuple[CandidateBundle | None, str | None]:
     """Invoke a LangChain BaseChatModel to generate or repair a structured MIR CandidateBundle.
 
-    Automatically injects relevant verified MIR 0.1.0 modeling patterns on initial generation.
-    Strictly parses JSON without duplicate keys and validates against CandidateBundle.
-    Never executes arbitrary code emitted by the LLM.
+    Automatically injects relevant verified MIR 0.1.0 modeling patterns on initial generation,
+    enforces output byte-size guardrails, records token usage, and validates strictly against
+    CandidateBundle. Never executes arbitrary code emitted by the LLM.
     """
+    from mmve.llm.guardrails import (
+        GuardrailViolationError,
+        check_output_size_guardrail,
+        extract_token_usage,
+    )
     from mmve.llm.patterns import format_patterns_for_prompt, select_relevant_patterns
 
     psir_json = json.dumps(psir, indent=2, sort_keys=True)
@@ -127,7 +134,16 @@ def generate_candidate_bundle(
             }
         )
 
-    raw_text = extract_json_text(message_content_to_str(response.content))
+    if token_counter is not None:
+        token_counter.append(extract_token_usage(response))
+
+    raw_content = message_content_to_str(response.content)
+    try:
+        check_output_size_guardrail(raw_content, config=guardrail_config)
+    except GuardrailViolationError as exc:
+        return None, str(exc)
+
+    raw_text = extract_json_text(raw_content)
     try:
         parsed = loads_strict_json(raw_text)
     except (DuplicateKeyError, StrictJSONError) as exc:

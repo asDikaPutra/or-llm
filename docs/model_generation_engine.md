@@ -38,6 +38,13 @@ Teruji di [`tests/test_declarative_and_model_gen.py`](../tests/test_declarative_
 - **Fail-safe Nonlinear Control:** ekspresi `decision * decision` ditolak di `PRE-03` (`DECL_NONLINEAR`) -> gate `INCONCLUSIVE`.
 - **Multi-Candidate `ModelGenerationEngine`:** ekstraksi draf -> deteksi & resolusi `open_questions` + `assumptions` -> seleksi pola otomatis `IP-KNAPSACK-SELECTION` -> Kandidat #1 gagal repair, Kandidat #2 lulus MMVE Gate -> HiGHS optimal `90` terverifikasi.
 
-## 4. Kapan Perlu Mengembangkan API (mis. FastAPI)?
+## 4. Enterprise LLM Guardrails ([`src/mmve/llm/guardrails.py`](../src/mmve/llm/guardrails.py))
+
+Seluruh alur ekstraksi, brainstorming, dan *repair loop* LLM dilindungi guardrail deterministik berlapis:
+- **OR Topic & Scope Gate (`classify_or_intent`):** hanya mengizinkan `OPTIMIZATION_PROBLEM` (LP/IP/MILP) dan `PROBLEM_BRAINSTORMING` (brainstorming perumusan masalah OR/operasional). Menolak *off-topic* (termasuk brainstorming non-OR seperti resep/novel/konten) dengan `GUARDRAIL_OFF_TOPIC` serta kelas matematika di luar cakupan (nonlinear/stokastik/simulasi) dengan `GUARDRAIL_OUT_OF_SCOPE_MATH`.
+- **Keamanan Input:** memblokir kebocoran API key/token/private key (`GUARDRAIL_SECRET_DETECTED`) dan *prompt injection* (`GUARDRAIL_PROMPT_INJECTION`) sebelum memanggil LLM; menyensor PII (email, telepon, NIK 16 digit, kartu) secara otomatis; membungkus input dengan tag `<untrusted_user_requirements>`.
+- **Anti-Halusinasi & Kontrol Biaya:** audit *numeric grounding* (`audit_psir_numeric_grounding`) untuk menandai angka yang tidak berasal dari teks user, batas ukuran input/output, *duplicate-MIR early-stop* saat repair terjebak, serta batas token `max_total_tokens`.
+
+## 5. Kapan Perlu Mengembangkan API (mis. FastAPI)?
 
 Seluruh kontrak MMVE (`VerificationReport`, `PipelineResult`, `EndToEndSolveResult`, `MultiCandidateGenerationResult`, `ClarificationReport`) sudah berbentuk **Pydantic v2** sehingga siap dibungkus sebagai **thin HTTP service layer** menggunakan **FastAPI** kapan pun dibutuhkan (mis. untuk frontend web, integrasi ERP/WMS, atau antrean *background job* penyelesaian MILP besar). Inti `mmve` tetap dipisahkan dari framework web agar pengujian matematis, CLI, dan library Python tetap ringan dan deterministik.
