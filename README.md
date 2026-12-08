@@ -96,10 +96,15 @@ flowchart TD
 │   ├── timeout_unsupported_report.md      # Laporan Tahap 8: SMT Timeout, Resource Limits & Unsupported Theory (T01–T15)
 │   ├── scalability_report.md              # Laporan Tahap 12: Scalability & Latency Profiling (S01–S12)
 │   ├── live_llm_stress_report.md          # Laporan End-to-End Live LLM Stress Test (L01–L06, Google AI Studio)
-│   └── psve_foundation.md                 # PSVE Fase 1: Anatomy, Traceability, Correctness, 10 Modul & Gate 3-Dimensi
+│   ├── psve_foundation.md                 # PSVE Fase 1: Anatomy, Traceability, Correctness, 10 Modul & Gate 3-Dimensi
+│   ├── psve_traceability_metamodel.md     # PSVE Fase 2: Requirement Traceability Metamodel (0.1.0)
+│   ├── psve_rule_catalog.md               # PSVE Fase 3: Verification Rule Catalog (PSV-01..PSV-10 & MUS)
+│   └── psve_gate_specification.md         # PSVE Fase 4: PSVE Gate 3-Dimensi & Matriks P01–P20
 ├── schemas/
-│   └── mir/
-│       └── 0.1.0.schema.json              # JSON Schema Draft 2020-12 untuk MIR 0.1.0
+│   ├── mir/
+│   │   └── 0.1.0.schema.json              # JSON Schema Draft 2020-12 untuk MIR 0.1.0
+│   └── psve/
+│       └── 0.1.0.schema.json              # JSON Schema Draft 2020-12 untuk PSVE Traceability Bundle 0.1.0
 └── fixtures/
     ├── mir/
     │   ├── expectations.json              # Manifest hasil validasi 13 fixture MIR
