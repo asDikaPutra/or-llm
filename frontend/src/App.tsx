@@ -1,22 +1,11 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { GovernanceView } from './components/GovernanceView';
 import { PrivacyProxyView } from './components/PrivacyProxyView';
 import { PsveStudioView } from './components/PsveStudioView';
 import { TopBar } from './components/TopBar';
 import { WorkbenchView } from './components/WorkbenchView';
 import {
-  DEMO_AUDIT_LOGS,
-  DEMO_JOBS,
-  DEMO_REVISIONS,
-  DEMO_SCENARIOS,
-  buildOfflineConfirmedHandoff,
-  buildOfflinePrivacyPreview,
-  matchDemoScenarioForPrompt,
-  runOfflineBrainstorm,
-  runOfflineGuardrailCheck,
-  type DemoScenarioPreset,
-} from './data/demoScenarios';
-import {
+  ApiError,
   apiBrainstorm,
   apiFetchAuditLogs,
   apiFetchHistory,
@@ -31,10 +20,10 @@ import {
 import type {
   AuditLogRecord,
   ChatMessage,
-  ConnectionMode,
   GenerateAndSolveResponse,
   HealthResponse,
   JobRecord,
+  LLMProvider,
   PSIRRevisionRecord,
   PSVEConfirmedHandoff,
   PSVEDraftExtractionResult,
@@ -53,9 +42,15 @@ function makeWelcomeMessages(): ChatMessage[] {
       timestamp: new Date().toISOString(),
       mode: 'system',
       text:
-        'Selamat datang di OR-LLM Verification Workbench. Tulis masalah optimasi Anda (LP, IP, atau MILP) di bawah — pilih "Ekstrak & PSVE" untuk langsung memverifikasi spesifikasi dengan PSV-01..10, "Brainstorm OR" untuk memetakan keputusan & kendala terlebih dahulu, atau "Revisi PSIR" untuk memperbarui aturan aktif.',
+        'Tulis kebutuhan masalah optimasi Anda (LP, IP, atau MILP) di bawah. Gunakan mode "Ekstrak & PSVE" untuk verifikasi spesifikasi PSV-01..PSV-10, "Brainstorm OR" untuk memetakan keputusan & kendala terlebih dahulu, atau "Revisi PSIR" untuk memperbarui aturan aktif.',
     },
   ];
+}
+
+function makeMessageId(): string {
+  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `msg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 export function App() {
@@ -63,32 +58,27 @@ export function App() {
   const [activeStep, setActiveStep] = useState<1 | 2 | 3 | 4>(1);
   const [promptMode, setPromptMode] = useState<PromptMode>('extract');
   const [messages, setMessages] = useState<ChatMessage[]>(() => makeWelcomeMessages());
-  const [mode, setMode] = useState<ConnectionMode>('demo');
   const [apiBaseUrl, setApiBaseUrl] = useState<string>('');
   const [apiKey, setApiKey] = useState<string>('');
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
 
-  const [selectedPresetId, setSelectedPresetId] = useState<DemoScenarioPreset['id']>('PE01');
-  const initialPreset = DEMO_SCENARIOS[0];
-  const [requirementsText, setRequirementsText] = useState<string>(initialPreset.userRequirements);
-  const [provider, setProvider] = useState<'gemini' | 'openai' | 'anthropic' | 'ollama' | 'mock'>('gemini');
+  const [requirementsText, setRequirementsText] = useState<string>('');
+  const [provider, setProvider] = useState<LLMProvider>('gemini');
   const [modelName, setModelName] = useState<string>('gemini-3.5-flash-lite');
   const [privacyEnabled, setPrivacyEnabled] = useState<boolean>(true);
 
-  const [extraction, setExtraction] = useState<PSVEDraftExtractionResult | null>(initialPreset.extraction);
-  const [psir, setPsir] = useState<Record<string, unknown> | null>(initialPreset.extraction.psir);
-  const [traceBundle, setTraceBundle] = useState<TraceBundle | null>(initialPreset.extraction.trace_bundle);
-  const [psveReport, setPsveReport] = useState<PSVEReport | null>(initialPreset.extraction.psve_report);
+  const [extraction, setExtraction] = useState<PSVEDraftExtractionResult | null>(null);
+  const [psir, setPsir] = useState<Record<string, unknown> | null>(null);
+  const [traceBundle, setTraceBundle] = useState<TraceBundle | null>(null);
+  const [psveReport, setPsveReport] = useState<PSVEReport | null>(null);
   const [handoff, setHandoff] = useState<PSVEConfirmedHandoff | null>(null);
   const [solveResponse, setSolveResponse] = useState<GenerateAndSolveResponse | null>(null);
 
-  const [privacyPreview, setPrivacyPreview] = useState<PrivacyPreviewResponse | null>(() =>
-    initialPreset.extraction.psir ? buildOfflinePrivacyPreview(initialPreset.extraction.psir) : null,
-  );
-  const [revisions, setRevisions] = useState<PSIRRevisionRecord[]>(DEMO_REVISIONS);
-  const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>(DEMO_AUDIT_LOGS);
-  const [jobs, setJobs] = useState<JobRecord[]>(DEMO_JOBS);
+  const [privacyPreview, setPrivacyPreview] = useState<PrivacyPreviewResponse | null>(null);
+  const [revisions, setRevisions] = useState<PSIRRevisionRecord[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
+  const [jobs, setJobs] = useState<JobRecord[]>([]);
 
   const [busyStage, setBusyStage] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
@@ -100,45 +90,55 @@ export function App() {
       ...prev,
       {
         ...msg,
-        id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        id: makeMessageId(),
         timestamp: new Date().toISOString(),
       },
     ]);
   };
 
   const handleCheckHealth = useCallback(async () => {
-    setHealthError(null);
     try {
       const h = await checkApiHealth(apiConfig);
       setHealth(h);
+      setHealthError(null);
     } catch (err) {
       setHealth(null);
       setHealthError(err instanceof Error ? err.message : String(err));
     }
   }, [apiConfig]);
 
-  const handleSelectPreset = (id: DemoScenarioPreset['id']) => {
-    const preset = DEMO_SCENARIOS.find((p) => p.id === id) ?? DEMO_SCENARIOS[0];
-    setSelectedPresetId(preset.id);
-    setRequirementsText(preset.userRequirements);
-    setExtraction(preset.extraction);
-    setPsir(preset.extraction.psir);
-    setTraceBundle(preset.extraction.trace_bundle);
-    setPsveReport(preset.extraction.psve_report);
+  useEffect(() => {
+    const controller = new AbortController();
+    checkApiHealth(apiConfig, controller.signal)
+      .then((h) => {
+        setHealth(h);
+        setHealthError(null);
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        setHealth(null);
+        setHealthError(err instanceof Error ? err.message : String(err));
+      });
+    return () => controller.abort();
+  }, [apiConfig]);
+
+  const handleResetSession = () => {
+    setMessages(makeWelcomeMessages());
+    setRequirementsText('');
+    setExtraction(null);
+    setPsir(null);
+    setTraceBundle(null);
+    setPsveReport(null);
     setHandoff(null);
     setSolveResponse(null);
+    setPrivacyPreview(null);
     setErrorBanner(null);
-    if (preset.extraction.psir) {
-      setPrivacyPreview(buildOfflinePrivacyPreview(preset.extraction.psir));
-    }
+    setPromptMode('extract');
+    setActiveStep(1);
   };
 
   const handleRefreshPrivacy = useCallback(async () => {
     if (!psir) return;
-    if (mode === 'demo') {
-      setPrivacyPreview(buildOfflinePrivacyPreview(psir));
-      return;
-    }
     setBusyStage('privacy');
     setErrorBanner(null);
     try {
@@ -149,15 +149,9 @@ export function App() {
     } finally {
       setBusyStage(null);
     }
-  }, [mode, apiConfig, psir]);
+  }, [apiConfig, psir]);
 
   const handleRefreshGovernance = useCallback(async () => {
-    if (mode === 'demo') {
-      setRevisions(DEMO_REVISIONS);
-      setAuditLogs(DEMO_AUDIT_LOGS);
-      setJobs(DEMO_JOBS);
-      return;
-    }
     setBusyStage('governance');
     setErrorBanner(null);
     try {
@@ -174,7 +168,7 @@ export function App() {
     } finally {
       setBusyStage(null);
     }
-  }, [mode, apiConfig]);
+  }, [apiConfig]);
 
   const handleSubmitPrompt = async (
     text: string,
@@ -188,27 +182,6 @@ export function App() {
 
     // Mode 1: Brainstorm OR
     if (activeMode === 'brainstorm') {
-      if (mode === 'demo') {
-        const guard = runOfflineGuardrailCheck(text);
-        if (!guard.allowed) {
-          appendMessage({
-            role: 'assistant',
-            mode: 'brainstorm',
-            text: 'Permintaan diblokir oleh Pre-LLM Input Guardrail (0 token terpakai).',
-            guardrailBlocked: { code: guard.code ?? 'GUARDRAIL_BLOCKED', message: guard.message ?? '' },
-          });
-          return;
-        }
-        const proposal = runOfflineBrainstorm(text);
-        appendMessage({
-          role: 'assistant',
-          mode: 'brainstorm',
-          text: 'Berikut hasil framing terstruktur untuk masalah optimasi Anda:',
-          brainstorm: proposal,
-        });
-        return;
-      }
-
       setBusyStage('brainstorm');
       try {
         const res = await apiBrainstorm(apiConfig, {
@@ -223,12 +196,13 @@ export function App() {
           brainstorm: res.proposal,
         });
       } catch (err) {
+        const code = err instanceof ApiError ? err.code : 'BRAINSTORM_ERROR';
         const msg = err instanceof Error ? err.message : String(err);
         appendMessage({
           role: 'assistant',
           mode: 'brainstorm',
           text: 'Permintaan brainstorm ditolak atau gagal diproses:',
-          guardrailBlocked: { code: 'API_OR_GUARDRAIL_ERROR', message: msg },
+          guardrailBlocked: { code, message: msg },
         });
       } finally {
         setBusyStage(null);
@@ -238,7 +212,7 @@ export function App() {
 
     // Mode 2: Revise active PSIR requirement
     if (activeMode === 'revise') {
-      if (!psir) {
+      if (!psir || !targetReqId) {
         appendMessage({
           role: 'assistant',
           mode: 'revise',
@@ -246,18 +220,14 @@ export function App() {
         });
         return;
       }
-      const rid = targetReqId || 'R-MACH';
-      if (mode === 'demo') {
-        const updated = JSON.parse(JSON.stringify(psir)) as Record<string, unknown>;
-        const nextRev = Number(updated.revision ?? 1) + 1;
-        updated.revision = nextRev;
-        updated.baseline = { status: 'draft' };
-        if (Array.isArray(updated.requirements)) {
-          for (const r of updated.requirements as Array<Record<string, unknown>>) {
-            if (String(r.id) === rid) r.statement = text;
-          }
-        }
-        setPsir(updated);
+      setBusyStage('revise');
+      try {
+        const res = await apiRevisePsir(apiConfig, {
+          psir,
+          requirement_id: targetReqId,
+          new_statement: text,
+        });
+        setPsir(res.draft_psir);
         setHandoff(null);
         setSolveResponse(null);
         if (psveReport) {
@@ -268,37 +238,25 @@ export function App() {
               user_confirmation: 'INVALIDATED',
               gate_action: 'RECONFIRM_REQUIRED',
               can_proceed_to_mmve: false,
-              reasons: [`Revisi v${nextRev} pada ${rid} memerlukan konfirmasi ulang 3-hash.`],
+              reasons: [`Revisi v${res.revision} pada ${targetReqId} memerlukan konfirmasi ulang 3-hash.`],
             },
           });
         }
         appendMessage({
           role: 'assistant',
           mode: 'revise',
-          text: `Aturan ${rid} diperbarui menjadi revisi v${nextRev}. Sesuai kebijakan fail-closed, baseline direset ke "draft" dan konfirmasi sebelumnya dibatalkan.`,
-          revisionSummary: { requirementId: rid, newRevision: nextRev },
+          text: `Aturan ${targetReqId} diperbarui di server menjadi revisi v${res.revision} (baseline="draft"). Konfirmasi sebelumnya dibatalkan sesuai kebijakan fail-closed.`,
+          revisionSummary: { requirementId: targetReqId, newRevision: res.revision },
         });
-        return;
-      }
-
-      setBusyStage('revise');
-      try {
-        const res = await apiRevisePsir(apiConfig, {
-          psir,
-          requirement_id: rid,
-          new_statement: text,
-        });
-        setPsir(res.draft_psir);
-        setHandoff(null);
-        setSolveResponse(null);
+      } catch (err) {
+        const code = err instanceof ApiError ? err.code : 'REVISE_ERROR';
+        const msg = err instanceof Error ? err.message : String(err);
         appendMessage({
           role: 'assistant',
           mode: 'revise',
-          text: `Aturan ${rid} diperbarui di server menjadi revisi v${res.revision} (baseline="draft").`,
-          revisionSummary: { requirementId: rid, newRevision: res.revision },
+          text: 'Revisi PSIR gagal diproses:',
+          guardrailBlocked: { code, message: msg },
         });
-      } catch (err) {
-        setErrorBanner(err instanceof Error ? err.message : String(err));
       } finally {
         setBusyStage(null);
       }
@@ -308,60 +266,6 @@ export function App() {
     // Mode 3: Extract & PSVE Verification
     setHandoff(null);
     setSolveResponse(null);
-
-    if (mode === 'demo') {
-      const guard = runOfflineGuardrailCheck(text);
-      if (!guard.allowed) {
-        appendMessage({
-          role: 'assistant',
-          mode: 'extract',
-          text: 'Input ditolak sebelum panggilan LLM oleh Pre-LLM Input Guardrail (0 token terpakai).',
-          guardrailBlocked: { code: guard.code ?? 'GUARDRAIL_BLOCKED', message: guard.message ?? '' },
-        });
-        setAuditLogs((prev) => [
-          {
-            id: Date.now(),
-            timestamp: new Date().toISOString(),
-            subject: 'local-dev',
-            role: 'operator',
-            action: 'psve.extract',
-            decision: guard.code ?? 'GUARDRAIL_BLOCKED',
-            resource_id: 'user_prompt',
-          },
-          ...prev,
-        ]);
-        return;
-      }
-
-      const preset = matchDemoScenarioForPrompt(text, selectedPresetId);
-      setSelectedPresetId(preset.id);
-      setExtraction(preset.extraction);
-      setPsir(preset.extraction.psir);
-      setTraceBundle(preset.extraction.trace_bundle);
-      setPsveReport(preset.extraction.psve_report);
-      if (preset.extraction.psir) {
-        setPrivacyPreview(buildOfflinePrivacyPreview(preset.extraction.psir));
-      }
-      const rep = preset.extraction.psve_report;
-      appendMessage({
-        role: 'assistant',
-        mode: 'extract',
-        text: preset.extraction.summary,
-        psveSummary: rep
-          ? {
-              problemId: String(preset.extraction.psir?.problem_id ?? preset.id),
-              specValidation: rep.gate.specification_validation,
-              feasibility: rep.diagnostics.feasibility,
-              gateAction: rep.gate.gate_action,
-              attemptsUsed: preset.extraction.attempts_used,
-              conflictMus: rep.diagnostics.conflict_mus,
-              openQuestionsCount: rep.unresolved_questions.length,
-            }
-          : null,
-      });
-      return;
-    }
-
     setBusyStage('extract');
     try {
       const ext = await apiPsveExtract(apiConfig, {
@@ -375,12 +279,13 @@ export function App() {
       setPsir(ext.psir);
       setTraceBundle(ext.trace_bundle);
       setPsveReport(ext.psve_report);
+      setPrivacyPreview(null);
       if (ext.psir) {
         try {
           const prev = await apiPrivacyPreview(apiConfig, ext.psir);
           setPrivacyPreview(prev);
         } catch {
-          setPrivacyPreview(buildOfflinePrivacyPreview(ext.psir));
+          // Non-blocking: user can refresh Privacy Preview later
         }
       }
       appendMessage({
@@ -400,12 +305,13 @@ export function App() {
           : null,
       });
     } catch (err) {
+      const code = err instanceof ApiError ? err.code : 'PSVE_EXTRACT_ERROR';
       const msg = err instanceof Error ? err.message : String(err);
       appendMessage({
         role: 'assistant',
         mode: 'extract',
-        text: 'Ekstraksi PSVE ditolak atau gagal:',
-        guardrailBlocked: { code: 'PSVE_EXTRACT_ERROR', message: msg },
+        text: 'Ekstraksi PSVE ditolak atau gagal diproses:',
+        guardrailBlocked: { code, message: msg },
       });
     } finally {
       setBusyStage(null);
@@ -423,62 +329,28 @@ export function App() {
     setBusyStage('confirm');
 
     try {
-      if (mode === 'demo') {
-        const res = await buildOfflineConfirmedHandoff({
-          psir,
-          traceBundle,
-          report: psveReport,
-          confirmedBy: payload.confirmedBy,
-          confirmedAssumptions: payload.confirmedAssumptions,
-          resolvedQuestions: payload.resolvedQuestions,
-          acknowledgedDiagnostics: payload.acknowledgedDiagnostics,
-        });
-        setPsveReport(res.report);
-        if (res.handoff) {
-          setPsir(res.handoff.psir);
-          setTraceBundle(res.handoff.trace_bundle);
-          setHandoff(res.handoff);
-          setPrivacyPreview(buildOfflinePrivacyPreview(res.handoff.psir));
-          setAuditLogs((prev) => [
-            {
-              id: Date.now(),
-              timestamp: new Date().toISOString(),
-              subject: payload.confirmedBy,
-              role: 'approver',
-              action: 'psve.confirm',
-              decision: 'ALLOW_TO_MMVE',
-              resource_id: String(res.handoff?.psir.problem_id ?? ''),
-            },
-            ...prev,
-          ]);
-        } else {
-          setHandoff(null);
-          setErrorBanner(res.report.gate.reasons.join(' '));
+      const res = await apiPsveConfirm(apiConfig, {
+        draft_psir: psir,
+        trace_bundle: traceBundle,
+        confirmed_by: payload.confirmedBy,
+        confirmed_assumptions: payload.confirmedAssumptions,
+        resolved_questions: payload.resolvedQuestions,
+        acknowledged_diagnostics: payload.acknowledgedDiagnostics,
+      });
+      setPsveReport(res.psve_report);
+      if (res.handoff) {
+        setPsir(res.handoff.psir);
+        setTraceBundle(res.handoff.trace_bundle);
+        setHandoff(res.handoff);
+        try {
+          const prev = await apiPrivacyPreview(apiConfig, res.handoff.psir);
+          setPrivacyPreview(prev);
+        } catch {
+          // Non-blocking
         }
       } else {
-        const res = await apiPsveConfirm(apiConfig, {
-          draft_psir: psir,
-          trace_bundle: traceBundle,
-          confirmed_by: payload.confirmedBy,
-          confirmed_assumptions: payload.confirmedAssumptions,
-          resolved_questions: payload.resolvedQuestions,
-          acknowledged_diagnostics: payload.acknowledgedDiagnostics,
-        });
-        setPsveReport(res.psve_report);
-        if (res.handoff) {
-          setPsir(res.handoff.psir);
-          setTraceBundle(res.handoff.trace_bundle);
-          setHandoff(res.handoff);
-          try {
-            const prev = await apiPrivacyPreview(apiConfig, res.handoff.psir);
-            setPrivacyPreview(prev);
-          } catch {
-            setPrivacyPreview(buildOfflinePrivacyPreview(res.handoff.psir));
-          }
-        } else {
-          setHandoff(null);
-          setErrorBanner(res.psve_report.gate.reasons.join(' '));
-        }
+        setHandoff(null);
+        setErrorBanner(res.psve_report.gate.reasons.join(' '));
       }
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : String(err));
@@ -487,82 +359,35 @@ export function App() {
     }
   };
 
-  const handleSimulateTamper = () => {
-    if (!psir || !psveReport) return;
-    const mutated = JSON.parse(JSON.stringify(psir)) as Record<string, unknown>;
-    mutated.revision = Number(mutated.revision ?? 1) + 1;
-    setPsir(mutated);
-    setHandoff(null);
-    setSolveResponse(null);
-    setPsveReport({
-      ...psveReport,
-      rules: psveReport.rules.map((r) =>
-        r.rule_id === 'PSV-10'
-          ? {
-              ...r,
-              status: 'FAILED',
-              evidence: { reason: 'psir_sha256 mismatch pasca-mutasi (P18).' },
-            }
-          : r,
-      ),
-      gate: {
-        ...psveReport.gate,
-        user_confirmation: 'INVALIDATED',
-        gate_action: 'RECONFIRM_REQUIRED',
-        can_proceed_to_mmve: false,
-        evidence_level: 'invalidated_after_edit',
-        reasons: ['PSIR diubah setelah konfirmasi (P18): 3-hash ConfirmationRecord tidak lagi valid.'],
-      },
-    });
-  };
-
   const handleRunGenerateAndSolve = async () => {
     if (!handoff) return;
     setErrorBanner(null);
     setBusyStage('solve');
 
     try {
-      if (mode === 'demo') {
-        const preset = DEMO_SCENARIOS.find((p) => p.id === selectedPresetId) ?? DEMO_SCENARIOS[0];
-        setSolveResponse(preset.expectedSolve);
-        setAuditLogs((prev) => [
-          {
-            id: Date.now(),
-            timestamp: new Date().toISOString(),
-            subject: 'local-dev',
-            role: 'admin',
-            action: 'mmve.generate_and_solve',
-            decision: preset.expectedSolve.generation.status,
-            resource_id: String(handoff.psir.problem_id ?? ''),
-          },
-          ...prev,
-        ]);
+      const res = await apiGenerateAndSolve(apiConfig, {
+        confirmed_psir: handoff.psir,
+        psir_sha256: handoff.psir_sha256,
+        psve_handoff: handoff,
+        require_psve_handoff: true,
+        provider,
+        model_name: modelName.trim() || undefined,
+        max_repairs: 3,
+        privacy_enabled: privacyEnabled,
+      });
+      setSolveResponse(res);
+      if (res.solve && !res.solve.blocked_by_gate) {
         appendMessage({
           role: 'assistant',
           mode: 'system',
-          text: `MMVE formal gate lulus (${preset.expectedSolve.generation.status}) dan HiGHS selesai memecahkan model.`,
+          text: `MMVE formal gate lulus (${res.generation.status}) dan HiGHS selesai memecahkan model.`,
           solveSummary: {
-            solverStatus: preset.expectedSolve.solve?.solver_result?.status ?? 'DONE',
-            objectiveValue: preset.expectedSolve.solve?.solver_result?.objective_value ?? null,
-            solutionVerification: preset.expectedSolve.solve?.solution_verification?.status ?? 'VERIFIED',
+            solverStatus: res.solve.solver_result?.status ?? 'DONE',
+            objectiveValue: res.solve.solver_result?.objective_value ?? null,
+            solutionVerification: res.solve.solution_verification?.status ?? 'VERIFIED',
           },
         });
         setActiveStep(4);
-      } else {
-        const res = await apiGenerateAndSolve(apiConfig, {
-          confirmed_psir: handoff.psir,
-          psir_sha256: handoff.psir_sha256,
-          psve_handoff: handoff,
-          require_psve_handoff: true,
-          provider,
-          model_name: modelName.trim() || undefined,
-          max_repairs: 3,
-          privacy_enabled: privacyEnabled,
-        });
-        setSolveResponse(res);
-        if (res.solve && !res.solve.blocked_by_gate) {
-          setActiveStep(4);
-        }
       }
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : String(err));
@@ -577,19 +402,11 @@ export function App() {
         activeTab={activeTab}
         onSelectTab={(tab) => {
           setActiveTab(tab);
-          if (tab === 'governance' && mode === 'live') {
+          if (tab === 'governance') {
             void handleRefreshGovernance();
           }
-          if (tab === 'privacy') {
+          if (tab === 'privacy' && psir) {
             void handleRefreshPrivacy();
-          }
-        }}
-        mode={mode}
-        onChangeMode={(next) => {
-          setMode(next);
-          setErrorBanner(null);
-          if (next === 'live') {
-            void handleCheckHealth();
           }
         }}
         apiBaseUrl={apiBaseUrl}
@@ -604,14 +421,11 @@ export function App() {
       <main id="main-content" className="main-container">
         {activeTab === 'workbench' && (
           <WorkbenchView
-            mode={mode}
             activeStep={activeStep}
             onSelectStep={setActiveStep}
             promptMode={promptMode}
             onChangePromptMode={setPromptMode}
             messages={messages}
-            selectedPresetId={selectedPresetId}
-            onSelectPreset={handleSelectPreset}
             requirementsText={requirementsText}
             onChangeRequirementsText={setRequirementsText}
             provider={provider}
@@ -629,19 +443,27 @@ export function App() {
             busyStage={busyStage}
             errorBanner={errorBanner}
             onSubmitPrompt={(txt, m, reqId) => void handleSubmitPrompt(txt, m, reqId)}
+            onResetSession={handleResetSession}
             onConfirmSpecification={(p) => void handleConfirmSpecification(p)}
-            onSimulateTamper={handleSimulateTamper}
             onRunGenerateAndSolve={() => void handleRunGenerateAndSolve()}
             onOpenPsveStudio={() => setActiveTab('psve')}
             onOpenPrivacyTab={() => {
               setActiveTab('privacy');
-              void handleRefreshPrivacy();
+              if (psir) void handleRefreshPrivacy();
             }}
           />
         )}
 
         {activeTab === 'psve' && (
-          <PsveStudioView psir={psir} traceBundle={traceBundle} report={psveReport} />
+          <PsveStudioView
+            psir={psir}
+            traceBundle={traceBundle}
+            report={psveReport}
+            onOpenWorkbench={() => {
+              setActiveTab('workbench');
+              setActiveStep(1);
+            }}
+          />
         )}
 
         {activeTab === 'privacy' && (
@@ -651,12 +473,15 @@ export function App() {
             privacyPreview={privacyPreview}
             loading={busyStage === 'privacy'}
             onRefreshPreview={() => void handleRefreshPrivacy()}
+            onOpenWorkbench={() => {
+              setActiveTab('workbench');
+              setActiveStep(1);
+            }}
           />
         )}
 
         {activeTab === 'governance' && (
           <GovernanceView
-            mode={mode}
             apiConfig={apiConfig}
             revisions={revisions}
             auditLogs={auditLogs}

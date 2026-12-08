@@ -8,6 +8,7 @@ interface PrivacyProxyViewProps {
   privacyPreview: PrivacyPreviewResponse | null;
   loading: boolean;
   onRefreshPreview: () => void;
+  onOpenWorkbench: () => void;
 }
 
 export function PrivacyProxyView({
@@ -16,8 +17,9 @@ export function PrivacyProxyView({
   privacyPreview,
   loading,
   onRefreshPreview,
+  onOpenWorkbench,
 }: PrivacyProxyViewProps) {
-  const [probeTerm, setProbeTerm] = useState('40000');
+  const [probeTerm, setProbeTerm] = useState('');
 
   const rawJson = useMemo(() => (psir ? JSON.stringify(psir, null, 2) : ''), [psir]);
   const anonJson = useMemo(
@@ -25,27 +27,45 @@ export function PrivacyProxyView({
     [privacyPreview],
   );
 
-  const probeHitRaw = probeTerm.trim().length > 0 && rawJson.includes(probeTerm.trim());
-  const probeHitAnon = probeTerm.trim().length > 0 && anonJson.includes(probeTerm.trim());
+  const probeTrimmed = probeTerm.trim();
+  const probeHitRaw = probeTrimmed.length > 0 && rawJson.includes(probeTrimmed);
+  const probeHitAnon = probeTrimmed.length > 0 && anonJson.includes(probeTrimmed);
 
-  const approverName = handoff?.confirmed_by || String((psir?.baseline as Record<string, unknown> | undefined)?.authority ?? '');
+  const approverName =
+    handoff?.confirmed_by ||
+    String((psir?.baseline as Record<string, unknown> | undefined)?.authority ?? '');
   const approverLeaked = Boolean(approverName && anonJson.includes(approverName));
 
   if (!psir) {
     return (
-      <section id="panel-privacy" className="surface-card">
-        <h2 className="section-title">Zero-Data-Exposure Privacy Proxy Preview</h2>
-        <p className="section-desc">
-          Pilih skenario atau jalankan ekstraksi di tab <strong>Workbench</strong> untuk melihat perbandingan
-          sisi-demi-sisi PSIR asli lokal melawan payload anonim yang dikirim ke LLM eksternal.
-        </p>
+      <section id="panel-privacy" className="stack-md">
+        <div className="page-header" style={{ marginBlockEnd: '0.5rem' }}>
+          <div>
+            <h1>Zero-Data-Exposure Privacy Proxy</h1>
+            <p className="page-subtitle">
+              Audit anonimisasi entitas, substitusi parameter numerik, dan redaksi prosa bebas sebelum panggilan
+              LLM generator MIR (<span className="mono">/api/v1/privacy/preview</span>).
+            </p>
+          </div>
+        </div>
+        <div className="empty-state-box">
+          <Lock size={28} color="var(--md-primary)" aria-hidden="true" />
+          <h2 className="section-title">Belum Ada PSIR Aktif</h2>
+          <p>
+            Jalankan ekstraksi spesifikasi pada <strong>Prompt Studio</strong> di tab Workbench terlebih dahulu
+            untuk membandingkan PSIR asli lokal melawan payload anonim outbound.
+          </p>
+          <button type="button" className="btn btn-primary btn-sm" onClick={onOpenWorkbench}>
+            Buka Prompt Studio
+          </button>
+        </div>
       </section>
     );
   }
 
   return (
     <section id="panel-privacy" className="stack-md">
-      <div className="page-header" style={{ marginBottom: 8 }}>
+      <div className="page-header" style={{ marginBlockEnd: '0.5rem' }}>
         <div>
           <h1>Zero-Data-Exposure Privacy Proxy</h1>
           <p className="page-subtitle">
@@ -61,7 +81,7 @@ export function PrivacyProxyView({
           onClick={onRefreshPreview}
           disabled={loading}
         >
-          <RefreshCw size={15} />
+          <RefreshCw size={15} aria-hidden="true" />
           <span>{loading ? 'Memproses…' : 'Muat Ulang Preview'}</span>
         </button>
       </div>
@@ -76,8 +96,8 @@ export function PrivacyProxyView({
           <div className="kpi-val tnum">{privacyPreview?.summary.numeric_parameters_substituted ?? 0}</div>
         </div>
         <div className="kpi-tile">
-          <div className="kpi-label">Prosa Deklaratif & Trace Bundle</div>
-          <div className="kpi-val" style={{ fontSize: 15, color: 'var(--md-success)' }}>
+          <div className="kpi-label">Prosa Deklaratif &amp; Trace Bundle</div>
+          <div className="kpi-val" style={{ fontSize: '0.95rem', color: 'var(--md-success)' }}>
             [REDACTED_PROSE] · Lokal
           </div>
         </div>
@@ -85,7 +105,7 @@ export function PrivacyProxyView({
           <div className="kpi-label">Kebocoran Identitas Approver</div>
           <div
             className="kpi-val"
-            style={{ fontSize: 15, color: approverLeaked ? 'var(--md-error)' : 'var(--md-success)' }}
+            style={{ fontSize: '0.95rem', color: approverLeaked ? 'var(--md-error)' : 'var(--md-success)' }}
           >
             {approverLeaked ? 'TERDETEKSI' : '0 Kebocoran di Wire'}
           </div>
@@ -94,78 +114,79 @@ export function PrivacyProxyView({
 
       {/* Interactive Wire Leak Scanner */}
       <div className="surface-card">
-        <div className="row-between" style={{ marginBottom: 10 }}>
-          <div>
-            <h2 className="section-title" style={{ marginBottom: 2 }}>
-              Audit Wire-Tap Interaktif (Egress Leak Scanner)
-            </h2>
-            <p className="section-desc" style={{ marginBottom: 0 }}>
-              Uji kata rahasia apa pun (angka profit, nama SKU, nama approver, atau kutipan dokumen) untuk
-              memverifikasi keberadaannya di PSIR lokal vs ketiadaannya di payload outbound LLM.
-            </p>
-          </div>
-        </div>
+        <h2 className="section-title" style={{ marginBlockEnd: '0.25rem' }}>
+          Audit Wire-Tap Interaktif (Egress Leak Scanner)
+        </h2>
+        <p className="section-desc" style={{ marginBlockEnd: '0.75rem' }}>
+          Masukkan angka parameter, nama entitas, atau identitas approver untuk memverifikasi keberadaannya di
+          PSIR lokal melawan ketiadaannya pada payload outbound LLM.
+        </p>
 
-        <div className="row-gap" style={{ marginTop: 12 }}>
-          <div style={{ flex: '1 1 260px', position: 'relative' }}>
+        <div className="row-gap" style={{ alignItems: 'flex-end' }}>
+          <div style={{ flex: '1 1 16rem' }}>
             <label htmlFor="wire-probe-input" className="field-label">
               Kata / Angka Rahasia yang Diaudit
             </label>
             <input
               id="wire-probe-input"
+              type="text"
               className="input mono"
               value={probeTerm}
               onChange={(e) => setProbeTerm(e.target.value)}
-              placeholder="Contoh: 40000, Produk_A, Rencana_Produksi, Ibu_Sari"
+              placeholder="Ketik angka atau nama entitas dari PSIR Anda…"
             />
           </div>
-          <div className="row-gap" style={{ paddingTop: 22 }}>
-            <span className={`chip ${probeHitRaw ? 'chip-primary' : 'chip-neutral'}`}>
-              <Search size={12} /> Lokal PSIR: {probeHitRaw ? 'ADA' : 'Tidak ada'}
-            </span>
-            <span className={`chip ${probeHitAnon ? 'chip-error' : 'chip-success'}`}>
-              {probeHitAnon ? <ShieldAlert size={12} /> : <CheckCircle2 size={12} />}
-              Outbound Wire: {probeHitAnon ? 'BOCOR!' : '0 Temuan (Aman)'}
-            </span>
-          </div>
+          {probeTrimmed.length > 0 && (
+            <div className="row-gap" role="status" aria-live="polite">
+              <span className={`chip ${probeHitRaw ? 'chip-primary' : 'chip-neutral'}`}>
+                <Search size={12} aria-hidden="true" /> Lokal PSIR: {probeHitRaw ? 'ADA' : 'Tidak ada'}
+              </span>
+              <span className={`chip ${probeHitAnon ? 'chip-error' : 'chip-success'}`}>
+                {probeHitAnon ? <ShieldAlert size={12} aria-hidden="true" /> : <CheckCircle2 size={12} aria-hidden="true" />}
+                Outbound Wire: {probeHitAnon ? 'BOCOR!' : '0 Temuan (Aman)'}
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
       {/* Side-by-side comparison */}
       <div className="grid-2-eq">
         <div className="surface-card">
-          <div className="row-between" style={{ marginBottom: 12 }}>
+          <div className="row-between" style={{ marginBlockEnd: '0.75rem' }}>
             <div>
-              <h3 className="section-title" style={{ fontSize: 15 }}>
+              <h3 className="section-title" style={{ fontSize: '0.95rem' }}>
                 PSIR Lokal (Data Asli Perusahaan)
               </h3>
-              <p className="section-desc" style={{ marginBottom: 0 }}>
+              <p className="section-desc" style={{ marginBlockEnd: 0 }}>
                 Dipakai oleh Z3 Formal Verifier, HiGHS Solver, dan Solution Verifier di host lokal.
               </p>
             </div>
             <span className="chip chip-warning">
-              <Lock size={12} /> Rahasia Lokal
+              <Lock size={12} aria-hidden="true" /> Rahasia Lokal
             </span>
           </div>
-          <pre className="code-pane">{rawJson}</pre>
+          <pre className="code-pane scroller">{rawJson}</pre>
         </div>
 
         <div className="surface-card">
-          <div className="row-between" style={{ marginBottom: 12 }}>
+          <div className="row-between" style={{ marginBlockEnd: '0.75rem' }}>
             <div>
-              <h3 className="section-title" style={{ fontSize: 15 }}>
+              <h3 className="section-title" style={{ fontSize: '0.95rem' }}>
                 Payload Outbound ke Cloud LLM
               </h3>
-              <p className="section-desc" style={{ marginBottom: 0 }}>
+              <p className="section-desc" style={{ marginBlockEnd: 0 }}>
                 Seluruh entitas diganti <span className="mono">ENT_###</span>, angka diganti placeholder unik,
                 dan narasi bebas diredaksi penuh.
               </p>
             </div>
             <span className="chip chip-success">
-              <CheckCircle2 size={12} /> Zero-Data-Exposure
+              <CheckCircle2 size={12} aria-hidden="true" /> Zero-Data-Exposure
             </span>
           </div>
-          <pre className="code-pane">{anonJson || 'Klik "Muat Ulang Preview" untuk menghasilkan payload anonim.'}</pre>
+          <pre className="code-pane scroller">
+            {anonJson || 'Klik "Muat Ulang Preview" untuk mengambil payload anonim dari /api/v1/privacy/preview.'}
+          </pre>
         </div>
       </div>
     </section>

@@ -6,6 +6,7 @@ import type {
   HealthResponse,
   JobEvent,
   JobRecord,
+  LLMProvider,
   PSIRRevisionRecord,
   PSVEConfirmedHandoff,
   PSVEDraftExtractionResult,
@@ -17,6 +18,23 @@ import type {
 export interface ApiClientConfig {
   baseUrl: string;
   apiKey?: string;
+}
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly detail: unknown;
+
+  constructor(
+    message: string,
+    opts: { status: number; code: string; detail?: unknown; cause?: unknown },
+  ) {
+    super(message, opts.cause !== undefined ? { cause: opts.cause } : undefined);
+    this.name = 'ApiError';
+    this.status = opts.status;
+    this.code = opts.code;
+    this.detail = opts.detail;
+  }
 }
 
 function buildHeaders(apiKey?: string): Record<string, string> {
@@ -37,15 +55,37 @@ function normalizeUrl(baseUrl: string, path: string): string {
 async function requestJson<T>(
   cfg: ApiClientConfig,
   path: string,
-  init: RequestInit = {},
+  init: RequestInit & { timeoutMs?: number } = {},
 ): Promise<T> {
-  const res = await fetch(normalizeUrl(cfg.baseUrl, path), {
-    ...init,
-    headers: {
-      ...buildHeaders(cfg.apiKey),
-      ...(init.headers as Record<string, string> | undefined),
-    },
-  });
+  const { timeoutMs = 15_000, signal: userSignal, ...fetchInit } = init;
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  const signal = userSignal
+    ? AbortSignal.any([userSignal, timeoutSignal])
+    : timeoutSignal;
+
+  let res: Response;
+  try {
+    res = await fetch(normalizeUrl(cfg.baseUrl, path), {
+      ...fetchInit,
+      signal,
+      headers: {
+        ...buildHeaders(cfg.apiKey),
+        ...(fetchInit.headers as Record<string, string> | undefined),
+      },
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'TimeoutError') {
+      throw new ApiError(
+        `Permintaan ke ${path} melewati batas waktu (${Math.round(timeoutMs / 1000)} detik).`,
+        { status: 408, code: 'REQUEST_TIMEOUT', cause: err },
+      );
+    }
+    throw new ApiError(
+      err instanceof Error ? err.message : 'Gagal terhubung ke server FastAPI.',
+      { status: 0, code: 'NETWORK_ERROR', cause: err },
+    );
+  }
+
   const text = await res.text();
   let parsed: unknown = null;
   if (text) {
@@ -55,19 +95,42 @@ async function requestJson<T>(
       parsed = text;
     }
   }
+
   if (!res.ok) {
     const detail =
       parsed && typeof parsed === 'object' && 'detail' in parsed
         ? (parsed as { detail: unknown }).detail
         : text || `HTTP ${res.status}`;
+
+    if (detail && typeof detail === 'object' && 'code' in detail && 'message' in detail) {
+      const structured = detail as { code: string; message: string };
+      throw new ApiError(structured.message, {
+        status: res.status,
+        code: String(structured.code),
+        detail,
+      });
+    }
+
     const msg = typeof detail === 'string' ? detail : JSON.stringify(detail);
-    throw new Error(`HTTP ${res.status}: ${msg}`);
+    throw new ApiError(`HTTP ${res.status}: ${msg}`, {
+      status: res.status,
+      code: `HTTP_${res.status}`,
+      detail,
+    });
   }
+
   return parsed as T;
 }
 
-export async function checkApiHealth(cfg: ApiClientConfig): Promise<HealthResponse> {
-  return requestJson<HealthResponse>(cfg, '/health', { method: 'GET' });
+export async function checkApiHealth(
+  cfg: ApiClientConfig,
+  signal?: AbortSignal,
+): Promise<HealthResponse> {
+  return requestJson<HealthResponse>(cfg, '/health', {
+    method: 'GET',
+    timeoutMs: 8_000,
+    signal,
+  });
 }
 
 export async function apiGuardrailCheck(
@@ -76,6 +139,7 @@ export async function apiGuardrailCheck(
 ): Promise<GuardrailAudit> {
   return requestJson<GuardrailAudit>(cfg, '/api/v1/guardrails/check', {
     method: 'POST',
+    timeoutMs: 10_000,
     body: JSON.stringify({ text }),
   });
 }
@@ -84,12 +148,13 @@ export async function apiBrainstorm(
   cfg: ApiClientConfig,
   payload: {
     user_input: string;
-    provider?: 'gemini' | 'openai' | 'anthropic' | 'ollama' | 'mock';
+    provider?: LLMProvider;
     model_name?: string;
   },
 ): Promise<{ proposal: BrainstormProposal; guardrail_audit: GuardrailAudit }> {
   return requestJson(cfg, '/api/v1/psir/brainstorm', {
     method: 'POST',
+    timeoutMs: 120_000,
     body: JSON.stringify(payload),
   });
 }
@@ -105,6 +170,7 @@ export async function apiRevisePsir(
 ): Promise<{ draft_psir: Record<string, unknown>; revision: number }> {
   return requestJson(cfg, '/api/v1/psir/revise', {
     method: 'POST',
+    timeoutMs: 30_000,
     body: JSON.stringify(payload),
   });
 }
@@ -115,12 +181,13 @@ export async function apiPsveExtract(
     user_requirements: string;
     language?: 'id' | 'en' | 'mixed';
     max_repairs?: number;
-    provider?: 'gemini' | 'openai' | 'anthropic' | 'ollama' | 'mock';
+    provider?: LLMProvider;
     model_name?: string;
   },
 ): Promise<PSVEDraftExtractionResult> {
   return requestJson<PSVEDraftExtractionResult>(cfg, '/api/v1/psve/extract', {
     method: 'POST',
+    timeoutMs: 180_000,
     body: JSON.stringify(payload),
   });
 }
@@ -132,6 +199,7 @@ export async function apiPsveVerify(
 ): Promise<PSVEReport> {
   return requestJson<PSVEReport>(cfg, '/api/v1/psve/verify', {
     method: 'POST',
+    timeoutMs: 30_000,
     body: JSON.stringify({ psir, trace_bundle: traceBundle }),
   });
 }
@@ -154,6 +222,7 @@ export async function apiPsveConfirm(
 }> {
   return requestJson(cfg, '/api/v1/psve/confirm', {
     method: 'POST',
+    timeoutMs: 30_000,
     body: JSON.stringify(payload),
   });
 }
@@ -164,6 +233,7 @@ export async function apiPrivacyPreview(
 ): Promise<PrivacyPreviewResponse> {
   return requestJson<PrivacyPreviewResponse>(cfg, '/api/v1/privacy/preview', {
     method: 'POST',
+    timeoutMs: 15_000,
     body: JSON.stringify({
       psir,
       privacy_config: {
@@ -185,7 +255,7 @@ export async function apiGenerateAndSolve(
     psir_sha256?: string;
     psve_handoff?: PSVEConfirmedHandoff | null;
     require_psve_handoff?: boolean;
-    provider?: 'gemini' | 'openai' | 'anthropic' | 'ollama' | 'mock';
+    provider?: LLMProvider;
     model_name?: string;
     max_repairs?: number;
     privacy_enabled?: boolean;
@@ -193,6 +263,7 @@ export async function apiGenerateAndSolve(
 ): Promise<GenerateAndSolveResponse> {
   return requestJson<GenerateAndSolveResponse>(cfg, '/api/v1/generate-and-solve', {
     method: 'POST',
+    timeoutMs: 240_000,
     body: JSON.stringify({
       confirmed_psir: payload.confirmed_psir,
       psir_sha256: payload.psir_sha256,
@@ -218,7 +289,7 @@ export async function apiFetchHistory(cfg: ApiClientConfig): Promise<PSIRRevisio
   const res = await requestJson<{ total: number; revisions: PSIRRevisionRecord[] }>(
     cfg,
     '/api/v1/psir/history',
-    { method: 'GET' },
+    { method: 'GET', timeoutMs: 12_000 },
   );
   return res.revisions ?? [];
 }
@@ -227,7 +298,7 @@ export async function apiFetchAuditLogs(cfg: ApiClientConfig): Promise<AuditLogR
   const res = await requestJson<{ total: number; logs: AuditLogRecord[] }>(
     cfg,
     '/api/v1/audit/logs',
-    { method: 'GET' },
+    { method: 'GET', timeoutMs: 12_000 },
   );
   return res.logs ?? [];
 }
@@ -236,7 +307,7 @@ export async function apiFetchJobs(cfg: ApiClientConfig): Promise<JobRecord[]> {
   const res = await requestJson<{ total: number; jobs: JobRecord[] }>(
     cfg,
     '/api/v1/jobs',
-    { method: 'GET' },
+    { method: 'GET', timeoutMs: 12_000 },
   );
   return res.jobs ?? [];
 }
@@ -257,7 +328,7 @@ export function subscribeJobEvents(
         signal: controller.signal,
       });
       if (!res.ok || !res.body) {
-        onError?.(`SSE connection failed (HTTP ${res.status})`);
+        onError?.(`Koneksi SSE gagal (HTTP ${res.status})`);
         return;
       }
       const reader = res.body.getReader();
@@ -265,7 +336,10 @@ export function subscribeJobEvents(
       let buffer = '';
       while (true) {
         const { done, value } = await reader.read();
-        if (done) break;
+        if (done) {
+          buffer += decoder.decode();
+          break;
+        }
         buffer += decoder.decode(value, { stream: true });
         const chunks = buffer.split('\n\n');
         buffer = chunks.pop() ?? '';

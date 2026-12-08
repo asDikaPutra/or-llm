@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import {
   Activity,
   FileSearch,
@@ -7,13 +7,11 @@ import {
   ShieldCheck,
   SlidersHorizontal,
 } from 'lucide-react';
-import type { ConnectionMode, HealthResponse, WorkspaceTab } from '../types/mmve';
+import type { HealthResponse, WorkspaceTab } from '../types/mmve';
 
 interface TopBarProps {
   activeTab: WorkspaceTab;
   onSelectTab: (tab: WorkspaceTab) => void;
-  mode: ConnectionMode;
-  onChangeMode: (mode: ConnectionMode) => void;
   apiBaseUrl: string;
   onChangeApiBaseUrl: (val: string) => void;
   apiKey: string;
@@ -30,11 +28,12 @@ const TABS: Array<{ id: WorkspaceTab; label: string; Icon: typeof ShieldCheck }>
   { id: 'governance', label: 'Governance', Icon: Activity },
 ];
 
+const SUPPORTS_POPOVER =
+  typeof HTMLElement !== 'undefined' && Object.hasOwn(HTMLElement.prototype, 'popover');
+
 export function TopBar({
   activeTab,
   onSelectTab,
-  mode,
-  onChangeMode,
   apiBaseUrl,
   onChangeApiBaseUrl,
   apiKey,
@@ -43,18 +42,24 @@ export function TopBar({
   healthError,
   onCheckHealth,
 }: TopBarProps) {
-  const [showSettings, setShowSettings] = useState(false);
+  const popoverId = useId();
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+  const [fallbackOpen, setFallbackOpen] = useState(false);
 
-  const dotClass =
-    mode === 'demo' ? 'ok' : health ? 'ok' : healthError ? 'err' : 'warn';
-  const statusLabel =
-    mode === 'demo'
-      ? 'Sandbox Offline'
-      : health
-        ? `API v${health.api_version}`
-        : healthError
-          ? 'API Offline'
-          : 'Menghubungkan…';
+  const dotClass = health ? 'ok' : healthError ? 'err' : 'warn';
+  const statusLabel = health
+    ? `API v${health.api_version}`
+    : healthError
+      ? 'API Offline'
+      : 'Menghubungkan…';
+
+  const closeSettings = () => {
+    if (SUPPORTS_POPOVER) {
+      popoverRef.current?.hidePopover?.();
+    } else {
+      setFallbackOpen(false);
+    }
+  };
 
   return (
     <header className="topbar" role="banner">
@@ -87,101 +92,98 @@ export function TopBar({
       </nav>
 
       <div className="topbar-actions">
-        <div className="mode-segmented" role="group" aria-label="Mode koneksi backend">
-          <button
-            id="mode-btn-demo"
-            type="button"
-            className={`mode-btn ${mode === 'demo' ? 'active' : ''}`}
-            onClick={() => onChangeMode('demo')}
-          >
-            Demo
-          </button>
-          <button
-            id="mode-btn-live"
-            type="button"
-            className={`mode-btn ${mode === 'live' ? 'active' : ''}`}
-            onClick={() => onChangeMode('live')}
-          >
-            API Live
-          </button>
-        </div>
-
         <button
           id="api-settings-trigger"
           type="button"
           className="health-chip"
-          onClick={() => setShowSettings((prev) => !prev)}
-          aria-expanded={showSettings}
-          aria-label="Status dan konfigurasi koneksi API"
+          {...(SUPPORTS_POPOVER
+            ? { popoverTarget: popoverId }
+            : {
+                onClick: () => setFallbackOpen((prev) => !prev),
+                'aria-expanded': fallbackOpen,
+              })}
+          aria-label="Status dan konfigurasi koneksi FastAPI"
         >
           <span className={`status-dot ${dotClass}`} aria-hidden="true" />
           <span>{statusLabel}</span>
           <Settings size={13} aria-hidden="true" />
         </button>
 
-        {showSettings && (
-          <div className="settings-popover" role="dialog" aria-label="Konfigurasi koneksi FastAPI">
-            <div className="row-between" style={{ marginBottom: 12 }}>
-              <strong style={{ fontSize: 13.5 }}>Koneksi FastAPI /api/v1</strong>
-              <span className={`chip ${health ? 'chip-success' : 'chip-neutral'}`}>
-                {health ? `${health.solver_backend} · ${health.database_dialect}` : 'Belum terhubung'}
-              </span>
+        <div
+          ref={popoverRef}
+          id={popoverId}
+          {...(SUPPORTS_POPOVER
+            ? { popover: 'auto' as const }
+            : { hidden: !fallbackOpen })}
+          className={`settings-popover ${SUPPORTS_POPOVER ? '' : 'settings-popover-fallback'}`}
+          aria-label="Konfigurasi koneksi FastAPI"
+        >
+          <div className="row-between" style={{ marginBlockEnd: '0.75rem' }}>
+            <strong style={{ fontSize: '0.875rem' }}>Koneksi FastAPI /api/v1</strong>
+            <span className={`chip ${health ? 'chip-success' : 'chip-neutral'}`}>
+              {health ? `${health.solver_backend} · ${health.database_dialect}` : 'Belum terhubung'}
+            </span>
+          </div>
+
+          <div className="stack-sm">
+            <div>
+              <label className="field-label" htmlFor="api-base-url-input">
+                Base URL (kosongkan untuk proxy Vite)
+              </label>
+              <input
+                id="api-base-url-input"
+                type="url"
+                className="input mono"
+                value={apiBaseUrl}
+                onChange={(e) => onChangeApiBaseUrl(e.target.value)}
+                placeholder="http://127.0.0.1:8000"
+              />
             </div>
 
-            <div className="stack-sm">
-              <div>
-                <label className="field-label" htmlFor="api-base-url-input">
-                  Base URL (kosongkan untuk proxy Vite)
-                </label>
-                <input
-                  id="api-base-url-input"
-                  className="input mono"
-                  value={apiBaseUrl}
-                  onChange={(e) => onChangeApiBaseUrl(e.target.value)}
-                  placeholder="http://127.0.0.1:8000"
-                />
-              </div>
+            <div>
+              <label className="field-label" htmlFor="api-key-input">
+                X-API-Key (opsional, bila auth aktif)
+              </label>
+              <input
+                id="api-key-input"
+                type="password"
+                autoComplete="off"
+                className="input mono"
+                value={apiKey}
+                onChange={(e) => onChangeApiKey(e.target.value)}
+                placeholder="mmve_live_..."
+              />
+            </div>
 
-              <div>
-                <label className="field-label" htmlFor="api-key-input">
-                  X-API-Key (opsional, bila auth aktif)
-                </label>
-                <input
-                  id="api-key-input"
-                  type="password"
-                  className="input mono"
-                  value={apiKey}
-                  onChange={(e) => onChangeApiKey(e.target.value)}
-                  placeholder="mmve_live_..."
-                />
+            {healthError && (
+              <div
+                className="alert-banner error"
+                role="alert"
+                style={{ marginBlockEnd: 0, paddingBlock: '0.5rem', paddingInline: '0.625rem', fontSize: '0.78rem' }}
+              >
+                <span>{healthError}</span>
               </div>
+            )}
 
-              {healthError && (
-                <div className="alert-banner error" style={{ marginBottom: 0, padding: '8px 10px', fontSize: 12 }}>
-                  <span>{healthError}</span>
-                </div>
-              )}
-
-              <div className="row-between" style={{ marginTop: 6 }}>
-                <button
-                  id="check-health-btn"
-                  type="button"
-                  className="btn btn-tonal btn-sm"
-                  onClick={onCheckHealth}
-                >
-                  Uji /health
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-outlined btn-sm"
-                  onClick={() => setShowSettings(false)}
-                >
-                  Tutup
-                </button>
-              </div>
+            <div className="row-between" style={{ marginBlockStart: '0.25rem' }}>
+              <button
+                id="check-health-btn"
+                type="button"
+                className="btn btn-tonal btn-sm"
+                onClick={onCheckHealth}
+              >
+                Uji /health
+              </button>
+              <button
+                type="button"
+                className="btn btn-outlined btn-sm"
+                onClick={closeSettings}
+              >
+                Tutup
+              </button>
             </div>
           </div>
-        )}
+        </div>
       </div>
     </header>
   );

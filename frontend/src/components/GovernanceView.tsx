@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Activity, History, Radio, RefreshCw, ShieldCheck } from 'lucide-react';
 import type {
   AuditLogRecord,
-  ConnectionMode,
   JobEvent,
   JobRecord,
   PSIRRevisionRecord,
@@ -10,7 +9,6 @@ import type {
 import { subscribeJobEvents, type ApiClientConfig } from '../services/apiClient';
 
 interface GovernanceViewProps {
-  mode: ConnectionMode;
   apiConfig: ApiClientConfig;
   revisions: PSIRRevisionRecord[];
   auditLogs: AuditLogRecord[];
@@ -21,20 +19,34 @@ interface GovernanceViewProps {
 
 function decisionChip(decision: string): string {
   const upper = decision.toUpperCase();
-  if (upper.includes('ALLOW') || upper.includes('VERIFIED') || upper.includes('SUCCEEDED') || upper.includes('CONFIRMED')) {
+  if (
+    upper.includes('ALLOW') ||
+    upper.includes('VERIFIED') ||
+    upper.includes('SUCCEEDED') ||
+    upper.includes('CONFIRMED')
+  ) {
     return 'chip-success';
   }
-  if (upper.includes('FAILED') || upper.includes('BLOCK') || upper.includes('GUARDRAIL') || upper.includes('INVALID')) {
+  if (
+    upper.includes('FAILED') ||
+    upper.includes('BLOCK') ||
+    upper.includes('GUARDRAIL') ||
+    upper.includes('INVALID')
+  ) {
     return 'chip-error';
   }
-  if (upper.includes('RUNNING') || upper.includes('QUEUED') || upper.includes('CLARIFY') || upper.includes('PENDING')) {
+  if (
+    upper.includes('RUNNING') ||
+    upper.includes('QUEUED') ||
+    upper.includes('CLARIFY') ||
+    upper.includes('PENDING')
+  ) {
     return 'chip-warning';
   }
   return 'chip-neutral';
 }
 
 export function GovernanceView({
-  mode,
   apiConfig,
   revisions,
   auditLogs,
@@ -50,7 +62,7 @@ export function GovernanceView({
   const activeJobId = selectedJob?.job_id ?? null;
 
   useEffect(() => {
-    if (mode !== 'live' || !activeJobId) {
+    if (!activeJobId) {
       return;
     }
     const unsub = subscribeJobEvents(
@@ -68,25 +80,21 @@ export function GovernanceView({
       },
     );
     return unsub;
-  }, [activeJobId, mode, apiConfig]);
+  }, [activeJobId, apiConfig]);
 
   const streamEvents: JobEvent[] = !selectedJob
     ? []
-    : mode === 'demo'
-      ? (selectedJob.events ?? [])
-      : [...(selectedJob.events ?? []), ...(liveEventsByJob[selectedJob.job_id] ?? [])];
+    : [...(selectedJob.events ?? []), ...(liveEventsByJob[selectedJob.job_id] ?? [])];
 
   const streamStatus = !selectedJob
     ? 'idle'
-    : mode === 'demo'
-      ? 'demo_replay'
-      : (liveStatusByJob[selectedJob.job_id] ?? 'connecting');
+    : (liveStatusByJob[selectedJob.job_id] ?? 'connecting');
 
   return (
     <section id="panel-governance" className="stack-md">
-      <div className="page-header" style={{ marginBottom: 8 }}>
+      <div className="page-header" style={{ marginBlockEnd: '0.5rem' }}>
         <div>
-          <h1>Governance, Audit Trail & Async Job SSE Monitor</h1>
+          <h1>Governance, Audit Trail &amp; Async Job SSE Monitor</h1>
           <p className="page-subtitle">
             Riwayat revisi PSIR terkunci (<span className="mono">/api/v1/psir/history</span>), log kepatuhan
             otorisasi (<span className="mono">/api/v1/audit/logs</span>), serta pemantauan job asinkron via
@@ -100,7 +108,7 @@ export function GovernanceView({
           onClick={onRefresh}
           disabled={loading}
         >
-          <RefreshCw size={15} />
+          <RefreshCw size={15} aria-hidden="true" />
           <span>{loading ? 'Menyegarkan…' : 'Segarkan Data'}</span>
         </button>
       </div>
@@ -108,19 +116,24 @@ export function GovernanceView({
       {/* Async Job Monitor + Live SSE Stream */}
       <div className="grid-2">
         <div className="surface-card">
-          <div className="row-between" style={{ marginBottom: 12 }}>
-            <h2 className="section-title" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0 }}>
-              <Activity size={17} /> Antrean Async Jobs
+          <div className="row-between" style={{ marginBlockEnd: '0.75rem' }}>
+            <h2 className="section-title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0 }}>
+              <Activity size={17} aria-hidden="true" /> Antrean Async Jobs
             </h2>
             <span className="chip chip-neutral tnum">{jobs.length} job</span>
           </div>
 
           {jobs.length === 0 ? (
-            <p className="section-desc" style={{ marginBottom: 0 }}>
-              Belum ada async job tercatat pada server.
+            <p className="section-desc" style={{ marginBlockEnd: 0 }}>
+              Belum ada async job tercatat pada server FastAPI.
             </p>
           ) : (
-            <div className="table-wrap">
+            <div
+              className="table-wrap scroller"
+              tabIndex={0}
+              role="region"
+              aria-label="Tabel antrean async jobs"
+            >
               <table className="data-table">
                 <thead>
                   <tr>
@@ -140,7 +153,7 @@ export function GovernanceView({
                       <td className="mono">
                         <strong>{job.job_id}</strong>
                       </td>
-                      <td className="mono" style={{ fontSize: 12 }}>
+                      <td className="mono" style={{ fontSize: '0.76rem' }}>
                         {job.kind}
                       </td>
                       <td>{job.progress_stage}</td>
@@ -156,18 +169,18 @@ export function GovernanceView({
         </div>
 
         <div className="surface-card">
-          <div className="row-between" style={{ marginBottom: 12 }}>
-            <h2 className="section-title" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0 }}>
-              <Radio size={17} /> Live SSE Event Stream
+          <div className="row-between" style={{ marginBlockEnd: '0.75rem' }}>
+            <h2 className="section-title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0 }}>
+              <Radio size={17} aria-hidden="true" /> Live SSE Event Stream
             </h2>
             <span className="chip chip-primary mono">{streamStatus}</span>
           </div>
 
           <div
-            className="code-pane"
+            className="code-pane scroller"
             role="log"
             aria-live="polite"
-            style={{ minHeight: 190, maxHeight: 280 }}
+            style={{ minBlockSize: '11rem', maxBlockSize: '18rem' }}
           >
             {streamEvents.length === 0
               ? 'Pilih salah satu job di sebelah kiri untuk memantau event verifikasi & solver secara real-time.'
@@ -181,82 +194,106 @@ export function GovernanceView({
       {/* PSIR Revision History + Audit Log */}
       <div className="grid-2-eq">
         <div className="surface-card">
-          <div className="row-between" style={{ marginBottom: 12 }}>
-            <h2 className="section-title" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0 }}>
-              <History size={17} /> Riwayat Revisi PSIR Terkunci
+          <div className="row-between" style={{ marginBlockEnd: '0.75rem' }}>
+            <h2 className="section-title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0 }}>
+              <History size={17} aria-hidden="true" /> Riwayat Revisi PSIR Terkunci
             </h2>
             <span className="chip chip-neutral tnum">{revisions.length} revisi</span>
           </div>
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Problem ID</th>
-                  <th>Rev</th>
-                  <th>Authority</th>
-                  <th>SHA-256</th>
-                </tr>
-              </thead>
-              <tbody>
-                {revisions.map((rev, idx) => (
-                  <tr key={`${rev.problem_id}-${rev.revision}-${idx}`}>
-                    <td className="mono" style={{ wordBreak: 'break-word', maxWidth: 190 }}>
-                      <strong>{rev.problem_id}</strong>
-                    </td>
-                    <td className="mono tnum">v{rev.revision}</td>
-                    <td style={{ wordBreak: 'break-word' }}>{rev.authority}</td>
-                    <td className="mono" style={{ fontSize: 11.5, whiteSpace: 'nowrap' }} title={rev.psir_sha256}>
-                      {rev.psir_sha256.slice(0, 10)}…
-                    </td>
+          {revisions.length === 0 ? (
+            <p className="section-desc" style={{ marginBlockEnd: 0 }}>
+              Belum ada revisi PSIR tersimpan di basis data server.
+            </p>
+          ) : (
+            <div
+              className="table-wrap scroller"
+              tabIndex={0}
+              role="region"
+              aria-label="Tabel riwayat revisi PSIR terkunci"
+            >
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Problem ID</th>
+                    <th>Rev</th>
+                    <th>Authority</th>
+                    <th>SHA-256</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {revisions.map((rev, idx) => (
+                    <tr key={`${rev.problem_id}-${rev.revision}-${idx}`}>
+                      <td className="mono">
+                        <strong>{rev.problem_id}</strong>
+                      </td>
+                      <td className="mono tnum">v{rev.revision}</td>
+                      <td>{rev.authority || '—'}</td>
+                      <td className="mono" style={{ fontSize: '0.74rem', whiteSpace: 'nowrap' }} title={rev.psir_sha256}>
+                        {rev.psir_sha256.slice(0, 10)}…
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
 
         <div className="surface-card">
-          <div className="row-between" style={{ marginBottom: 12 }}>
-            <h2 className="section-title" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0 }}>
-              <ShieldCheck size={17} /> Compliance Audit Trail
+          <div className="row-between" style={{ marginBlockEnd: '0.75rem' }}>
+            <h2 className="section-title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: 0 }}>
+              <ShieldCheck size={17} aria-hidden="true" /> Compliance Audit Trail
             </h2>
             <span className="chip chip-neutral tnum">{auditLogs.length} entri</span>
           </div>
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Waktu</th>
-                  <th>Aksi</th>
-                  <th>Subjek / Role</th>
-                  <th>Keputusan</th>
-                </tr>
-              </thead>
-              <tbody>
-                {auditLogs.map((log, idx) => (
-                  <tr key={log.id ?? idx}>
-                    <td className="mono" style={{ fontSize: 11.5, whiteSpace: 'nowrap' }}>
-                      {log.timestamp.slice(11, 19)}
-                    </td>
-                    <td className="mono" style={{ fontSize: 11.5, wordBreak: 'break-word' }}>
-                      {log.action}
-                    </td>
-                    <td style={{ fontSize: 12 }}>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 5 }}>
-                        <span style={{ wordBreak: 'break-word' }}>{log.subject}</span>
-                        <span className="chip chip-neutral" style={{ fontSize: 10.5, padding: '1px 7px' }}>
-                          {log.role}
-                        </span>
-                      </div>
-                    </td>
-                    <td>
-                      <span className={`chip ${decisionChip(log.decision)}`}>{log.decision}</span>
-                    </td>
+          {auditLogs.length === 0 ? (
+            <p className="section-desc" style={{ marginBlockEnd: 0 }}>
+              Belum ada entri audit kepatuhan tercatat pada server.
+            </p>
+          ) : (
+            <div
+              className="table-wrap scroller"
+              tabIndex={0}
+              role="region"
+              aria-label="Tabel compliance audit trail"
+            >
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Waktu</th>
+                    <th>Aksi</th>
+                    <th>Subjek / Role</th>
+                    <th>Keputusan</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {auditLogs.map((log, idx) => (
+                    <tr key={log.id ?? idx}>
+                      <td className="mono" style={{ fontSize: '0.74rem', whiteSpace: 'nowrap' }}>
+                        {typeof log.created_at === 'string' && log.created_at.length >= 19
+                          ? log.created_at.slice(11, 19)
+                          : (log.created_at ?? '—')}
+                      </td>
+                      <td className="mono" style={{ fontSize: '0.74rem' }}>
+                        {log.action}
+                      </td>
+                      <td style={{ fontSize: '0.76rem' }}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 5 }}>
+                          <span>{log.actor || '—'}</span>
+                          <span className="chip chip-neutral" style={{ fontSize: '0.68rem', paddingBlock: 1, paddingInline: 6 }}>
+                            {log.role}
+                          </span>
+                        </div>
+                      </td>
+                      <td>
+                        <span className={`chip ${decisionChip(log.decision)}`}>{log.decision}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
     </section>

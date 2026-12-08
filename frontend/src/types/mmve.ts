@@ -1,8 +1,8 @@
 /* Strict TypeScript contracts mirroring FastAPI /api/v1 & mmve.psve / mmve.solver */
 
 export type WorkspaceTab = 'workbench' | 'psve' | 'privacy' | 'governance';
-export type ConnectionMode = 'demo' | 'live';
 export type PromptMode = 'extract' | 'brainstorm' | 'revise';
+export type LLMProvider = 'gemini' | 'openai' | 'anthropic' | 'ollama';
 
 export interface BrainstormProposal {
   problem_framing: string;
@@ -387,20 +387,25 @@ export interface JobRecord {
 }
 
 export interface PSIRRevisionRecord {
+  id?: string | number;
+  tenant_id?: string;
   problem_id: string;
   revision: number;
   psir_sha256: string;
-  authority: string;
+  status?: string;
+  authority?: string | null;
   created_at: string;
 }
 
 export interface AuditLogRecord {
   id?: string | number;
-  timestamp: string;
-  subject: string;
+  tenant_id?: string;
+  request_id?: string | null;
+  actor: string;
   role: string;
   action: string;
   decision: string;
-  resource_id?: string;
-  request_id?: string;
+  resource_id?: string | null;
+  details?: Record<string, unknown>;
+  created_at: string;
 }
