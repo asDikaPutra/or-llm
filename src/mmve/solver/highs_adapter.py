@@ -115,6 +115,27 @@ def solve_with_highs(
     runtime_ms = round((time.perf_counter() - t0) * 1000.0, 3)
 
     model_status = h.getModelStatus()
+    if (
+        model_status == highspy.HighsModelStatus.kUnboundedOrInfeasible
+        and opts.presolve != "off"
+        and opts.disambiguate_unbounded_or_infeasible
+    ):
+        disambig = solve_with_highs(
+            compiled,
+            options=opts.model_copy(update={"presolve": "off"}),
+        )
+        total_ms = round((time.perf_counter() - t0) * 1000.0, 3)
+        disambig_note = (
+            "HiGHS presolve returned kUnboundedOrInfeasible; automatically re-solved "
+            f"with presolve='off' to disambiguate -> {disambig.status.value}."
+        )
+        return disambig.model_copy(
+            update={
+                "runtime_ms": total_ms,
+                "notes": [disambig_note, *disambig.notes],
+            }
+        )
+
     raw_status = str(model_status)
     info = h.getInfo()
     sol = h.getSolution()

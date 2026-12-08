@@ -57,8 +57,8 @@ flowchart TD
 ├── PROJECT_CONTEXT.md                     # Visi, keputusan, prinsip desain, dan batas jaminan
 ├── ROADMAP.md                             # Peta jalan riset & pengembangan Fase 1–9
 ├── src/mmve/                              # MMVE core, mmve.llm, mmve.solver (HiGHS), mmve.api (FastAPI), CLI
-├── tests/                                 # Suite automated tests (103 uji: fixture, mutasi, formal, adversarial, equivalence, affine, diverse LP/IP/MILP, LLM, guardrails, privacy, solver, CLI, API, security/DB)
-├── benchmarks/                            # Fase 7–9, Adversarial, Tahap 3 Equivalence, Tahap 4 Affine & Tahap 5 Diverse LP/IP/MILP
+├── tests/                                 # Suite automated tests (106 uji: fixture, mutasi, formal, adversarial, equivalence, affine, diverse LP/IP/MILP, infeasible/unbounded, LLM, guardrails, privacy, solver, CLI, API, security/DB)
+├── benchmarks/                            # Fase 7–9, Adversarial, Tahap 3 Equivalence, Tahap 4 Affine, Tahap 5 Diverse & Tahap 6 Infeasible/Unbounded
 │   ├── suite.py                           # 44 kasus (LP, IP biner/umum, MILP, Epigraph, MUT-01..14, kontrol)
 │   ├── run_evaluation.py                  # Runner evaluasi MMVE Fase 7
 │   ├── run_phase8_llm_eval.py             # Runner evaluasi LLM dengan vs tanpa verifier Fase 8
@@ -67,7 +67,8 @@ flowchart TD
 │   ├── run_advanced_equivalence_test.py   # Runner Tahap 3: Advanced Equivalence & Auxiliary Projection (E01–E18)
 │   ├── run_affine_mapping_test.py         # Runner Tahap 4: Affine Decision Mapping & Change-of-Variables (A01–A12)
 │   ├── run_diverse_benchmarks.py          # Runner Tahap 5: Diverse LP, IP, & MILP Benchmarks (D01–D08, 16 kasus)
-│   └── results/                           # Artefak terukur (phase7, phase8, phase9, adversarial, advanced_equivalence, affine, diverse)
+│   ├── run_infeasible_unbounded_test.py   # Runner Tahap 6: Infeasible, Vacuous, Singleton & Unbounded (IU01–IU16)
+│   └── results/                           # Artefak terukur (phase7, phase8, phase9, adversarial, advanced_equivalence, affine, diverse, infeasible_unbounded)
 ├── docs/
 │   ├── mathematical_model_metamodel.md    # Fase 1: Metamodel matematis LP, IP, dan MILP
 │   ├── mir_specification.md               # Fase 2: Spesifikasi MIR 0.1.0, AST, satuan, & kode error
@@ -85,7 +86,8 @@ flowchart TD
 │   ├── adversarial_verification_report.md # Laporan pengujian adversarial 20 mutasi (M01–M20)
 │   ├── advanced_equivalence_report.md     # Laporan Tahap 3: Advanced Mathematical Equivalence (E01–E18)
 │   ├── affine_mapping_report.md           # Laporan Tahap 4: Affine Decision Mapping & Change-of-Variables (A01–A12)
-│   └── diverse_benchmarks_report.md       # Laporan Tahap 5: Diverse LP, IP, & MILP Benchmarks (D01–D08)
+│   ├── diverse_benchmarks_report.md       # Laporan Tahap 5: Diverse LP, IP, & MILP Benchmarks (D01–D08)
+│   └── infeasible_unbounded_report.md     # Laporan Tahap 6: Infeasible, Vacuous, Singleton & Unbounded (IU01–IU16)
 ├── schemas/
 │   └── mir/
 │       └── 0.1.0.schema.json              # JSON Schema Draft 2020-12 untuk MIR 0.1.0

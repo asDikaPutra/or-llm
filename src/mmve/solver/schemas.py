@@ -201,6 +201,7 @@ class SolverOptions(BaseModel):
     threads: int = Field(default=1, ge=1)
     presolve: str = Field(default="on")  # "on", "off", "choose"
     random_seed: int = Field(default=0, ge=0)
+    disambiguate_unbounded_or_infeasible: bool = Field(default=True)
 
 
 class SolverResult(BaseModel):

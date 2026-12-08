@@ -184,6 +184,7 @@ def verify_solution(
     objective_unit_scale: Fraction = Fraction(1),
     objective_regime: str = "deterministic",
     tolerances: SolutionTolerances | None = None,
+    formal_feasible_region_empty: bool | None = None,
 ) -> SolutionVerificationReport:
     """Independently verify a solver result against exact MIR and (optionally) PSIR oracle."""
     tol = tolerances or SolutionTolerances()
@@ -202,10 +203,32 @@ def verify_solution(
 
     # --- Handle non-primal termination statuses honestly ---
     if solver_result.status == SolverStatus.INFEASIBLE:
+        if formal_feasible_region_empty is False:
+            return SolutionVerificationReport(
+                status=SolutionVerificationStatus.REJECTED_SOLUTION_MISMATCH,
+                mir_model_id=instance.model_id,
+                mir_sha256=compiled.source_mir_sha256,
+                compiled_sha256=compiled.compiled_sha256,
+                psir_id=psir_id,
+                psir_sha256=psir_sha,
+                solver_status=solver_result.status,
+                tolerances=tol,
+                violations=["solver_infeasible_contradicts_formal_nonempty_proof"],
+                caveats=caveats
+                + [
+                    "Solver reported INFEASIBLE, contradicting Z3 exact formal proof that "
+                    "the feasible region is non-empty (DIAG-NONEMPTY = SAT)."
+                ],
+            )
         if compiled.has_compile_time_infeasibility:
             caveats.append(
                 "Infeasibility was established exactly in rational arithmetic at compile time: "
                 + "; ".join(compiled.compile_time_infeasibility_reasons)
+            )
+        elif formal_feasible_region_empty is True:
+            caveats.append(
+                "Infeasibility is independently confirmed in exact arithmetic by Z3 formal "
+                "verification (DIAG-NONEMPTY = UNSAT)."
             )
         else:
             caveats.append(
@@ -225,7 +248,30 @@ def verify_solution(
         )
 
     if solver_result.status == SolverStatus.UNBOUNDED:
-        caveats.append("Solver reported UNBOUNDED; no finite optimal solution exists.")
+        if formal_feasible_region_empty is True:
+            return SolutionVerificationReport(
+                status=SolutionVerificationStatus.REJECTED_SOLUTION_MISMATCH,
+                mir_model_id=instance.model_id,
+                mir_sha256=compiled.source_mir_sha256,
+                compiled_sha256=compiled.compiled_sha256,
+                psir_id=psir_id,
+                psir_sha256=psir_sha,
+                solver_status=solver_result.status,
+                tolerances=tol,
+                violations=["solver_unbounded_contradicts_formal_empty_proof"],
+                caveats=caveats
+                + [
+                    "Solver reported UNBOUNDED, contradicting Z3 exact formal proof that "
+                    "the feasible region is empty (DIAG-NONEMPTY = UNSAT)."
+                ],
+            )
+        if formal_feasible_region_empty is False:
+            caveats.append(
+                "Non-empty feasible region was independently confirmed by Z3 (DIAG-NONEMPTY = SAT); "
+                "solver established unbounded objective with no finite optimal solution."
+            )
+        else:
+            caveats.append("Solver reported UNBOUNDED; no finite optimal solution exists.")
         return SolutionVerificationReport(
             status=SolutionVerificationStatus.UNBOUNDED_REPORTED,
             mir_model_id=instance.model_id,

@@ -93,6 +93,7 @@ def verify_and_solve(
         objective_unit_scale=objective_unit_scale,
         objective_regime=objective_regime,
         tolerances=solution_tolerances,
+        formal_feasible_region_empty=report.vacuity.feasible_region_empty,
     )
 
     return EndToEndSolveResult(
@@ -158,6 +159,7 @@ def solve_verified_llm_result(
         objective_unit_scale=objective_unit_scale,
         objective_regime=objective_regime,
         tolerances=solution_tolerances,
+        formal_feasible_region_empty=pipeline_result.final_report.vacuity.feasible_region_empty,
     )
 
     return EndToEndSolveResult(
