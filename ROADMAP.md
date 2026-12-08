@@ -1,7 +1,7 @@
 # Research & Development Roadmap — OR + LLM
 
 ## Tujuan dan status
-Riset Fase 1, rancangan MIR 0.1.0, spesifikasi masalah, formalisasi kebenaran Fase 4, metodologi verifikasi Fase 5, implementasi library MMVE Fase 6, serta evaluasi benchmark lintas domain Fase 7 (tanpa LLM) telah selesai dan reproducible. Cakupan awal yang disetujui meliputi LP, IP, dan MILP deterministik, satu fungsi objektif skalar, himpunan indeks berhingga, dan data tetap pada setiap instans. Belum ada penetapan domain produk atau estimasi waktu.
+Riset Fase 1, rancangan MIR 0.1.0, spesifikasi masalah, formalisasi kebenaran Fase 4, metodologi verifikasi Fase 5, implementasi library MMVE Fase 6, evaluasi benchmark Fase 7, serta integrasi LLM berbasis LangChain & LangGraph Fase 8 telah selesai dan teruji. Cakupan awal yang disetujui meliputi LP, IP, dan MILP deterministik, satu fungsi objektif skalar, himpunan indeks berhingga, dan data tetap pada setiap instans. Belum ada penetapan domain produk atau estimasi waktu.
 
 ## Fase 1 — Mathematical Model Anatomy
 - [x] Telaah literatur OR dan mathematical programming.
@@ -75,12 +75,12 @@ Output: [benchmark suite](benchmarks/suite.py), [runner evaluasi](benchmarks/run
 Acceptance gate: target metrik ditetapkan sebelum evaluasi; hasil dilaporkan terpisah berdasarkan jenis kesalahan dan cakupan; tidak ada klaim akurasi tanpa data. Mutasi ekuivalen dipisahkan dari kesalahan semantik.
 
 ## Fase 8 — LLM Integration
-- [ ] Bangun ekstraksi requirement dan klarifikasi asumsi.
-- [ ] Bangun generator MIR dengan output terstruktur.
-- [ ] Integrasikan verification gate, bounded repair loop dan human review.
-- [ ] Evaluasi model LLM dengan dan tanpa verifier pada benchmark yang sama.
+- [x] Bangun ekstraksi requirement dan klarifikasi asumsi.
+- [x] Bangun generator MIR dengan output terstruktur.
+- [x] Integrasikan verification gate, bounded repair loop dan human review.
+- [x] Evaluasi model LLM dengan dan tanpa verifier pada benchmark yang sama.
 
-Output: model generation engine dan evaluasi end-to-end formulasi.
+Output: modul [mmve.llm](src/mmve/llm/__init__.py) (LangChain + LangGraph), [evaluasi Fase 8](benchmarks/run_phase8_llm_eval.py), [hasil terukur](benchmarks/results/phase8_llm_eval.json), dan [dokumentasi integrasi LLM](docs/llm_integration.md).
 
 Acceptance gate: kandidat yang gagal atau inconclusive tidak otomatis diteruskan sebagai model terverifikasi; perubahan requirement membutuhkan konfirmasi; perbaikan model memicu verifikasi ulang.
 
@@ -100,6 +100,6 @@ Acceptance gate: model yang dikompilasi sesuai dengan MIR dalam cakupan yang diu
 - Jangan menganggap lolos schema, lolos testing, atau hasil optimal solver sebagai bukti kebenaran semantik.
 - Verifikasi formal berlaku terhadap spesifikasi dan cakupan yang dinyatakan, bukan seluruh maksud pengguna.
 
-## Kelanjutan integrasi LLM
+## Kelanjutan compiler, solver, dan verifikasi solusi
 
-Fase 8 membangun ekstraksi kebutuhan & klarifikasi asumsi ke PSIR, generator MIR terstruktur yang *LLM-independent* pada antarmuka provider, serta *bounded repair loop* di belakang `strict_formal` verification gate [mmve](src/mmve/__init__.py) tanpa pernah mengeksekusi kode arbitrer dari LLM.
+Fase 9 mengompilasi MIR yang telah lulus gate [mmve](src/mmve/__init__.py) secara deterministik ke backend solver optimasi (kandidat HiGHS / Pyomo), melaporkan status kelayakan/optimalitas/gap secara jujur, lalu memeriksa ulang solusi solver terhadap oracle PSIR dengan toleransi eksplisit.

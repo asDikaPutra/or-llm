@@ -16,8 +16,9 @@ Fokus saat ini adalah penelitian dan pengembangan Mathematical Model Verificatio
 - Rancangan Fase 5 tersedia di [Katalog aturan verifikasi](docs/verification_rule_catalog.md), [Protokol verifikasi formal](docs/formal_verification_protocol.md), dan [Strategi pengujian dan mutasi](docs/test_strategy.md).
 - Implementasi Fase 6 tersedia pada package [mmve](src/mmve/__init__.py) dengan dokumentasi API di [docs/api_reference.md](docs/api_reference.md) dan automated tests di `tests/`.
 - Evaluasi Fase 7 tersedia pada [benchmark suite](benchmarks/suite.py), [artefak hasil](benchmarks/results/phase7_results.json), dan [laporan evaluasi](docs/evaluation_report.md) (44 kasus lintas LP/IP/MILP/Epigraph; `FAR=0%`, `FRR=0%`, `MDR=100%` vs `90,9%` behavioral-only, `Proof Coverage=100%`, median runtime `45,3 ms` dalam cakupan instans tetap yang diuji).
-- Teknologi yang disetujui untuk MMVE Fase 6–7: Python 3.12, `jsonschema` (Draft 2020-12), `pydantic` v2, `z3-solver` (di subproses terisolasi lewat SMT-LIB 2.x), dan `pytest`. Pemilihan compiler/solver optimasi (kandidat Pyomo, HiGHS) belum final dan dijadwalkan di Fase 9.
-- Belum ada integrasi LLM (Fase 8) maupun compiler/solver pasca-gate (Fase 9).
+- Integrasi LLM Fase 8 tersedia pada package [mmve.llm](src/mmve/llm/__init__.py) berbasis **LangChain** (`langchain-core`) dan **LangGraph** (`langgraph`) dengan dokumentasi di [docs/llm_integration.md](docs/llm_integration.md) serta evaluasi reproducible di [benchmarks/results/phase8_llm_eval.json](benchmarks/results/phase8_llm_eval.json).
+- Teknologi yang disetujui hingga Fase 8: Python 3.12, `jsonschema` (Draft 2020-12), `pydantic` v2, `z3-solver` (subproses terisolasi persisten), `langchain-core`, `langgraph`, dan `pytest`. Pemilihan compiler/solver optimasi (kandidat `highspy`/HiGHS, Pyomo) dijadwalkan di Fase 9.
+- Belum ada compiler/solver optimasi pasca-gate maupun independent solution verifier (Fase 9).
 
 ## 3. Tiga pertanyaan fundamental
 ### A. Mathematical Model Anatomy

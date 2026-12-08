@@ -1,0 +1,130 @@
+"""Structured MIR generator and deterministic MMVE RepairFeedback builder."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from langchain_core.language_models.chat_models import BaseChatModel
+from pydantic import ValidationError
+
+from mmve.llm.extractor import extract_json_text, message_content_to_str
+from mmve.llm.prompts import GENERATION_PROMPT, REPAIR_PROMPT
+from mmve.llm.schemas import CandidateBundle, RepairFeedback
+from mmve.report import VerificationReport
+from mmve.types import DuplicateKeyError, RuleStatus, StrictJSONError, loads_strict_json
+
+
+def build_repair_feedback(
+    report: VerificationReport,
+    *,
+    attempt: int,
+) -> RepairFeedback:
+    """Deterministically distill a FAILED VerificationReport into structured RepairFeedback."""
+    failed_rules: list[str] = []
+    static_errors: list[dict[str, Any]] = []
+    formal_counterexamples: list[dict[str, Any]] = []
+    behavioral_failures: list[dict[str, Any]] = []
+    summary_parts: list[str] = []
+
+    for r in report.rules:
+        if r.status != RuleStatus.FAILED:
+            continue
+        failed_rules.append(r.rule_id)
+
+        if r.module in ("precondition", "structural", "mathematical", "dimensional", "traceability", "semantic"):
+            for issue in r.evidence.get("issues", []):
+                static_errors.append(
+                    {
+                        "rule_id": r.rule_id,
+                        "code": issue.get("code"),
+                        "pointer": issue.get("pointer", r.location),
+                        "message": issue.get("message"),
+                    }
+                )
+            if r.evidence.get("issues"):
+                first = r.evidence["issues"][0]
+                summary_parts.append(f"{r.rule_id} ({first.get('code')} at {first.get('pointer', '')}): {first.get('message')}")
+        elif r.module == "formal":
+            ce = {
+                "rule_id": r.rule_id,
+                "obligation_id": r.evidence.get("obligation_id"),
+                "disagreement": r.evidence.get("disagreement"),
+            }
+            for key in (
+                "counterexample_decision",
+                "counterexample_aux",
+                "psir_violations",
+                "mir_violations",
+                "observation_mismatches",
+                "left_decision",
+                "right_decision",
+                "psir_preference",
+                "mir_preference",
+                "psir_objective",
+                "mir_objective",
+                "psir_objectives",
+                "mir_objectives",
+                "objective_y1",
+                "objective_y2",
+            ):
+                if key in r.evidence:
+                    ce[key] = r.evidence[key]
+            formal_counterexamples.append(ce)
+            summary_parts.append(
+                f"{r.rule_id} ({ce.get('obligation_id')}): {ce.get('disagreement')}"
+            )
+        elif r.module == "behavioral":
+            for fail in r.evidence.get("failures", [])[:3]:
+                behavioral_failures.append({"rule_id": r.rule_id, "detail": fail})
+
+    return RepairFeedback(
+        attempt=attempt,
+        gate_decision=report.gate.decision,
+        failed_rules=failed_rules,
+        static_errors=static_errors,
+        formal_counterexamples=formal_counterexamples,
+        behavioral_failures=behavioral_failures,
+        summary="; ".join(summary_parts) if summary_parts else f"Failed rules: {', '.join(failed_rules)}",
+    )
+
+
+def generate_candidate_bundle(
+    chat_model: BaseChatModel,
+    psir: dict[str, Any],
+    *,
+    feedback: RepairFeedback | None = None,
+    previous_mir: dict[str, Any] | None = None,
+) -> tuple[CandidateBundle | None, str | None]:
+    """Invoke a LangChain BaseChatModel to generate or repair a structured MIR CandidateBundle.
+
+    Strictly parses JSON without duplicate keys and validates against CandidateBundle.
+    Never executes arbitrary code emitted by the LLM.
+    """
+    psir_json = json.dumps(psir, indent=2, sort_keys=True)
+    if feedback is None:
+        chain = GENERATION_PROMPT | chat_model
+        response = chain.invoke({"psir_json": psir_json})
+    else:
+        chain = REPAIR_PROMPT | chat_model
+        response = chain.invoke(
+            {
+                "psir_json": psir_json,
+                "previous_mir_json": json.dumps(previous_mir or {}, indent=2, sort_keys=True),
+                "attempt": feedback.attempt,
+                "feedback_json": feedback.model_dump_json(indent=2),
+            }
+        )
+
+    raw_text = extract_json_text(message_content_to_str(response.content))
+    try:
+        parsed = loads_strict_json(raw_text)
+    except (DuplicateKeyError, StrictJSONError) as exc:
+        return None, f"Strict JSON parse error from LLM output: {exc}"
+
+    try:
+        bundle = CandidateBundle.model_validate(parsed)
+    except ValidationError as exc:
+        return None, f"LLM output failed CandidateBundle schema validation: {exc.errors()}"
+
+    return bundle, None

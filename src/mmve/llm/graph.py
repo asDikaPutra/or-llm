@@ -1,0 +1,375 @@
+"""LangGraph StateGraph orchestrating MMVE Verification Gate, Bounded Repair Loop, and Human Review."""
+
+from __future__ import annotations
+
+from fractions import Fraction
+import time
+from typing import Any, TypedDict
+
+from langchain_core.language_models.chat_models import BaseChatModel
+from langgraph.checkpoint.memory import MemorySaver
+from langgraph.graph import END, START, StateGraph
+
+from mmve.engine import verify_candidate
+from mmve.formal.backend import SMTBackend
+from mmve.formal.verifier import FormalBudgets
+from mmve.llm.generator import build_repair_feedback, generate_candidate_bundle
+from mmve.llm.schemas import (
+    AttemptRecord,
+    PipelineOutcomeStatus,
+    PipelineResult,
+    RepairFeedback,
+)
+from mmve.psir.loader import validate_psir
+from mmve.report import VerificationReport
+from mmve.types import (
+    GateDecision,
+    GatePolicy,
+    RuleStatus,
+    parse_rational,
+    sha256_canonical_json,
+)
+
+
+class MMVEGraphState(TypedDict, total=False):
+    """Explicit LangGraph state flowing through extraction check, generation, verification, and repair."""
+
+    psir: dict[str, Any]
+    psir_sha256_lock: str
+    attempt: int
+    max_repairs: int
+    candidate_mir: dict[str, Any] | None
+    decision_mapping: list[dict[str, Any]] | None
+    objective_regime: str
+    objective_unit_scale: str
+    parse_error: str | None
+    last_report: VerificationReport | None
+    repair_feedback: RepairFeedback | None
+    history: list[AttemptRecord]
+    status: PipelineOutcomeStatus
+    clarification_questions: list[dict[str, Any]]
+    human_review_reason: str
+
+
+def build_mmve_langgraph(
+    chat_model: BaseChatModel,
+    *,
+    checks: list[dict[str, Any]] | None = None,
+    cases: list[dict[str, Any]] | None = None,
+    preferences: list[dict[str, Any]] | None = None,
+    run_behavioral: bool = True,
+    property_samples: int = 40,
+    backend: SMTBackend | None = None,
+    budgets: FormalBudgets | None = None,
+    checkpointer: Any | None = None,
+):
+    """Build and compile the LangGraph StateGraph for MMVE-gated MIR generation & bounded repair.
+
+    Graph topology:
+        START -> validate_psir_lock
+          ├─ unconfirmed -> END (NEEDS_CLARIFICATION)
+          └─ confirmed   -> generate_or_repair -> verify_with_mmve
+                                 ▲                    ├─ PASSED_FORMALLY_VERIFIED -> finalize_verified -> END
+                                 │                    ├─ INCONCLUSIVE             -> escalate_human_review -> END
+                                 └─ prepare_repair ◄──┼─ FAILED & attempt <= max_repairs
+                                                      └─ FAILED & attempt > max_repairs -> escalate_human_review -> END
+    """
+
+    def validate_psir_lock(state: MMVEGraphState) -> dict[str, Any]:
+        psir = state["psir"]
+        psir_res = validate_psir(psir)
+        current_hash = sha256_canonical_json(psir)
+        locked_hash = state.get("psir_sha256_lock") or current_hash
+
+        if current_hash != locked_hash:
+            return {
+                "psir_sha256_lock": locked_hash,
+                "status": PipelineOutcomeStatus.NEEDS_HUMAN_REVIEW,
+                "human_review_reason": "PSIR content hash diverged from locked baseline; fresh confirmation required.",
+            }
+
+        if psir_res.pre01_status != RuleStatus.PASSED:
+            return {
+                "psir_sha256_lock": locked_hash,
+                "status": PipelineOutcomeStatus.NEEDS_HUMAN_REVIEW,
+                "human_review_reason": f"PSIR failed structural validation (PRE-01): {[i.to_dict() for i in psir_res.issues.get('PRE-01', [])]}",
+            }
+
+        if psir_res.pre02_status != RuleStatus.PASSED:
+            open_qs = [q for q in psir.get("open_questions", []) if q.get("status") != "resolved"]
+            unconf_a = [a for a in psir.get("assumptions", []) if a.get("status") != "confirmed"]
+            questions = list(open_qs) + [
+                {"id": a["id"], "status": "open", "question": f"Confirm assumption: {a.get('statement', '')}"}
+                for a in unconf_a
+            ]
+            return {
+                "psir_sha256_lock": locked_hash,
+                "status": PipelineOutcomeStatus.NEEDS_CLARIFICATION,
+                "clarification_questions": questions,
+                "human_review_reason": "PSIR baseline is not confirmed or has open questions/proposed assumptions.",
+            }
+
+        if psir_res.pre03_status != RuleStatus.PASSED:
+            return {
+                "psir_sha256_lock": locked_hash,
+                "status": PipelineOutcomeStatus.NEEDS_HUMAN_REVIEW,
+                "human_review_reason": f"PSIR contract {psir.get('contract')!r} is not supported by MMVE.",
+            }
+
+        return {"psir_sha256_lock": locked_hash}
+
+    def route_after_psir_check(state: MMVEGraphState) -> str:
+        if state.get("status") in (
+            PipelineOutcomeStatus.NEEDS_CLARIFICATION,
+            PipelineOutcomeStatus.NEEDS_HUMAN_REVIEW,
+        ):
+            return "stop"
+        return "generate"
+
+    def generate_or_repair(state: MMVEGraphState) -> dict[str, Any]:
+        next_attempt = int(state.get("attempt", 0)) + 1
+        bundle, err = generate_candidate_bundle(
+            chat_model,
+            state["psir"],
+            feedback=state.get("repair_feedback"),
+            previous_mir=state.get("candidate_mir"),
+        )
+        if bundle is None:
+            return {
+                "attempt": next_attempt,
+                "candidate_mir": None,
+                "decision_mapping": None,
+                "parse_error": err,
+            }
+        return {
+            "attempt": next_attempt,
+            "candidate_mir": bundle.mir,
+            "decision_mapping": bundle.decision_mapping,
+            "objective_regime": bundle.objective_regime,
+            "objective_unit_scale": bundle.objective_unit_scale,
+            "parse_error": None,
+        }
+
+    def verify_with_mmve(state: MMVEGraphState) -> dict[str, Any]:
+        t0 = time.perf_counter()
+        attempt = int(state["attempt"])
+        history = list(state.get("history", []))
+
+        # Integrity guard: ensure locked PSIR was never mutated across iterations
+        if sha256_canonical_json(state["psir"]) != state["psir_sha256_lock"]:
+            return {
+                "last_report": None,
+                "status": PipelineOutcomeStatus.NEEDS_HUMAN_REVIEW,
+                "human_review_reason": "PSIR integrity violation: PSIR hash changed during repair loop.",
+            }
+
+        # Handle malformed LLM JSON envelope as a repairable FAILED attempt
+        if state.get("parse_error") or state.get("candidate_mir") is None or state.get("decision_mapping") is None:
+            err_msg = state.get("parse_error") or "Missing candidate_mir or decision_mapping"
+            fb = RepairFeedback(
+                attempt=attempt,
+                gate_decision=GateDecision.FAILED,
+                failed_rules=["LLM_SCHEMA"],
+                parse_error=err_msg,
+                summary=err_msg,
+            )
+            elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            history.append(
+                AttemptRecord(
+                    attempt=attempt,
+                    mir_sha256=None,
+                    gate_decision=GateDecision.FAILED,
+                    evidence_level="rejected",
+                    failed_rules=["LLM_SCHEMA"],
+                    parse_error=err_msg,
+                    repair_feedback=fb,
+                    elapsed_ms=elapsed_ms,
+                )
+            )
+            return {
+                "last_report": None,
+                "repair_feedback": fb,
+                "history": history,
+            }
+
+        try:
+            kappa = parse_rational(state.get("objective_unit_scale", "1"))
+        except ValueError:
+            kappa = Fraction(0)  # Will be cleanly rejected by SEM-01
+
+        report = verify_candidate(
+            psir=state["psir"],
+            mir=state["candidate_mir"],
+            decision_mapping=state["decision_mapping"],
+            checks=checks,
+            cases=cases,
+            preferences=preferences,
+            objective_unit_scale=kappa,
+            objective_regime=state.get("objective_regime", "deterministic"),
+            profile_id=f"{state['psir'].get('problem_id', 'model')}::attempt_{attempt}",
+            run_behavioral=run_behavioral,
+            run_formal=True,
+            property_samples=property_samples,
+            policy=GatePolicy.STRICT_FORMAL,
+            backend=backend,
+            budgets=budgets,
+        )
+        elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        failed = [r.rule_id for r in report.rules if r.status == RuleStatus.FAILED]
+        inconc = [r.rule_id for r in report.rules if r.status == RuleStatus.INCONCLUSIVE]
+        fb = build_repair_feedback(report, attempt=attempt) if report.gate.decision == GateDecision.FAILED else None
+
+        history.append(
+            AttemptRecord(
+                attempt=attempt,
+                mir_sha256=report.artifacts.mir.sha256,
+                gate_decision=report.gate.decision,
+                evidence_level=report.gate.evidence_level,
+                failed_rules=failed,
+                inconclusive_rules=inconc,
+                repair_feedback=fb,
+                elapsed_ms=elapsed_ms,
+            )
+        )
+        return {
+            "last_report": report,
+            "repair_feedback": fb,
+            "history": history,
+        }
+
+    def route_after_verify(state: MMVEGraphState) -> str:
+        if state.get("status") == PipelineOutcomeStatus.NEEDS_HUMAN_REVIEW:
+            return "human_review"
+
+        report = state.get("last_report")
+        attempt = int(state["attempt"])
+        max_repairs = int(state["max_repairs"])
+
+        if report is not None:
+            if report.gate.decision == GateDecision.PASSED_FORMALLY_VERIFIED:
+                return "verified"
+            if report.gate.decision == GateDecision.INCONCLUSIVE:
+                # Strict fail-safe: INCONCLUSIVE never retries blindly or passes
+                return "human_review"
+
+        # FAILED (either report FAILED or malformed JSON)
+        # Attempt 1 is initial generation; up to max_repairs additional repairs allowed -> total 1 + max_repairs attempts
+        if attempt <= max_repairs:
+            return "repair"
+        return "human_review"
+
+    def prepare_repair(state: MMVEGraphState) -> dict[str, Any]:
+        # repair_feedback is already populated by verify_with_mmve; explicit node makes graph auditable
+        return {"repair_feedback": state.get("repair_feedback")}
+
+    def finalize_verified(state: MMVEGraphState) -> dict[str, Any]:
+        return {"status": PipelineOutcomeStatus.VERIFIED}
+
+    def escalate_human_review(state: MMVEGraphState) -> dict[str, Any]:
+        if state.get("human_review_reason"):
+            return {"status": PipelineOutcomeStatus.NEEDS_HUMAN_REVIEW}
+        report = state.get("last_report")
+        if report is not None and report.gate.decision == GateDecision.INCONCLUSIVE:
+            reason = f"MMVE gate returned INCONCLUSIVE: {'; '.join(report.gate.reasons)}"
+        else:
+            reason = (
+                f"Bounded repair loop exhausted ({state['attempt']} attempt(s), "
+                f"max_repairs={state['max_repairs']}) without passing MMVE strict_formal gate."
+            )
+        return {
+            "status": PipelineOutcomeStatus.NEEDS_HUMAN_REVIEW,
+            "human_review_reason": reason,
+        }
+
+    builder = StateGraph(MMVEGraphState)
+    builder.add_node("validate_psir_lock", validate_psir_lock)
+    builder.add_node("generate_or_repair", generate_or_repair)
+    builder.add_node("verify_with_mmve", verify_with_mmve)
+    builder.add_node("prepare_repair", prepare_repair)
+    builder.add_node("finalize_verified", finalize_verified)
+    builder.add_node("escalate_human_review", escalate_human_review)
+
+    builder.add_edge(START, "validate_psir_lock")
+    builder.add_conditional_edges(
+        "validate_psir_lock",
+        route_after_psir_check,
+        {"generate": "generate_or_repair", "stop": END},
+    )
+    builder.add_edge("generate_or_repair", "verify_with_mmve")
+    builder.add_conditional_edges(
+        "verify_with_mmve",
+        route_after_verify,
+        {
+            "verified": "finalize_verified",
+            "repair": "prepare_repair",
+            "human_review": "escalate_human_review",
+        },
+    )
+    builder.add_edge("prepare_repair", "generate_or_repair")
+    builder.add_edge("finalize_verified", END)
+    builder.add_edge("escalate_human_review", END)
+
+    return builder.compile(checkpointer=checkpointer)
+
+
+def run_llm_verification_pipeline(
+    chat_model: BaseChatModel,
+    psir: dict[str, Any],
+    *,
+    max_repairs: int = 3,
+    checks: list[dict[str, Any]] | None = None,
+    cases: list[dict[str, Any]] | None = None,
+    preferences: list[dict[str, Any]] | None = None,
+    run_behavioral: bool = True,
+    property_samples: int = 40,
+    backend: SMTBackend | None = None,
+    budgets: FormalBudgets | None = None,
+    thread_id: str | None = None,
+) -> PipelineResult:
+    """Execute the LangGraph MMVE verification & bounded repair pipeline end-to-end."""
+    checkpointer = MemorySaver() if thread_id else None
+    graph = build_mmve_langgraph(
+        chat_model,
+        checks=checks,
+        cases=cases,
+        preferences=preferences,
+        run_behavioral=run_behavioral,
+        property_samples=property_samples,
+        backend=backend,
+        budgets=budgets,
+        checkpointer=checkpointer,
+    )
+    initial_state: MMVEGraphState = {
+        "psir": psir,
+        "psir_sha256_lock": sha256_canonical_json(psir),
+        "attempt": 0,
+        "max_repairs": max_repairs,
+        "candidate_mir": None,
+        "decision_mapping": None,
+        "objective_regime": "deterministic",
+        "objective_unit_scale": "1",
+        "parse_error": None,
+        "last_report": None,
+        "repair_feedback": None,
+        "history": [],
+        "clarification_questions": [],
+        "human_review_reason": "",
+    }
+    config = {"configurable": {"thread_id": thread_id}} if thread_id else None
+    final_state: MMVEGraphState = graph.invoke(initial_state, config=config)
+
+    status = final_state["status"]
+    verified = status == PipelineOutcomeStatus.VERIFIED
+    return PipelineResult(
+        status=status,
+        psir_sha256=final_state["psir_sha256_lock"],
+        psir_revision=psir.get("revision") if isinstance(psir, dict) else None,
+        attempts_used=int(final_state.get("attempt", 0)),
+        max_repairs=max_repairs,
+        verified_mir=final_state.get("candidate_mir") if verified else None,
+        verified_mapping=final_state.get("decision_mapping") if verified else None,
+        final_report=final_state.get("last_report"),
+        clarification_questions=final_state.get("clarification_questions", []),
+        history=final_state.get("history", []),
+        human_review_reason=final_state.get("human_review_reason", ""),
+    )
