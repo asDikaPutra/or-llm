@@ -1,7 +1,7 @@
 # Research & Development Roadmap — OR + LLM
 
 ## Tujuan dan status
-Riset Fase 1, rancangan MIR 0.1.0, spesifikasi masalah untuk tiga contoh, formalisasi kebenaran formulasi Fase 4, serta metodologi verifikasi Fase 5 telah didokumentasikan. Cakupan awal yang disetujui meliputi LP, IP, dan MILP deterministik, satu fungsi objektif skalar, himpunan indeks berhingga, dan data tetap pada setiap instans. Belum ada penetapan domain produk atau estimasi waktu.
+Riset Fase 1, rancangan MIR 0.1.0, spesifikasi masalah untuk tiga contoh, formalisasi kebenaran formulasi Fase 4, metodologi verifikasi Fase 5, serta implementasi awal library MMVE Fase 6 (tanpa LLM) telah selesai dan teruji. Cakupan awal yang disetujui meliputi LP, IP, dan MILP deterministik, satu fungsi objektif skalar, himpunan indeks berhingga, dan data tetap pada setiap instans. Belum ada penetapan domain produk atau estimasi waktu.
 
 ## Fase 1 — Mathematical Model Anatomy
 - [x] Telaah literatur OR dan mathematical programming.
@@ -54,13 +54,13 @@ Output: [Katalog aturan dan gate](docs/verification_rule_catalog.md), [Protokol 
 Acceptance gate: setiap aturan mempunyai ID, prasyarat, algoritma, status, bukti yang diharapkan dan contoh uji; kebijakan gate membedakan formal proof dari testing.
 
 ## Fase 6 — MMVE Implementation
-- [ ] Implementasikan MIR parser, schema dan symbol/type analysis.
-- [ ] Implementasikan validator deterministik, dimensional dan traceability.
-- [ ] Implementasikan evaluator AST, behavioral testing dan adapter formal verification.
-- [ ] Implementasikan report, counterexample validation, resource limits dan gate.
-- [ ] Uji tanpa LLM menggunakan model yang dibuat manual.
+- [x] Implementasikan MIR parser, schema dan symbol/type analysis.
+- [x] Implementasikan validator deterministik, dimensional dan traceability.
+- [x] Implementasikan evaluator AST, behavioral testing dan adapter formal verification.
+- [x] Implementasikan report, counterexample validation, resource limits dan gate.
+- [x] Uji tanpa LLM menggunakan model yang dibuat manual.
 
-Output: library MMVE, automated tests dan dokumentasi API.
+Output: library [mmve](src/mmve/__init__.py), automated tests di [tests/](tests/test_formal_and_gate.py), dan [dokumentasi API](docs/api_reference.md).
 
 Acceptance gate: fixtures valid/invalid menghasilkan status yang diharapkan; unsupported, timeout dan unknown tidak lolos sebagai terbukti benar; counterexample dapat direproduksi. Teknologi dan struktur package ditetapkan setelah desain disetujui.
 
@@ -100,6 +100,6 @@ Acceptance gate: model yang dikompilasi sesuai dengan MIR dalam cakupan yang diu
 - Jangan menganggap lolos schema, lolos testing, atau hasil optimal solver sebagai bukti kebenaran semantik.
 - Verifikasi formal berlaku terhadap spesifikasi dan cakupan yang dinyatakan, bukan seluruh maksud pengguna.
 
-## Kelanjutan implementasi MMVE
+## Kelanjutan evaluasi engine
 
-Fase 6 mengimplementasikan library MMVE tanpa LLM sesuai [katalog aturan](docs/verification_rule_catalog.md), [protokol verifikasi formal](docs/formal_verification_protocol.md), dan [strategi pengujian](docs/test_strategy.md) setelah pilihan teknologi (mis. Python, Pydantic, Z3) serta struktur package disetujui.
+Fase 7 memakai library [mmve](src/mmve/__init__.py) dan [strategi pengujian dan mutasi](docs/test_strategy.md) untuk membangun benchmark lintas domain, menjalankan 14 operator mutasi independen (memisahkan *equivalent mutants*), serta mengukur metrik `FAR`, `FRR`, `MDR`, `Inconclusive Rate`, `Proof Coverage`, dan runtime secara reproducible.

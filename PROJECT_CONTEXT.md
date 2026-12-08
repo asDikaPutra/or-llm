@@ -14,8 +14,9 @@ Fokus saat ini adalah penelitian dan pengembangan Mathematical Model Verificatio
 - Rancangan Fase 3 tersedia di [Spesifikasi masalah dan acuan verifikasi](docs/problem_specification.md), dengan tiga spesifikasi contoh, oracle, dan matriks keterlacakan.
 - Rancangan Fase 4 tersedia di [Formalisasi kebenaran model matematis](docs/mathematical_correctness.md), meliputi proof obligations, proyeksi variabel bantu, cakupan parameter, semantik numerik, pemisahan sifat optimasi, dan teori logika SMT-LIB.
 - Rancangan Fase 5 tersedia di [Katalog aturan verifikasi](docs/verification_rule_catalog.md), [Protokol verifikasi formal](docs/formal_verification_protocol.md), dan [Strategi pengujian dan mutasi](docs/test_strategy.md).
-- Kandidat teknologi: Python, Pydantic, Z3, Pyomo, HiGHS. Pemilihan teknologi belum final.
-- Belum ada implementasi atau hasil benchmark yang dikonfirmasi.
+- Implementasi Fase 6 tersedia pada package [mmve](src/mmve/__init__.py) dengan dokumentasi API di [docs/api_reference.md](docs/api_reference.md) dan automated tests di `tests/`.
+- Teknologi yang disetujui untuk MMVE Fase 6: Python 3.12, `jsonschema` (Draft 2020-12), `pydantic` v2, `z3-solver` (di subproses terisolasi lewat SMT-LIB 2.x), dan `pytest`. Pemilihan compiler/solver optimasi (kandidat Pyomo, HiGHS) belum final dan dijadwalkan di Fase 9.
+- Belum ada hasil benchmark skala penuh (dijadwalkan di Fase 7) maupun integrasi LLM (Fase 8).
 
 ## 3. Tiga pertanyaan fundamental
 ### A. Mathematical Model Anatomy
