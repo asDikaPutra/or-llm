@@ -1,0 +1,247 @@
+{
+  "summary": {
+    "total_cases": 15,
+    "passed_cases": 15,
+    "failed_cases": 0,
+    "false_promotions_to_passed": 0,
+    "solver_gate_bypass_count": 0,
+    "all_passed": true
+  },
+  "cases": [
+    {
+      "id": "T01",
+      "category": "real_z3_rlimit_exhaustion",
+      "description": "Real Z3 subprocess with rlimit=1 on 25-var LP -> INCONCLUSIVE, solver blocked",
+      "expected_gate": "INCONCLUSIVE",
+      "actual_gate": "INCONCLUSIVE",
+      "blocked_by_gate": true,
+      "details": {
+        "inconclusive_rules": [
+          "FRM-01",
+          "FRM-02",
+          "FRM-05",
+          "FRM-06",
+          "FRM-07"
+        ],
+        "raw_statuses": {
+          "FRM-01": "unknown",
+          "FRM-02": "unknown",
+          "FRM-05": "unknown",
+          "FRM-06": "unknown",
+          "FRM-07": "unknown"
+        },
+        "evidence_level": "testing_only"
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "T02",
+      "category": "real_z3_timeout_quantified_qe",
+      "description": "Real Z3 subprocess with timeout_ms=1 on quantified LRA QE (12v+6buf) -> INCONCLUSIVE, solver blocked",
+      "expected_gate": "INCONCLUSIVE",
+      "actual_gate": "INCONCLUSIVE",
+      "blocked_by_gate": true,
+      "details": {
+        "inconclusive_rules": [
+          "FRM-01",
+          "FRM-02",
+          "FRM-07"
+        ],
+        "raw_statuses": {
+          "FRM-01": "timeout",
+          "FRM-02": "timeout",
+          "FRM-05": "unsat",
+          "FRM-06": "unsat",
+          "FRM-07": "timeout"
+        }
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "T03",
+      "category": "persistent_z3_worker_recovery",
+      "description": "Same persistent Z3 subprocess recovers cleanly after T01/T02 exhaustion -> PASSED + OPTIMAL (2200000)",
+      "expected_gate": "PASSED_FORMALLY_VERIFIED",
+      "actual_gate": "PASSED_FORMALLY_VERIFIED",
+      "blocked_by_gate": false,
+      "details": {
+        "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+        "reported_business_objective_exact": "2200000"
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "T04",
+      "category": "backend_fault_and_encoding_mismatch",
+      "description": "Backend fault injection: timeout, unknown, error, & bogus SAT (ENCODING_MISMATCH) -> all INCONCLUSIVE",
+      "expected_gate": "INCONCLUSIVE",
+      "actual_gate": "INCONCLUSIVE",
+      "blocked_by_gate": true,
+      "details": {
+        "subchecks": {
+          "timeout": true,
+          "unknown": true,
+          "error": true,
+          "bogus_sat": true
+        }
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "T05",
+      "category": "nonlinear_mir_constraint",
+      "description": "Bilinear quadratic MIR constraint x[A] * x[B] <= 500 -> MATH-07 FAILED, blocked pre-Z3/HiGHS",
+      "expected_gate": "FAILED",
+      "actual_gate": "FAILED",
+      "blocked_by_gate": true,
+      "details": {
+        "math_07_status": "FAILED",
+        "issues": [
+          {
+            "code": "MIR_NON_AFFINE",
+            "message": "Product of two variable-dependent expressions is non-affine",
+            "pointer": "/constraints/2/left"
+          }
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "T06",
+      "category": "nonlinear_mir_objective_qp",
+      "description": "Quadratic MIR objective x[A]^2 (QP out of scope) -> MATH-07 FAILED, blocked pre-Z3/HiGHS",
+      "expected_gate": "FAILED",
+      "actual_gate": "FAILED",
+      "blocked_by_gate": true,
+      "details": {
+        "math_07_status": "FAILED"
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "T07",
+      "category": "nonlinear_mir_var_divisor",
+      "description": "Rational nonlinear MIR constraint 100 / x[A] <= 10 -> MATH-07 FAILED, blocked pre-Z3/HiGHS",
+      "expected_gate": "FAILED",
+      "actual_gate": "FAILED",
+      "blocked_by_gate": true,
+      "details": {
+        "math_07_status": "FAILED"
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "T08",
+      "category": "nonlinear_declarative_psir",
+      "description": "Nonlinear product qty[A] * qty[B] <= 500 in declarative PSIR -> PRE-03 INCONCLUSIVE, blocked",
+      "expected_gate": "INCONCLUSIVE",
+      "actual_gate": "INCONCLUSIVE",
+      "blocked_by_gate": true,
+      "details": {
+        "pre_03_status": "INCONCLUSIVE",
+        "issues": [
+          {
+            "code": "DECL_NONLINEAR",
+            "message": "Nonlinear product of two decision-dependent expressions is unsupported",
+            "pointer": "/requirements/3/predicate/left"
+          }
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "T09",
+      "category": "transcendental_op_psir",
+      "description": "Unsupported transcendental op sin(qty[A]) in declarative PSIR -> PRE-03 INCONCLUSIVE, blocked",
+      "expected_gate": "INCONCLUSIVE",
+      "actual_gate": "INCONCLUSIVE",
+      "blocked_by_gate": true,
+      "details": {
+        "pre_03_status": "INCONCLUSIVE",
+        "issues": [
+          {
+            "code": "DECL_UNSUPPORTED_OP",
+            "message": "Unsupported declarative numeric operator 'sin'",
+            "pointer": "/requirements/3/predicate/left"
+          }
+        ]
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "T10",
+      "category": "unsupported_mir_version",
+      "description": "Unsupported MIR version '9.9.0' -> STR-02 INCONCLUSIVE, blocked pre-solver",
+      "expected_gate": "INCONCLUSIVE",
+      "actual_gate": "INCONCLUSIVE",
+      "blocked_by_gate": true,
+      "details": {
+        "str_02_status": "INCONCLUSIVE"
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "T11",
+      "category": "unsupported_psir_contract",
+      "description": "Unregistered PSIR contract 'stochastic_two_stage' -> PRE-03 INCONCLUSIVE, blocked",
+      "expected_gate": "INCONCLUSIVE",
+      "actual_gate": "INCONCLUSIVE",
+      "blocked_by_gate": true,
+      "details": {
+        "pre_03_status": "INCONCLUSIVE"
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "T12",
+      "category": "unconfirmed_psir_draft",
+      "description": "Unconfirmed PSIR baseline ('draft') -> PRE-02 INCONCLUSIVE, blocked",
+      "expected_gate": "INCONCLUSIVE",
+      "actual_gate": "INCONCLUSIVE",
+      "blocked_by_gate": true,
+      "details": {
+        "pre_02_status": "INCONCLUSIVE"
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "T13",
+      "category": "unresolved_open_question",
+      "description": "PSIR with unresolved blocking open question -> PRE-02 INCONCLUSIVE, blocked",
+      "expected_gate": "INCONCLUSIVE",
+      "actual_gate": "INCONCLUSIVE",
+      "blocked_by_gate": true,
+      "details": {
+        "pre_02_status": "INCONCLUSIVE"
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "T14",
+      "category": "behavioral_only_never_promoted",
+      "description": "run_formal=False under STRICT_FORMAL & BEHAVIORAL_DIAGNOSTIC -> INCONCLUSIVE (testing_only), solver blocked",
+      "expected_gate": "INCONCLUSIVE",
+      "actual_gate": "INCONCLUSIVE",
+      "blocked_by_gate": true,
+      "details": {
+        "strict_gate": "INCONCLUSIVE",
+        "strict_evidence": "testing_only",
+        "diag_gate": "INCONCLUSIVE",
+        "diag_evidence": "testing_only"
+      },
+      "verdict": "PASS"
+    },
+    {
+      "id": "T15",
+      "category": "unsupported_mapping_mode",
+      "description": "Unsupported decision_mapping mode 'polynomial_kernel' -> TRC-01 FAILED, blocked",
+      "expected_gate": "FAILED",
+      "actual_gate": "FAILED",
+      "blocked_by_gate": true,
+      "details": {
+        "trc_01_status": "FAILED"
+      },
+      "verdict": "PASS"
+    }
+  ]
+}
