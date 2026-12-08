@@ -74,6 +74,7 @@ class PrivacyConfig(BaseModel):
     anonymize_entities: bool = True
     anonymize_numbers: bool = True
     scrub_prose: bool = True
+    redact_declarative_prose: bool = True
     enforce_egress_leak_check: bool = True
     placeholder_base: int = Field(default=101, ge=10)
 
@@ -310,20 +311,33 @@ def anonymize_psir(
 
     # 5. Scrub confidential entity names, numbers, and identifying metadata from prose & headers
     if cfg.scrub_prose:
+        full_redact = (anon.get("contract") == "declarative") and cfg.redact_declarative_prose
+
+        def _clean_prose(val: str) -> str:
+            return "[REDACTED_PROSE]" if full_redact else _scrub_text(val, vault)
+
         # Identifying header metadata (keep contract, revision, schema keys intact)
         if isinstance(anon.get("problem_id"), str) and anon["problem_id"]:
             vault.redacted_metadata_terms.append(anon["problem_id"])
             anon["problem_id"] = "anon_problem"
+
+        for src in anon.get("sources", []):
+            if isinstance(src, dict):
+                for src_key in ("document", "section", "anchor", "notes"):
+                    if isinstance(src.get(src_key), str) and src[src_key]:
+                        if src_key == "document":
+                            vault.redacted_metadata_terms.append(src[src_key])
+                        src[src_key] = "[REDACTED_SOURCE]"
 
         if isinstance(anon.get("scope"), dict):
             if isinstance(anon["scope"].get("instance_id"), str) and anon["scope"]["instance_id"]:
                 vault.redacted_metadata_terms.append(anon["scope"]["instance_id"])
                 anon["scope"]["instance_id"] = "anon_instance"
             if isinstance(anon["scope"].get("description"), str):
-                anon["scope"]["description"] = _scrub_text(anon["scope"]["description"], vault)
+                anon["scope"]["description"] = _clean_prose(anon["scope"]["description"])
             if isinstance(anon["scope"].get("exclusions"), list):
                 anon["scope"]["exclusions"] = [
-                    _scrub_text(ex, vault) if isinstance(ex, str) else ex
+                    _clean_prose(ex) if isinstance(ex, str) else ex
                     for ex in anon["scope"]["exclusions"]
                 ]
 
@@ -333,33 +347,27 @@ def anonymize_psir(
                     vault.redacted_metadata_terms.append(anon["baseline"][meta_key])
                     anon["baseline"][meta_key] = "redacted_authority"
             if isinstance(anon["baseline"].get("notes"), str):
-                anon["baseline"]["notes"] = _scrub_text(anon["baseline"]["notes"], vault)
-
-        for src in anon.get("sources", []):
-            if isinstance(src, dict):
-                for src_key in ("document", "section", "anchor", "notes"):
-                    if isinstance(src.get(src_key), str) and src[src_key]:
-                        src[src_key] = "[REDACTED_SOURCE]"
+                anon["baseline"]["notes"] = _clean_prose(anon["baseline"]["notes"])
 
         for section in ("assumptions", "requirements", "observations"):
             for item in anon.get(section, []):
                 if isinstance(item, dict):
-                    for text_key in ("statement", "description"):
+                    for text_key in ("statement", "description", "meaning"):
                         if isinstance(item.get(text_key), str):
-                            item[text_key] = _scrub_text(item[text_key], vault)
+                            item[text_key] = _clean_prose(item[text_key])
 
         for q in anon.get("open_questions", []):
             if isinstance(q, dict):
                 for q_key in ("question", "resolution", "context"):
                     if isinstance(q.get(q_key), str):
-                        q[q_key] = _scrub_text(q[q_key], vault)
+                        q[q_key] = _clean_prose(q[q_key])
 
         if isinstance(anon.get("objective"), dict) and isinstance(anon["objective"].get("statement"), str):
-            anon["objective"]["statement"] = _scrub_text(anon["objective"]["statement"], vault)
+            anon["objective"]["statement"] = _clean_prose(anon["objective"]["statement"])
 
         for prov in anon.get("data_provenance", []):
             if isinstance(prov, dict) and isinstance(prov.get("transformation"), str):
-                prov["transformation"] = _scrub_text(prov["transformation"], vault)
+                prov["transformation"] = _clean_prose(prov["transformation"])
 
     return anon, vault
 

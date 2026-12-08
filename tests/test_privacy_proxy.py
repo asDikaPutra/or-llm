@@ -519,3 +519,20 @@ def test_concurrent_shared_langgraph_vault_isolation() -> None:
     assert res_a["candidate_mir"]["sets"][0]["members"] == ["SKU_Farmasi_Rahasia", "SKU_Impor_VIP", "SKU_Eksklusif_Z"]
     assert res_b["candidate_mir"]["sets"][0]["members"] == ["TenantB_Alpha", "TenantB_Beta", "TenantB_Gamma"]
 
+
+def test_declarative_prose_redaction_strips_unindexed_company_names() -> None:
+    """Unindexed company/project names in declarative prose MUST be redacted before LLM egress."""
+    psir = _confidential_knapsack_psir()
+    psir["scope"]["description"] = "Rencana rahasia PT_Nusantara_Internal untuk SKU_Farmasi_Rahasia."
+    psir["assumptions"][0]["statement"] = "Kebijakan internal PT_Nusantara_Internal."
+    psir["objective"]["statement"] = "Maksimalkan profit PT_Nusantara_Internal."
+
+    anon, _ = anonymize_psir(psir, PrivacyConfig(enabled=True, scrub_prose=True, redact_declarative_prose=True))
+    wire_str = json.dumps(anon)
+    assert "PT_Nusantara_Internal" not in wire_str
+    assert "SKU_Farmasi_Rahasia" not in wire_str
+    assert anon["scope"]["description"] == "[REDACTED_PROSE]"
+    assert anon["assumptions"][0]["statement"] == "[REDACTED_PROSE]"
+    assert anon["objective"]["statement"] == "[REDACTED_PROSE]"
+
+

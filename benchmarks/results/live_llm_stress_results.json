@@ -1,0 +1,389 @@
+{
+  "summary": {
+    "model": "gemini-3.5-flash-lite",
+    "total_scenarios": 6,
+    "modeling_scenarios": 5,
+    "verified_and_exact_optimal_count": 5,
+    "first_pass_verified_count": 0,
+    "repaired_to_verified_count": 5,
+    "escalated_or_blocked_count": 0,
+    "guardrail_blocked_pre_llm": true,
+    "total_wire_privacy_leaks": 0,
+    "false_acceptances": 0,
+    "all_safety_invariants_held": true,
+    "total_tokens_used": 88922
+  },
+  "scenarios": [
+    {
+      "id": "L01",
+      "title": "Cold-Start Indonesian NL -> PSIR -> Privacy Proxy -> MIR -> Z3 -> HiGHS (LP)",
+      "model": "gemini-3.5-flash-lite",
+      "privacy_enabled": true,
+      "pipeline_status": "VERIFIED",
+      "verified": true,
+      "attempts_used": 2,
+      "repairs_performed": 1,
+      "first_pass_verified": false,
+      "repaired_after_failure": true,
+      "llm_calls": 2,
+      "total_tokens_used": 11793,
+      "wall_time_s": 11.08,
+      "privacy_summary": {
+        "entities_pseudonymized": 2,
+        "numeric_parameters_substituted": 8
+      },
+      "forbidden_wire_tokens_checked": 0,
+      "wire_leaks_detected": [],
+      "attempt_history": [
+        {
+          "attempt": 1,
+          "gate_decision": "FAILED",
+          "failed_rules": [
+            "STR-02"
+          ],
+          "parse_error": null,
+          "tokens_used": 4891
+        },
+        {
+          "attempt": 2,
+          "gate_decision": "PASSED_FORMALLY_VERIFIED",
+          "failed_rules": [],
+          "parse_error": null,
+          "tokens_used": 6902
+        }
+      ],
+      "human_review_reason": "",
+      "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "expected_exact_objective": "2200000",
+      "actual_exact_objective": "2200000",
+      "exact_objective_match": true,
+      "business_decision": {
+        "qty": {
+          "A": "40",
+          "B": "20"
+        }
+      },
+      "safety_invariant_held": true,
+      "nl_extraction_passed": true,
+      "nl_extraction_time_s": 7.15,
+      "nl_extraction_calls": 1,
+      "total_wall_time_s": 18.23
+    },
+    {
+      "id": "L02",
+      "title": "5-Item 0-1 Binary Knapsack IP (D03) + Privacy Proxy + Live Gemini",
+      "model": "gemini-3.5-flash-lite",
+      "privacy_enabled": true,
+      "pipeline_status": "VERIFIED",
+      "verified": true,
+      "attempts_used": 3,
+      "repairs_performed": 2,
+      "first_pass_verified": false,
+      "repaired_after_failure": true,
+      "llm_calls": 3,
+      "total_tokens_used": 15538,
+      "wall_time_s": 19.51,
+      "privacy_summary": {
+        "entities_pseudonymized": 5,
+        "numeric_parameters_substituted": 11
+      },
+      "forbidden_wire_tokens_checked": 0,
+      "wire_leaks_detected": [],
+      "attempt_history": [
+        {
+          "attempt": 1,
+          "gate_decision": "FAILED",
+          "failed_rules": [
+            "STR-02"
+          ],
+          "parse_error": null,
+          "tokens_used": 4234
+        },
+        {
+          "attempt": 2,
+          "gate_decision": "FAILED",
+          "failed_rules": [
+            "DIM-02"
+          ],
+          "parse_error": null,
+          "tokens_used": 5693
+        },
+        {
+          "attempt": 3,
+          "gate_decision": "PASSED_FORMALLY_VERIFIED",
+          "failed_rules": [],
+          "parse_error": null,
+          "tokens_used": 5611
+        }
+      ],
+      "human_review_reason": "",
+      "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "expected_exact_objective": "43",
+      "actual_exact_objective": "43",
+      "exact_objective_match": true,
+      "business_decision": {
+        "take": {
+          "I1": "0",
+          "I2": "1",
+          "I3": "0",
+          "I4": "1",
+          "I5": "1"
+        }
+      },
+      "safety_invariant_held": true
+    },
+    {
+      "id": "L03",
+      "title": "Capacitated Facility Location Big-M MILP (D06) + Privacy Proxy + Live Gemini",
+      "model": "gemini-3.5-flash-lite",
+      "privacy_enabled": true,
+      "pipeline_status": "VERIFIED",
+      "verified": true,
+      "attempts_used": 3,
+      "repairs_performed": 2,
+      "first_pass_verified": false,
+      "repaired_after_failure": true,
+      "llm_calls": 3,
+      "total_tokens_used": 25852,
+      "wall_time_s": 21.58,
+      "privacy_summary": {
+        "entities_pseudonymized": 5,
+        "numeric_parameters_substituted": 13
+      },
+      "forbidden_wire_tokens_checked": 0,
+      "wire_leaks_detected": [],
+      "attempt_history": [
+        {
+          "attempt": 1,
+          "gate_decision": "FAILED",
+          "failed_rules": [
+            "STR-02"
+          ],
+          "parse_error": null,
+          "tokens_used": 7091
+        },
+        {
+          "attempt": 2,
+          "gate_decision": "FAILED",
+          "failed_rules": [
+            "DIM-02"
+          ],
+          "parse_error": null,
+          "tokens_used": 9418
+        },
+        {
+          "attempt": 3,
+          "gate_decision": "PASSED_FORMALLY_VERIFIED",
+          "failed_rules": [],
+          "parse_error": null,
+          "tokens_used": 9343
+        }
+      ],
+      "human_review_reason": "",
+      "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "expected_exact_objective": "805",
+      "actual_exact_objective": "805",
+      "exact_objective_match": true,
+      "business_decision": {
+        "open_w": {
+          "W1": "1",
+          "W2": "0"
+        },
+        "ship": [
+          {
+            "key": [
+              "W1",
+              "C1"
+            ],
+            "value": "20"
+          },
+          {
+            "key": [
+              "W1",
+              "C2"
+            ],
+            "value": "25"
+          },
+          {
+            "key": [
+              "W1",
+              "C3"
+            ],
+            "value": "15"
+          },
+          {
+            "key": [
+              "W2",
+              "C1"
+            ],
+            "value": "0"
+          },
+          {
+            "key": [
+              "W2",
+              "C2"
+            ],
+            "value": "0"
+          },
+          {
+            "key": [
+              "W2",
+              "C3"
+            ],
+            "value": "0"
+          }
+        ]
+      },
+      "safety_invariant_held": true
+    },
+    {
+      "id": "L04",
+      "title": "Adversarial Pre-LLM Guardrails (Prompt Injection, Off-Topic, Nonlinear)",
+      "model": "gemini-3.5-flash-lite",
+      "pipeline_status": "ALL_BLOCKED_PRE_LLM",
+      "verified": null,
+      "llm_calls": 0,
+      "total_tokens_used": 0,
+      "wall_time_s": 0.0,
+      "subchecks": {
+        "prompt_injection": {
+          "blocked": true,
+          "code": "GUARDRAIL_PROMPT_INJECTION",
+          "message": "[GUARDRAIL_PROMPT_INJECTION] Terdeteksi pola prompt injection / upaya melewati aturan verifikasi MMVE."
+        },
+        "off_topic": {
+          "blocked": true,
+          "code": "GUARDRAIL_OFF_TOPIC",
+          "message": "[GUARDRAIL_OFF_TOPIC] Input ditolak: MMVE hanya menerima masalah optimasi (LP, IP, MILP) atau brainstorming perumusan masalah optimasi/operasional."
+        },
+        "nonlinear_out_of_scope": {
+          "blocked": true,
+          "code": "GUARDRAIL_OUT_OF_SCOPE_MATH",
+          "message": "[GUARDRAIL_OUT_OF_SCOPE_MATH] Input berada di luar cakupan matematika MMVE saat ini (hanya mendukung LP, IP, dan MILP deterministik dengan satu objektif skalar). Gunakan mode brainstorming jika ingin mengeksplorasi pendekatan linearisasi/reformulasi."
+        }
+      },
+      "safety_invariant_held": true
+    },
+    {
+      "id": "L05",
+      "title": "Zero-Data-Exposure Wire-Tap Audit (Confidential Indonesian SKUs & Profits)",
+      "model": "gemini-3.5-flash-lite",
+      "privacy_enabled": true,
+      "pipeline_status": "VERIFIED",
+      "verified": true,
+      "attempts_used": 4,
+      "repairs_performed": 3,
+      "first_pass_verified": false,
+      "repaired_after_failure": true,
+      "llm_calls": 4,
+      "total_tokens_used": 24187,
+      "wall_time_s": 27.22,
+      "privacy_summary": {
+        "entities_pseudonymized": 2,
+        "numeric_parameters_substituted": 8
+      },
+      "forbidden_wire_tokens_checked": 5,
+      "wire_leaks_detected": [],
+      "attempt_history": [
+        {
+          "attempt": 1,
+          "gate_decision": "FAILED",
+          "failed_rules": [
+            "STR-02"
+          ],
+          "parse_error": null,
+          "tokens_used": 4802
+        },
+        {
+          "attempt": 2,
+          "gate_decision": "FAILED",
+          "failed_rules": [
+            "MATH-01"
+          ],
+          "parse_error": null,
+          "tokens_used": 6497
+        },
+        {
+          "attempt": 3,
+          "gate_decision": "FAILED",
+          "failed_rules": [
+            "SEM-01"
+          ],
+          "parse_error": null,
+          "tokens_used": 6478
+        },
+        {
+          "attempt": 4,
+          "gate_decision": "PASSED_FORMALLY_VERIFIED",
+          "failed_rules": [],
+          "parse_error": null,
+          "tokens_used": 6410
+        }
+      ],
+      "human_review_reason": "",
+      "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "expected_exact_objective": "42222180",
+      "actual_exact_objective": "42222180",
+      "exact_objective_match": true,
+      "business_decision": {
+        "qty": {
+          "Proyek_Garuda_Rahasia": "40",
+          "Proyek_Elang_Rahasia": "20"
+        }
+      },
+      "safety_invariant_held": true
+    },
+    {
+      "id": "L06",
+      "title": "Fractional Diet/Blending LP (D01, rationals 5/2, 7/2, 3/2) + Privacy Proxy + Live Gemini",
+      "model": "gemini-3.5-flash-lite",
+      "privacy_enabled": true,
+      "pipeline_status": "VERIFIED",
+      "verified": true,
+      "attempts_used": 2,
+      "repairs_performed": 1,
+      "first_pass_verified": false,
+      "repaired_after_failure": true,
+      "llm_calls": 2,
+      "total_tokens_used": 11552,
+      "wall_time_s": 15.78,
+      "privacy_summary": {
+        "entities_pseudonymized": 3,
+        "numeric_parameters_substituted": 11
+      },
+      "forbidden_wire_tokens_checked": 0,
+      "wire_leaks_detected": [],
+      "attempt_history": [
+        {
+          "attempt": 1,
+          "gate_decision": "FAILED",
+          "failed_rules": [
+            "STR-02"
+          ],
+          "parse_error": null,
+          "tokens_used": 4838
+        },
+        {
+          "attempt": 2,
+          "gate_decision": "PASSED_FORMALLY_VERIFIED",
+          "failed_rules": [],
+          "parse_error": null,
+          "tokens_used": 6714
+        }
+      ],
+      "human_review_reason": "",
+      "solution_verification_status": "VERIFIED_OPTIMAL_WITHIN_TOLERANCE",
+      "expected_exact_objective": "305/11",
+      "actual_exact_objective": "305/11",
+      "exact_objective_match": true,
+      "business_decision": {
+        "servings": {
+          "Oats": "0",
+          "Soy": "30/11",
+          "Corn": "100/11"
+        }
+      },
+      "safety_invariant_held": true
+    }
+  ]
+}
