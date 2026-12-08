@@ -40,6 +40,47 @@ class DraftPSIRProposal(BaseModel):
     ungrounded_numbers: list[dict[str, Any]] = Field(default_factory=list)
     guardrail_warnings: list[str] = Field(default_factory=list)
     detected_intent: str = "OPTIMIZATION_PROBLEM"
+    trace_bundle: dict[str, Any] | None = None
+    psve_report: Any | None = None
+    source_corpus_sha256: str | None = None
+
+
+class PSVEExtractionAttemptRecord(BaseModel):
+    """Audit record for one PSVE-verified requirement extraction / repair attempt."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    attempt: int
+    psir_sha256: str | None = None
+    specification_validation: str | None = None
+    gate_action: str | None = None
+    failed_rules: list[str] = Field(default_factory=list)
+    parse_error: str | None = None
+    repair_feedback: dict[str, Any] | None = None
+    elapsed_ms: float = 0.0
+    tokens_used: int = 0
+
+
+class PSVEDraftExtractionResult(BaseModel):
+    """Outcome of PSVE-verified NL -> Draft PSIR + Traceability extraction with bounded repair."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    psir: dict[str, Any] | None = None
+    trace_bundle: dict[str, Any] | None = None
+    psve_report: Any | None = None
+    source_corpus_sha256: str
+    gate_action: str
+    specification_validation: str
+    attempts_used: int
+    max_repairs: int
+    total_tokens_used: int = 0
+    history: list[PSVEExtractionAttemptRecord] = Field(default_factory=list)
+    guardrail_warnings: list[str] = Field(default_factory=list)
+    detected_intent: str = "OPTIMIZATION_PROBLEM"
+    ready_for_human_confirmation: bool = False
+    blocked_unsupported: bool = False
+    summary: str = ""
 
 
 class BrainstormProposal(BaseModel):
@@ -101,6 +142,9 @@ class PipelineResult(BaseModel):
     total_tokens_used: int = 0
     privacy_mode_used: bool = False
     privacy_summary: dict[str, int] = Field(default_factory=dict)
+    psve_verified: bool = False
+    psve_evidence_level: str | None = None
+    psve_confirmation_sha256: str | None = None
     verified_mir: dict[str, Any] | None = None
     verified_mapping: list[dict[str, Any]] | None = None
     final_report: VerificationReport | None = None

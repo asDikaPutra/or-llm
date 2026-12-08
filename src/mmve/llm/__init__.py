@@ -4,6 +4,7 @@ from mmve.llm.extractor import (
     brainstorm_optimization_problem,
     confirm_psir,
     extract_draft_psir,
+    extract_psve_verified_draft,
     revise_psir_requirement,
 )
 from mmve.llm.gemini_rest import DEFAULT_GEMINI_MODEL, GeminiAIStudioChatModel
@@ -46,12 +47,21 @@ from mmve.llm.privacy import (
     rehydrate_decision_mapping,
     rehydrate_mir,
 )
-from mmve.llm.prompts import BRAINSTORM_PROMPT, EXTRACTION_PROMPT, GENERATION_PROMPT, REPAIR_PROMPT
+from mmve.llm.prompts import (
+    BRAINSTORM_PROMPT,
+    EXTRACTION_PROMPT,
+    GENERATION_PROMPT,
+    PSVE_EXTRACTION_PROMPT,
+    PSVE_EXTRACTION_REPAIR_PROMPT,
+    REPAIR_PROMPT,
+)
 from mmve.llm.schemas import (
     AttemptRecord,
     BrainstormProposal,
     CandidateBundle,
     DraftPSIRProposal,
+    PSVEDraftExtractionResult,
+    PSVEExtractionAttemptRecord,
     PipelineOutcomeStatus,
     PipelineResult,
     RepairFeedback,
@@ -79,6 +89,10 @@ __all__ = [
     "MultiCandidateGenerationResult",
     "PATTERN_LIBRARY",
     "PRIVACY_MODE_GUIDANCE",
+    "PSVEDraftExtractionResult",
+    "PSVEExtractionAttemptRecord",
+    "PSVE_EXTRACTION_PROMPT",
+    "PSVE_EXTRACTION_REPAIR_PROMPT",
     "PipelineOutcomeStatus",
     "PipelineResult",
     "PrivacyConfig",
@@ -102,6 +116,7 @@ __all__ = [
     "confirm_psir",
     "enforce_input_guardrails",
     "extract_draft_psir",
+    "extract_psve_verified_draft",
     "format_patterns_for_prompt",
     "generate_candidate_bundle",
     "rehydrate_decision_mapping",

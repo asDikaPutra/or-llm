@@ -92,6 +92,7 @@ class PrivacyVault(BaseModel):
     placeholder_to_real: dict[str, str] = Field(default_factory=dict)
     sensitive_real_numbers: list[str] = Field(default_factory=list)
     redacted_metadata_terms: list[str] = Field(default_factory=list)
+    extra_secret_terms: list[str] = Field(default_factory=list)
 
     def summary(self) -> dict[str, int]:
         return {
@@ -203,10 +204,17 @@ def _scrub_text(text: str, vault: PrivacyVault) -> str:
 def anonymize_psir(
     psir: dict[str, Any],
     config: PrivacyConfig | None = None,
+    *,
+    extra_redacted_terms: list[str] | None = None,
 ) -> tuple[dict[str, Any], PrivacyVault]:
     """Create a Zero-Data-Exposure anonymized copy of PSIR and a local reversible PrivacyVault."""
     cfg = config or PrivacyConfig()
     vault = PrivacyVault()
+    for term in extra_redacted_terms or []:
+        if isinstance(term, str) and len(term.strip()) >= 4:
+            cleaned = term.strip()
+            vault.redacted_metadata_terms.append(cleaned)
+            vault.extra_secret_terms.append(cleaned)
     anon = copy.deepcopy(psir)
 
     data = psir.get("data", {})
@@ -555,8 +563,14 @@ def assert_no_secret_leak(outbound_text: str, vault: PrivacyVault) -> None:
             if re.search(rf"(?<![0-9/]){re.escape(num)}(?![0-9/])", outbound_text):
                 leaked_numbers.append(num)
 
-    if leaked_entities or leaked_numbers:
+    leaked_secrets: list[str] = []
+    for secret in set(vault.extra_secret_terms):
+        if len(secret) >= 4 and re.search(rf"(?<![A-Za-z0-9_]){re.escape(secret)}(?![A-Za-z0-9_])", outbound_text):
+            leaked_secrets.append(secret)
+
+    if leaked_entities or leaked_numbers or leaked_secrets:
         raise PrivacyLeakError(
             f"Privacy egress barrier blocked outbound LLM prompt: "
-            f"leaked_entities={leaked_entities}, leaked_numbers={leaked_numbers}"
+            f"leaked_entities={leaked_entities}, leaked_numbers={leaked_numbers}, "
+            f"leaked_metadata={leaked_secrets}"
         )

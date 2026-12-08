@@ -44,6 +44,8 @@ def verify_and_solve(
     budgets: FormalBudgets | None = None,
     solver_options: SolverOptions | None = None,
     solution_tolerances: SolutionTolerances | None = None,
+    psve_handoff: Any | None = None,
+    require_psve_handoff: bool = False,
 ) -> EndToEndSolveResult:
     """Run full MMVE verification gate, then compile, solve with HiGHS, and verify solution.
 
@@ -68,6 +70,8 @@ def verify_and_solve(
         policy=policy,
         backend=backend,
         budgets=budgets,
+        psve_handoff=psve_handoff,
+        require_psve_handoff=require_psve_handoff,
     )
 
     if report.gate.decision != GateDecision.PASSED_FORMALLY_VERIFIED:
@@ -115,6 +119,8 @@ def solve_verified_llm_result(
     objective_regime: str = "deterministic",
     solver_options: SolverOptions | None = None,
     solution_tolerances: SolutionTolerances | None = None,
+    psve_handoff: Any | None = None,
+    require_psve_handoff: bool = False,
 ) -> EndToEndSolveResult:
     """Connect a Phase 8 LangGraph PipelineResult into Phase 9 Compile -> Solve -> Verify.
 
@@ -122,6 +128,8 @@ def solve_verified_llm_result(
     1. pipeline_result.status == VERIFIED
     2. pipeline_result.final_report.gate.decision == PASSED_FORMALLY_VERIFIED
     3. confirmed_psir SHA-256 matches pipeline_result.psir_sha256 (anti-tamper guard)
+    4. When psve_handoff (or require_psve_handoff=True) is active, PSVE 3-hash anti-tamper
+       re-verification succeeds against confirmed_psir before invoking HiGHS.
     """
     if pipeline_result.final_report is None:
         raise ValueError("Cannot solve PipelineResult without a VerificationReport.")
@@ -147,6 +155,14 @@ def solve_verified_llm_result(
         raise ValueError(
             "PSIR integrity mismatch between Phase 8 PipelineResult and confirmed_psir passed to solver."
         )
+
+    if require_psve_handoff and psve_handoff is None:
+        raise ValueError("PSVEConfirmedHandoff is required by policy before compiling or solving.")
+
+    if psve_handoff is not None:
+        from mmve.psve.handoff import verify_psve_handoff
+
+        verify_psve_handoff(psve_handoff, psir=confirmed_psir, reverify=True)
 
     instance, compiled = compile_mir(pipeline_result.verified_mir)
     solver_res = solve_with_highs(compiled, options=solver_options)

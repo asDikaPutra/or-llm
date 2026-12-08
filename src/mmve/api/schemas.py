@@ -183,11 +183,43 @@ class PrivacyPreviewResponse(BaseModel):
     summary: dict[str, int]
 
 
+class PSVEVerifyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    psir: dict[str, Any]
+    trace_bundle: dict[str, Any]
+    z3_timeout_ms: int = Field(default=5000, ge=100, le=60000)
+
+
+class PSVEConfirmRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    draft_psir: dict[str, Any]
+    trace_bundle: dict[str, Any]
+    confirmed_by: str = Field(..., min_length=1)
+    confirmed_assumptions: list[str] = Field(default_factory=list)
+    resolved_questions: list[dict[str, str]] = Field(default_factory=list)
+    acknowledged_diagnostics: list[dict[str, str]] = Field(default_factory=list)
+    manual_review_overrides: list[dict[str, str]] = Field(default_factory=list)
+    z3_timeout_ms: int = Field(default=5000, ge=100, le=60000)
+
+
+class PSVEConfirmResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    can_proceed_to_mmve: bool
+    gate_action: str
+    psve_report: Any
+    handoff: Any | None = None
+
+
 class GenerateAndSolveRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     confirmed_psir: dict[str, Any]
     psir_sha256: str | None = None
+    psve_handoff: Any | None = None
+    require_psve_handoff: bool = False
     provider: Literal["openai", "gemini", "anthropic", "ollama", "mock"] = "gemini"
     model_name: str | None = None
     max_repairs: int = Field(default=3, ge=0, le=10)

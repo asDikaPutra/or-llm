@@ -199,10 +199,56 @@ def verify_candidate(
     policy: GatePolicy = GatePolicy.STRICT_FORMAL,
     backend: SMTBackend | None = None,
     budgets: FormalBudgets | None = None,
+    psve_handoff: Any | None = None,
+    require_psve_handoff: bool = False,
 ) -> VerificationReport:
     """Run the full 8-stage MMVE verification pipeline and emit a VerificationReport."""
-    # Stage 0: PSIR preconditions (PRE-01..03)
+    # Stage 0: PSIR preconditions (PRE-01..03) + optional PSVE anti-tamper handoff guard
     psir_res = validate_psir(psir) if isinstance(psir, dict) else load_psir_file(psir)
+
+    pre02_status = psir_res.pre02_status
+    pre02_issues = [i.to_dict() for i in psir_res.issues.get("PRE-02", [])]
+    psve_handoff_evidence: dict[str, Any] = {}
+
+    if require_psve_handoff and psve_handoff is None:
+        pre02_status = RuleStatus.FAILED
+        pre02_issues.append(
+            {
+                "rule_id": "PRE-02",
+                "code": "PSVE_HANDOFF_REQUIRED",
+                "pointer": "/baseline",
+                "message": "PSVEConfirmedHandoff is required by policy before MMVE verification.",
+            }
+        )
+        psve_handoff_evidence = {"verified": False, "error_code": "PSVE_HANDOFF_REQUIRED"}
+    elif psve_handoff is not None:
+        from mmve.psve.handoff import PSVEHandoffError, verify_psve_handoff
+
+        try:
+            psve_rep = verify_psve_handoff(
+                psve_handoff,
+                psir=psir_res.psir,
+                reverify=True,
+            )
+            psve_handoff_evidence = {
+                "verified": True,
+                "psir_sha256": psve_handoff.psir_sha256,
+                "confirmation_record_sha256": psve_handoff.confirmation_record_sha256,
+                "evidence_level": psve_rep.gate.evidence_level,
+                "gate_action": psve_rep.gate.gate_action.value,
+            }
+        except PSVEHandoffError as exc:
+            pre02_status = RuleStatus.FAILED
+            pre02_issues.append(
+                {
+                    "rule_id": "PRE-02",
+                    "code": exc.code,
+                    "pointer": "/baseline",
+                    "message": str(exc),
+                }
+            )
+            psve_handoff_evidence = {"verified": False, "error_code": exc.code, "message": str(exc)}
+
     rules: list[RuleResult] = [
         RuleResult(
             rule_id="PRE-01",
@@ -216,11 +262,12 @@ def verify_candidate(
             rule_id="PRE-02",
             module="precondition",
             method=VerificationMethod.STATIC_DETERMINISTIC,
-            status=psir_res.pre02_status,
+            status=pre02_status,
             blocked_by=["PRE-01"] if psir_res.pre01_status != RuleStatus.PASSED else [],
             evidence={
                 "confirmation": psir_res.confirmation_summary,
-                "issues": [i.to_dict() for i in psir_res.issues.get("PRE-02", [])],
+                "psve_handoff": psve_handoff_evidence,
+                "issues": pre02_issues,
             },
         ),
         RuleResult(
@@ -244,7 +291,7 @@ def verify_candidate(
     psir_struct_ok = psir_res.pre01_status == RuleStatus.PASSED and psir_res.psir is not None
     psir_ready = (
         psir_struct_ok
-        and psir_res.pre02_status == RuleStatus.PASSED
+        and pre02_status == RuleStatus.PASSED
         and psir_res.pre03_status == RuleStatus.PASSED
     )
 

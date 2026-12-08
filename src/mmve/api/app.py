@@ -48,12 +48,16 @@ from mmve.api.schemas import (
     PSIRReviseResponse,
     PSIRValidateRequest,
     PSIRValidateResponse,
+    PSVEConfirmRequest,
+    PSVEConfirmResponse,
+    PSVEVerifyRequest,
     PrivacyPreviewRequest,
     PrivacyPreviewResponse,
     ReadinessResponse,
     SolveRequest,
     VerifyRequest,
 )
+from mmve.psve import PSVEConfirmedHandoff, PSVEReport, verify_problem_specification
 from mmve.api.security import (
     Principal,
     Role,
@@ -605,12 +609,91 @@ def create_app(
                     detail="PSIR SHA-256 lock mismatch: confirmed_psir was modified after confirmation.",
                 )
 
+    @app.post("/api/v1/psve/verify", response_model=PSVEReport, tags=["psve"])
+    def api_psve_verify(
+        req: PSVEVerifyRequest,
+        request: Request,
+        principal: Principal = Depends(_require_role(Role.VIEWER)),
+    ) -> PSVEReport:
+        report = verify_problem_specification(
+            psir=req.psir,
+            trace_bundle=req.trace_bundle,
+            z3_timeout_ms=req.z3_timeout_ms,
+        )
+        _audit(
+            request,
+            principal,
+            action="psve.verify",
+            decision=report.gate.gate_action.value,
+            resource_id=str(req.psir.get("problem_id", "")),
+            details={
+                "spec_validation": report.gate.specification_validation.value,
+                "feasibility": report.diagnostics.feasibility.value,
+                "user_confirmation": report.gate.user_confirmation.value,
+                "can_proceed_to_mmve": report.gate.can_proceed_to_mmve,
+            },
+        )
+        return report
+
+    @app.post("/api/v1/psve/confirm", response_model=PSVEConfirmResponse, tags=["psve"])
+    def api_psve_confirm(
+        req: PSVEConfirmRequest,
+        request: Request,
+        principal: Principal = Depends(_require_role(Role.APPROVER)),
+    ) -> PSVEConfirmResponse:
+        confirmer = (
+            f"{req.confirmed_by} ({principal.subject})"
+            if sec.auth_enabled and principal.subject not in req.confirmed_by
+            else req.confirmed_by
+        )
+        handoff, report = ModelGenerationEngine.confirm_and_lock_psve_specification(
+            req.draft_psir,
+            req.trace_bundle,
+            confirmed_by=confirmer,
+            confirmed_assumptions=req.confirmed_assumptions,
+            resolved_questions=req.resolved_questions,
+            acknowledged_diagnostics=req.acknowledged_diagnostics,
+            manual_review_overrides=req.manual_review_overrides,
+            z3_timeout_ms=req.z3_timeout_ms,
+        )
+        if handoff is not None:
+            db_store.save_psir_revision(
+                tenant_id=principal.tenant_id,
+                psir=handoff.psir,
+                psir_sha256=handoff.psir_sha256,
+                authority=confirmer,
+            )
+        _audit(
+            request,
+            principal,
+            action="psve.confirm",
+            decision=report.gate.gate_action.value,
+            resource_id=str(req.draft_psir.get("problem_id", "")),
+            details={
+                "can_proceed_to_mmve": report.gate.can_proceed_to_mmve,
+                "psir_sha256": report.psir_sha256,
+                "confirmed_by": confirmer,
+            },
+        )
+        return PSVEConfirmResponse(
+            can_proceed_to_mmve=report.gate.can_proceed_to_mmve,
+            gate_action=report.gate.gate_action.value,
+            psve_report=report.model_dump(mode="json"),
+            handoff=handoff.model_dump(mode="json") if handoff is not None else None,
+        )
+
     def _exec_generate_and_solve(req: GenerateAndSolveRequest, model: Any) -> GenerateAndSolveResponse:
         scale = _parse_scale_or_422(req.objective_unit_scale)
+        handoff_obj = (
+            PSVEConfirmedHandoff.model_validate(req.psve_handoff)
+            if isinstance(req.psve_handoff, dict)
+            else req.psve_handoff
+        )
         engine = ModelGenerationEngine(
             model,
             guardrail_config=req.guardrail_config or GuardrailConfig(),
             privacy_config=req.privacy_config,
+            require_psve_handoff=req.require_psve_handoff,
         )
         if req.solve_after_verify:
             gen_res, e2e = engine.generate_verify_and_solve(
@@ -624,6 +707,7 @@ def create_app(
                 objective_regime=req.objective_regime,
                 solver_options=req.solver_options,
                 solution_tolerances=req.solution_tolerances,
+                psve_handoff=handoff_obj,
             )
             return GenerateAndSolveResponse(generation=gen_res, solve=e2e)
         gen_res = engine.generate_verified_model(
@@ -633,6 +717,7 @@ def create_app(
             checks=req.checks,
             cases=req.cases,
             preferences=req.preferences,
+            psve_handoff=handoff_obj,
         )
         return GenerateAndSolveResponse(generation=gen_res, solve=None)
 

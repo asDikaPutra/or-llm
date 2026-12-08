@@ -58,6 +58,9 @@ class MMVEGraphState(TypedDict, total=False):
     privacy_summary: dict[str, int]
     privacy_session_id: str | None
     privacy_warnings: list[str]
+    psve_verified: bool
+    psve_evidence_level: str | None
+    psve_confirmation_sha256: str | None
 
 
 def build_mmve_langgraph(
@@ -73,13 +76,17 @@ def build_mmve_langgraph(
     checkpointer: Any | None = None,
     guardrail_config: Any | None = None,
     privacy_config: Any | None = None,
+    psve_handoff: Any | None = None,
+    require_psve_handoff: bool = False,
 ):
     """Build and compile the LangGraph StateGraph for MMVE-gated MIR generation & bounded repair.
 
-    When `privacy_config` is enabled, confidential company entity labels and numeric data
-    are pseudonymized/substituted locally inside a thread-safe per-invocation vault before
-    calling the LLM; the returned MIR and decision_mapping are deterministically re-hydrated
-    and audited locally before MMVE formal verification runs on real data.
+    When `psve_handoff` (or `require_psve_handoff=True`) is active, `validate_psir_lock`
+    performs full cryptographic 3-hash + live PSVE re-verification locally before any LLM call.
+    When `privacy_config` is enabled, confidential company entity labels, numeric data, and
+    PSVE approver/source metadata are pseudonymized/redacted locally inside a thread-safe
+    per-invocation vault before calling the LLM; `trace_bundle` and raw user prose are NEVER
+    transmitted to the MIR-generation LLM.
     """
     from mmve.llm.privacy import (
         PrivacyLeakError,
@@ -90,6 +97,8 @@ def build_mmve_langgraph(
         rehydrate_decision_mapping,
         rehydrate_mir,
     )
+    from mmve.psve.handoff import PSVEHandoffError, verify_psve_handoff
+    from mmve.psve.schemas import PSVEGateAction
 
     # Thread-safe per-invocation local vault registry (never serialized to LLMs; cleaned on finish)
     privacy_lock = threading.Lock()
@@ -122,6 +131,45 @@ def build_mmve_langgraph(
                 "human_review_reason": "PSIR content hash diverged from locked baseline; fresh confirmation required.",
             }
 
+        # PSVE Gate enforcement (LOCAL ONLY — before any LLM invocation!)
+        psve_verified = False
+        psve_evidence_level: str | None = None
+        psve_conf_sha: str | None = None
+        extra_secret_terms: list[str] = []
+
+        if require_psve_handoff and psve_handoff is None:
+            return {
+                "psir_sha256_lock": locked_hash,
+                "status": PipelineOutcomeStatus.NEEDS_HUMAN_REVIEW,
+                "human_review_reason": "PSVEConfirmedHandoff is required by policy before MIR generation (fail-closed).",
+            }
+
+        if psve_handoff is not None:
+            try:
+                psve_rep = verify_psve_handoff(psve_handoff, psir=psir, reverify=True)
+            except PSVEHandoffError as exc:
+                if exc.gate_action in (
+                    PSVEGateAction.CLARIFY_OR_CONFIRM,
+                    PSVEGateAction.ACKNOWLEDGE_DIAGNOSTICS_AND_CONFIRM,
+                    PSVEGateAction.RECONFIRM_REQUIRED,
+                ):
+                    return {
+                        "psir_sha256_lock": locked_hash,
+                        "status": PipelineOutcomeStatus.NEEDS_CLARIFICATION,
+                        "human_review_reason": f"PSVE handoff blocked ({exc.code}): {exc}",
+                    }
+                return {
+                    "psir_sha256_lock": locked_hash,
+                    "status": PipelineOutcomeStatus.NEEDS_HUMAN_REVIEW,
+                    "human_review_reason": f"PSVE handoff integrity/gate violation ({exc.code}): {exc}",
+                }
+            psve_verified = True
+            psve_evidence_level = psve_rep.gate.evidence_level
+            psve_conf_sha = psve_handoff.confirmation_record_sha256
+            if psve_handoff.confirmed_by:
+                extra_secret_terms.append(psve_handoff.confirmed_by)
+            extra_secret_terms.extend(psve_handoff.source_documents)
+
         if psir_res.pre01_status != RuleStatus.PASSED:
             return {
                 "psir_sha256_lock": locked_hash,
@@ -153,7 +201,11 @@ def build_mmve_langgraph(
         summary: dict[str, int] = {}
         session_id: str | None = None
         if privacy_config is not None and privacy_config.enabled:
-            anon_psir, vault = anonymize_psir(psir, privacy_config)
+            anon_psir, vault = anonymize_psir(
+                psir,
+                privacy_config,
+                extra_redacted_terms=extra_secret_terms,
+            )
             session_id = uuid.uuid4().hex
             with privacy_lock:
                 privacy_sessions[session_id] = (anon_psir, vault)
@@ -164,6 +216,9 @@ def build_mmve_langgraph(
             "privacy_summary": summary,
             "privacy_session_id": session_id,
             "privacy_warnings": [],
+            "psve_verified": psve_verified,
+            "psve_evidence_level": psve_evidence_level,
+            "psve_confirmation_sha256": psve_conf_sha,
         }
 
     def route_after_psir_check(state: MMVEGraphState) -> str:
@@ -348,6 +403,8 @@ def build_mmve_langgraph(
             policy=GatePolicy.STRICT_FORMAL,
             backend=backend,
             budgets=budgets,
+            psve_handoff=psve_handoff,
+            require_psve_handoff=require_psve_handoff,
         )
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         failed = [r.rule_id for r in report.rules if r.status == RuleStatus.FAILED]
@@ -512,6 +569,8 @@ def run_llm_verification_pipeline(
     thread_id: str | None = None,
     guardrail_config: Any | None = None,
     privacy_config: Any | None = None,
+    psve_handoff: Any | None = None,
+    require_psve_handoff: bool = False,
 ) -> PipelineResult:
     """Execute the LangGraph MMVE verification & bounded repair pipeline end-to-end."""
     checkpointer = MemorySaver() if thread_id else None
@@ -527,6 +586,8 @@ def run_llm_verification_pipeline(
         checkpointer=checkpointer,
         guardrail_config=guardrail_config,
         privacy_config=privacy_config,
+        psve_handoff=psve_handoff,
+        require_psve_handoff=require_psve_handoff,
     )
     initial_state: MMVEGraphState = {
         "psir": psir,
@@ -550,6 +611,9 @@ def run_llm_verification_pipeline(
         "privacy_summary": {},
         "privacy_session_id": None,
         "privacy_warnings": [],
+        "psve_verified": False,
+        "psve_evidence_level": None,
+        "psve_confirmation_sha256": None,
     }
     config = {"configurable": {"thread_id": thread_id}} if thread_id else None
     final_state: MMVEGraphState = graph.invoke(initial_state, config=config)
@@ -566,6 +630,9 @@ def run_llm_verification_pipeline(
         total_tokens_used=int(final_state.get("total_tokens_used", 0)),
         privacy_mode_used=privacy_used,
         privacy_summary=final_state.get("privacy_summary", {}),
+        psve_verified=bool(final_state.get("psve_verified", False)),
+        psve_evidence_level=final_state.get("psve_evidence_level"),
+        psve_confirmation_sha256=final_state.get("psve_confirmation_sha256"),
         verified_mir=final_state.get("candidate_mir") if verified else None,
         verified_mapping=final_state.get("decision_mapping") if verified else None,
         final_report=final_state.get("last_report"),

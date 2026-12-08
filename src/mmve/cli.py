@@ -588,6 +588,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_llm.add_argument("--json", action="store_true", help="Output structured JSON")
     p_llm.set_defaults(func=_cmd_llm_solve)
 
+    # psve-verify
+    p_psve = sub.add_parser("psve-verify", help="Run deterministic PSVE (PSV-01..PSV-10 + 3D Gate) on a PSIR + Traceability Bundle")
+    p_psve.add_argument("--psir", required=True, help="Path to PSIR JSON file")
+    p_psve.add_argument("--trace", required=True, help="Path to PSVE Traceability Bundle JSON file")
+    p_psve.add_argument("--z3-timeout-ms", type=int, default=5000, help="Z3 timeout in milliseconds (default: 5000)")
+    p_psve.add_argument("--json", action="store_true", help="Output full PSVEReport JSON")
+    p_psve.set_defaults(func=_cmd_psve_verify)
+
     # serve
     p_serve = sub.add_parser("serve", help="Run the MMVE FastAPI HTTP/SSE server via uvicorn")
     p_serve.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
@@ -596,6 +604,45 @@ def build_parser() -> argparse.ArgumentParser:
     p_serve.set_defaults(func=_cmd_serve)
 
     return parser
+
+
+def _cmd_psve_verify(args: argparse.Namespace) -> int:
+    from mmve.psve import verify_problem_specification
+
+    psir, _ = load_strict_json_file(Path(args.psir))
+    trace_bundle, _ = load_strict_json_file(Path(args.trace))
+    report = verify_problem_specification(
+        psir=psir,
+        trace_bundle=trace_bundle,
+        z3_timeout_ms=args.z3_timeout_ms,
+    )
+    if args.json:
+        print(json.dumps(report.model_dump(mode="json"), indent=2, ensure_ascii=False))
+    else:
+        _print_rule("PSVE — Problem Specification Verification Engine (PSV-01..PSV-10)")
+        print(f"  Spec Validation   : {report.gate.specification_validation.value}")
+        print(
+            f"  Math Diagnostics  : feasibility={report.diagnostics.feasibility.value}, "
+            f"boundedness={report.diagnostics.boundedness.value}, "
+            f"cardinality={report.diagnostics.cardinality_hint.value}"
+        )
+        if report.diagnostics.conflict_mus:
+            print(
+                f"  Conflict MUS      : {report.diagnostics.conflict_mus} "
+                f"(minimality_verified={report.diagnostics.mus_minimality_verified})"
+            )
+        print(f"  User Confirmation : {report.gate.user_confirmation.value}")
+        print(f"  Gate Action       : {report.gate.gate_action.value} (can_proceed_to_mmve={report.gate.can_proceed_to_mmve})")
+        print(f"  Evidence Level    : {report.gate.evidence_level}")
+        for r in report.rules:
+            issue_count = len(r.evidence.get("issues", [])) if isinstance(r.evidence, dict) else 0
+            print(f"    - {r.rule_id} ({r.module}): {r.status.value} [issues={issue_count}]")
+        if report.explanation.rendered_spec_markdown:
+            print("  PSV-09 Summary    :")
+            for line in report.explanation.rendered_spec_markdown.splitlines()[:6]:
+                if line.strip():
+                    print(f"    * {line}")
+    return 0 if report.gate.can_proceed_to_mmve else 2
 
 
 def _cmd_serve(args: argparse.Namespace) -> int:

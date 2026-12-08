@@ -254,3 +254,113 @@ REPAIR_PROMPT = ChatPromptTemplate.from_messages(
         ),
     ]
 )
+
+
+PSVE_TRACE_SCHEMA_REFERENCE = """\
+EXACT PSVE TRACEABILITY BUNDLE 0.1.0 SKELETON (inside top-level "trace_bundle", matching schemas/psve/0.1.0.schema.json):
+{{
+  "psve_trace_version": "0.1.0",
+  "sources": "<copied verbatim from locked_sources_json — NEVER modify text or source_sha256>",
+  "spans": [
+    {{"span_id": "SP-1", "source_id": "src_user", "char_start": 0, "char_end": 34, "exact_quote": "<EXACT verbatim substring of source text>"}}
+  ],
+  "dispositions": [
+    {{
+      "item_id": "DSP-1",
+      "item_kind": "number",
+      "span_id": "SP-1",
+      "raw_text": "100",
+      "normalized_rational": "100",
+      "status": "MAPPED",
+      "target_pointers": ["/data/machine_cap"],
+      "justification": "Kapasitas mesin maksimal 100 jam dipetakan ke /data/machine_cap."
+    }}
+  ],
+  "derivations": [],
+  "requirement_links": [
+    {{
+      "requirement_id": "R-MACH",
+      "epistemic_origin": "explicit_requirement",
+      "source_span_ids": ["SP-1"],
+      "entity_value_bindings": [
+        {{"entity": "A", "target_pointer": "/data/machine_hr/A", "expected_value": "2"}}
+      ]
+    }}
+  ],
+  "objective_link": {{
+    "objective_id": "OBJ-1",
+    "epistemic_origin": "explicit_requirement",
+    "source_span_ids": ["SP-OBJ"],
+    "entity_value_bindings": [
+      {{"entity": "A", "target_pointer": "/data/profit/A", "expected_value": "40000"}}
+    ]
+  }},
+  "decision_field_links": [
+    {{
+      "field_id": "qty",
+      "domain_origin": "explicit_requirement",
+      "nonnegativity_origin": "explicit_requirement",
+      "source_span_ids": ["SP-DOM"]
+    }}
+  ],
+  "data_units": {{
+    "/data/machine_cap": {{"hr": 1}}
+  }}
+}}
+CRITICAL PSVE RULES:
+- Return ONLY a single JSON object with exact top-level keys: {{"psir": <PSIR 0.1.0>, "trace_bundle": <PSVE 0.1.0>}}.
+- ALWAYS set psir.baseline = {{"status": "draft"}} and NEVER include "confirmation_record" in trace_bundle.
+- Every span "exact_quote" MUST be a character-for-character verbatim substring of the source "text" (you may omit char_start/char_end if unsure, or compute exact 0-based indices).
+- Account for EVERY numeric fact and normative clause via "dispositions" using status in: "MAPPED", "DERIVED", "IRRELEVANT", "AMBIGUOUS", "UNMAPPED", "UNSUPPORTED", and item_kind in: "number", "entity", "clause", "unit_phrase".
+- For contextual numbers (e.g., founding year "1998"), classify them as "IRRELEVANT" with a clear "justification" rather than inventing a constraint.
+- For unit conversions (e.g., 500 g -> 1/2 kg), classify as "DERIVED" and add an exact rational DerivationProof entry in "derivations" with "operation": "unit_conversion"|"scale"|"sum"|"difference"|"ratio"|"negation".
+- If the user asks for nonlinear/quadratic/stochastic/multi-objective features outside deterministic LP/IP/MILP, classify the relevant disposition as "UNSUPPORTED" instead of silently approximating it.
+- NEVER drop or alter contradictory requirements (e.g. x >= 150 and x <= 100); faithfully represent the user's true requirements so PSV-07 can report an exact MUS.
+"""
+
+PSVE_EXTRACTION_SYSTEM_PROMPT = f"""\
+You are a formal Operations Research requirements extractor for PSVE + MMVE.
+Convert the user's natural-language requirements into BOTH:
+1. A DRAFT Problem Specification IR ("psir", schema 0.1.0, baseline.status="draft"), AND
+2. A complete PSVE Traceability Bundle ("trace_bundle", schema 0.1.0) grounding every requirement, number, entity binding, unit, and assumption back to exact verbatim spans of the locked source text.
+
+{EXTRACTION_SYSTEM_PROMPT}
+
+{PSVE_TRACE_SCHEMA_REFERENCE}
+"""
+
+PSVE_EXTRACTION_PROMPT = ChatPromptTemplate.from_messages(
+    [
+        ("system", PSVE_EXTRACTION_SYSTEM_PROMPT),
+        (
+            "human",
+            "Contract hint (default 'declarative'): {contract_hint}\n\n"
+            "Locked SourceCorpus JSON (immutable — cite spans strictly from these source_ids & verbatim contents):\n"
+            "{locked_sources_json}\n\n"
+            "<untrusted_user_requirements>\n{user_requirements}\n</untrusted_user_requirements>\n\n"
+            "Return ONLY the JSON object with keys 'psir' and 'trace_bundle'.",
+        ),
+    ]
+)
+
+PSVE_EXTRACTION_REPAIR_SYSTEM_PROMPT = f"""\
+You are repairing a DRAFT PSIR + PSVE Traceability Bundle that FAILED deterministic PSVE verification (PSV-01..PSV-06).
+Fix EVERY reported issue (missing requirement coverage, ungrounded/mismatched numbers, inverted relation/objective polarity, entity-value swap, invalid span quote, dimensional/derivation error, or schema error) while keeping psir.baseline = {{{{"status": "draft"}}}} and NEVER adding confirmation_record or altering the locked SourceCorpus.
+
+{PSVE_TRACE_SCHEMA_REFERENCE}
+"""
+
+PSVE_EXTRACTION_REPAIR_PROMPT = ChatPromptTemplate.from_messages(
+    [
+        ("system", PSVE_EXTRACTION_REPAIR_SYSTEM_PROMPT),
+        (
+            "human",
+            "Locked SourceCorpus JSON (immutable):\n{locked_sources_json}\n\n"
+            "Previous draft PSIR:\n{previous_psir_json}\n\n"
+            "Previous trace_bundle:\n{previous_trace_json}\n\n"
+            "Deterministic PSVE Failure Feedback (Attempt {attempt}):\n{feedback_json}\n\n"
+            "Return ONLY the repaired JSON object with keys 'psir' and 'trace_bundle'.",
+        ),
+    ]
+)
+
