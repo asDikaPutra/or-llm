@@ -31,11 +31,11 @@ Target ditetapkan sebelum evaluasi sesuai *acceptance gate* [ROADMAP.md](../ROAD
 | **Inconclusive Rate — Kasus didukung & terkonfirmasi** | $\le 0{,}0\%$ | `0,0%` (0/39) | **`0,0%`** (0 / 39) | **Terpenuhi** |
 | **Inconclusive Rate — Kontrol `INCONCLUSIVE`** *(draft, unsupported, timeout, mismatch)* | $\ge 100{,}0\%$ | `100,0%` (5/5) | **`100,0%`** (5 / 5) | **Terpenuhi** |
 | **Proof Coverage** *(kewajiban formal terputuskan dalam batas sumber daya)* | $\ge 100{,}0\%$ | `100,0%` (168/168) | **`100,0%`** (168 / 168) | **Terpenuhi** |
-| **Runtime Full MMVE (median / p95 / max)** | — | `3.061 / 4.154 / 5.050 ms` | **`575 / 675 / 689 ms`** | **5,3×–7,3× lebih cepat** |
+| **Runtime Full MMVE (median / p95 / max)** | — | `3.061 / 4.154 / 5.050 ms` | **`45,3 / 95,4 / 945,4 ms`** *(max = cold start pertama)* | **67,6× lebih cepat (median)** |
 
 ### Perbaikan yang diterapkan dari temuan evaluasi awal
 
-1. **Subproses Z3 terisolasi persisten dengan *auto-respawn* ([_z3_worker.py](../src/mmve/formal/_z3_worker.py), [backend.py](../src/mmve/formal/backend.py)):** Menggunakan satu subproses OS terisolasi (dengan batas memori `RLIMIT_AS` dan solver baru per kueri) sepanjang satu sesi verifikasi kandidat, dan langsung `kill` + *respawn* bila terjadi *timeout* atau *crash*. Memangkas latensi median dari `3.061 ms` menjadi `575 ms` (dan `inventory T=16` dari `4.007 ms` menjadi `806 ms`) tanpa mengorbankan isolasi proses.
+1. **Subproses Z3 terisolasi persisten bersama (`get_default_z3_backend()`) dengan *auto-respawn* ([_z3_worker.py](../src/mmve/formal/_z3_worker.py), [backend.py](../src/mmve/formal/backend.py)):** Menggunakan satu subproses OS terisolasi *thread-safe* (dengan batas memori `RLIMIT_AS` dan objek `z3.SolverFor(logic)` baru di tiap kueri sehingga nol status bocor antar-kandidat), serta otomatis `kill` + *respawn* bila terjadi *timeout* atau *crash*. Memangkas latensi median dari `3.061 ms` $\to$ `575 ms` (per kandidat) $\to$ **`45,3 ms`** (shared worker hangat; `p95 = 95,4 ms`; `inventory T=16` turun dari `4.007 ms` menjadi **`211,3 ms`**) tanpa mengorbankan isolasi proses.
 2. **Penguatan `BEH-03` ([behavioral.py](../src/mmve/testing/behavioral.py)):** Menambahkan sampler *boundary-aware* per kontrak, sampler generik berbasis `PSIR.decision_space` untuk kontrak baru (seperti `batch_integer`), serta pemeriksaan preferensi berpasangan antar-sampel layak. *Behavioral+Static MDR* meningkat dari `72,7%` (16/22) menjadi `90,9%` (20/22).
 
 ---
@@ -80,18 +80,18 @@ Bahkan setelah `BEH-03` diperkuat menjadi *boundary-aware* + generik + preferens
 
 | Kelas model | Total kasus (didukung) | Cocok ekspektasi | Median Full (ms) | p95 Full (ms) | Max Full (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `LP` | 13 | 13 / 13 | 552,86 | 632,07 | 638,05 |
-| `IP_BINARY` | 5 | 5 / 5 | 574,13 | 609,54 | 609,54 |
-| `IP_GENERAL` | 6 | 6 / 6 | 558,53 | 615,73 | 615,73 |
-| `MILP` | 13 | 13 / 13 | 599,15 | 685,50 | 688,50 |
-| `EPIGRAPH` | 2 | 2 / 2 | 488,39 | 499,37 | 499,37 |
-| **Semua kasus didukung** | **39** | **39 / 39** | **575,04** | **674,83** | **688,50** |
+| `LP` | 13 | 13 / 13 | 40,38 | 59,61 | 945,43 *(cold start kasus #1)* |
+| `IP_BINARY` | 5 | 5 / 5 | 44,02 | 62,14 | 62,14 |
+| `IP_GENERAL` | 6 | 6 / 6 | 39,72 | 55,05 | 55,05 |
+| `MILP` | 13 | 13 / 13 | 69,92 | 95,44 | 153,06 |
+| `EPIGRAPH` | 2 | 2 / 2 | 40,24 | 55,75 | 55,75 |
+| **Semua kasus didukung** | **39** | **39 / 39** | **45,30** | **95,44** | **945,43** |
 
 Sebagai pembanding, runtime jalur **Behavioral + Static saja** memiliki median `29,84 ms`, p95 `58,78 ms`, dan maksimum `104,45 ms`.
 
 ### Temuan skalabilitas tambahan
 
-1. **Horizon MILP $T=2, 4, 8, 16$ dengan `triangular_witness`:** Dengan worker persisten, seluruh 7 kewajiban formal pada `inventory` $T=16$ (48 variabel, 32 kendala) selesai dalam **`806,23 ms`** (turun dari `4.006,59 ms` sebelumnya).
+1. **Horizon MILP $T=2, 4, 8, 16$ dengan `triangular_witness`:** Dengan shared isolated worker hangat, seluruh 7 kewajiban formal pada `inventory` $T=16$ (48 variabel, 32 kendala) selesai dalam **`211,33 ms`** (turun dari `4.006,59 ms` sebelumnya — **19× lebih cepat**).
 2. **Skalabilitas `LIRA` berkuantifier (variabel bantu integer non-fungsional):** Pada probe proyeksi *Frobenius* $\exists x\in\mathbb{Z}\,\forall y\in\mathbb{Z}^k$, waktu Z3 melonjak **$6{,}5\times$** saat jumlah variabel bantu integer naik dari $k=2$ (`38,6 ms`) ke $k=4$ (`249,8 ms`), menegaskan pentingnya prioritas reduksi `triangular_witness`.
 
 ---

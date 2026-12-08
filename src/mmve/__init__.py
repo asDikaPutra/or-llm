@@ -1,7 +1,13 @@
 """Mathematical Model Verification Engine (MMVE) public package interface."""
 
 from mmve.engine import verify_candidate, verify_mir_only
-from mmve.formal.backend import BackendResult, ResourceLimits, SMTBackend, Z3SubprocessBackend
+from mmve.formal.backend import (
+    BackendResult,
+    ResourceLimits,
+    SMTBackend,
+    Z3SubprocessBackend,
+    get_default_z3_backend,
+)
 from mmve.formal.smt_encoder import register_psir_smt_encoder
 from mmve.formal.verifier import FormalBudgets, run_formal_verification
 from mmve.mir.analyzer import AffineExpr, AnalysisResult, CanonicalInstance, analyze_mir
@@ -46,6 +52,7 @@ __all__ = [
     "compare_objective_preference",
     "evaluate_canonical",
     "evaluate_psir_decision",
+    "get_default_z3_backend",
     "load_psir_file",
     "parse_mir_file",
     "parse_mir_text",

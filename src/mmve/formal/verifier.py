@@ -6,7 +6,13 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Any, Mapping
 
-from mmve.formal.backend import BackendResult, ResourceLimits, SMTBackend, Z3SubprocessBackend
+from mmve.formal.backend import (
+    BackendResult,
+    ResourceLimits,
+    SMTBackend,
+    Z3SubprocessBackend,
+    get_default_z3_backend,
+)
 from mmve.formal.smt_encoder import (
     BusinessCoord,
     PSIR_SMT_ENCODERS,
@@ -135,23 +141,18 @@ def run_formal_verification(
     budgets: FormalBudgets | None = None,
 ) -> FormalSuiteResult:
     """Execute FRM-01..FRM-07 according to docs/formal_verification_protocol.md."""
-    owned_backend = backend is None
-    solver: SMTBackend = backend if backend is not None else Z3SubprocessBackend()
+    solver: SMTBackend = backend if backend is not None else get_default_z3_backend()
     cfg = budgets or FormalBudgets()
-    try:
-        return _run_formal_verification_impl(
-            psir=psir,
-            instance=instance,
-            decision_mapping=decision_mapping,
-            objective_unit_scale=objective_unit_scale,
-            objective_regime=objective_regime,
-            declared_witness=declared_witness,
-            solver=solver,
-            cfg=cfg,
-        )
-    finally:
-        if owned_backend and isinstance(solver, Z3SubprocessBackend):
-            solver.close()
+    return _run_formal_verification_impl(
+        psir=psir,
+        instance=instance,
+        decision_mapping=decision_mapping,
+        objective_unit_scale=objective_unit_scale,
+        objective_regime=objective_regime,
+        declared_witness=declared_witness,
+        solver=solver,
+        cfg=cfg,
+    )
 
 
 def _run_formal_verification_impl(

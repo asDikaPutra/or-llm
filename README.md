@@ -109,7 +109,7 @@ Detail API dan contoh pemanggilan Python tersedia di [docs/api_reference.md](doc
 python3 benchmarks/run_evaluation.py --output benchmarks/results/phase7_results.json
 ```
 
-Hasil ringkas pada 44 kasus (lihat [docs/evaluation_report.md](docs/evaluation_report.md)): `FAR = 0,0%`, `FRR = 0,0%`, `MDR Full MMVE = 100,0%` vs `MDR Behavioral+Static = 90,9%`, `Inconclusive (didukung) = 0,0%`, `Inconclusive (kontrol) = 100,0%`, `Proof Coverage = 100,0% (168/168)`, median runtime `575 ms`.
+Hasil ringkas pada 44 kasus (lihat [docs/evaluation_report.md](docs/evaluation_report.md)): `FAR = 0,0%`, `FRR = 0,0%`, `MDR Full MMVE = 100,0%` vs `MDR Behavioral+Static = 90,9%`, `Inconclusive (didukung) = 0,0%`, `Inconclusive (kontrol) = 100,0%`, `Proof Coverage = 100,0% (168/168)`, median runtime `45,3 ms` (`p95 = 95,4 ms`).
 
 ### 3. Pemeriksaan mandiri oracle fixture (Fase 3, tanpa dependensi eksternal)
 

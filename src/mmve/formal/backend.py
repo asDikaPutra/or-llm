@@ -12,6 +12,7 @@ from pathlib import Path
 import select
 import subprocess
 import sys
+import threading
 from typing import Protocol
 
 from mmve.types import parse_rational
@@ -75,6 +76,7 @@ class Z3SubprocessBackend:
         self._src_dir = str(Path(__file__).resolve().parents[2])
         self._persistent = persistent
         self._proc: subprocess.Popen[str] | None = None
+        self._lock = threading.Lock()
         atexit.register(self.close)
 
     def _build_env(self) -> dict[str, str]:
@@ -96,8 +98,7 @@ class Z3SubprocessBackend:
             )
         return self._proc
 
-    def close(self) -> None:
-        """Terminate any active isolated Z3 subprocess cleanly."""
+    def _close_unlocked(self) -> None:
         proc = self._proc
         self._proc = None
         if proc is None:
@@ -114,8 +115,13 @@ class Z3SubprocessBackend:
         except subprocess.TimeoutExpired:
             pass
 
+    def close(self) -> None:
+        """Terminate any active isolated Z3 subprocess cleanly."""
+        with self._lock:
+            self._close_unlocked()
+
     def _kill_worker(self) -> None:
-        self.close()
+        self._close_unlocked()
 
     def __enter__(self) -> "Z3SubprocessBackend":
         return self
@@ -225,54 +231,68 @@ class Z3SubprocessBackend:
                 proc.stdout.strip(), logic=logic, smt2_hash=smt2_hash, full_smt2=full_smt2
             )
 
-        # Persistent isolated subprocess mode
-        proc = self._ensure_worker()
-        assert proc.stdin is not None and proc.stdout is not None
-        try:
-            proc.stdin.write(json.dumps(payload) + "\n")
-            proc.stdin.flush()
-        except OSError as exc:
-            self._kill_worker()
-            return BackendResult(
-                status="error",
-                backend="z3",
-                version="unknown",
-                logic=logic,
-                smt2_sha256=smt2_hash,
-                elapsed_ms=0.0,
-                reason_unknown=f"Worker pipe write failed: {exc}",
-                smt2_script=full_smt2,
-            )
+        # Persistent isolated subprocess mode (thread-safe, fresh Solver per query inside worker)
+        with self._lock:
+            proc = self._ensure_worker()
+            assert proc.stdin is not None and proc.stdout is not None
+            try:
+                proc.stdin.write(json.dumps(payload) + "\n")
+                proc.stdin.flush()
+            except OSError as exc:
+                self._kill_worker()
+                return BackendResult(
+                    status="error",
+                    backend="z3",
+                    version="unknown",
+                    logic=logic,
+                    smt2_sha256=smt2_hash,
+                    elapsed_ms=0.0,
+                    reason_unknown=f"Worker pipe write failed: {exc}",
+                    smt2_script=full_smt2,
+                )
 
-        ready, _, _ = select.select([proc.stdout], [], [], wall_timeout_s)
-        if not ready:
-            self._kill_worker()
-            return BackendResult(
-                status="timeout",
-                backend="z3",
-                version="unknown",
-                logic=logic,
-                smt2_sha256=smt2_hash,
-                elapsed_ms=float(limits.timeout_ms),
-                reason_unknown=f"Subprocess exceeded wall-clock timeout ({wall_timeout_s:.2f}s)",
-                smt2_script=full_smt2,
-            )
+            ready, _, _ = select.select([proc.stdout], [], [], wall_timeout_s)
+            if not ready:
+                self._kill_worker()
+                return BackendResult(
+                    status="timeout",
+                    backend="z3",
+                    version="unknown",
+                    logic=logic,
+                    smt2_sha256=smt2_hash,
+                    elapsed_ms=float(limits.timeout_ms),
+                    reason_unknown=f"Subprocess exceeded wall-clock timeout ({wall_timeout_s:.2f}s)",
+                    smt2_script=full_smt2,
+                )
 
-        raw_line = proc.stdout.readline().strip()
-        if not raw_line:
-            stderr_msg = proc.stderr.read().strip() if proc.stderr else ""
-            self._kill_worker()
-            return BackendResult(
-                status="error",
-                backend="z3",
-                version="unknown",
-                logic=logic,
-                smt2_sha256=smt2_hash,
-                elapsed_ms=0.0,
-                reason_unknown=stderr_msg or "Isolated Z3 worker terminated unexpectedly",
-                smt2_script=full_smt2,
-            )
+            raw_line = proc.stdout.readline().strip()
+            if not raw_line:
+                stderr_msg = proc.stderr.read().strip() if proc.stderr else ""
+                self._kill_worker()
+                return BackendResult(
+                    status="error",
+                    backend="z3",
+                    version="unknown",
+                    logic=logic,
+                    smt2_sha256=smt2_hash,
+                    elapsed_ms=0.0,
+                    reason_unknown=stderr_msg or "Isolated Z3 worker terminated unexpectedly",
+                    smt2_script=full_smt2,
+                )
 
         return self._parse_worker_json(
             raw_line, logic=logic, smt2_hash=smt2_hash, full_smt2=full_smt2
         )
+
+
+_DEFAULT_BACKEND_LOCK = threading.Lock()
+_DEFAULT_Z3_BACKEND: Z3SubprocessBackend | None = None
+
+
+def get_default_z3_backend() -> Z3SubprocessBackend:
+    """Return the shared isolated persistent Z3 subprocess backend."""
+    global _DEFAULT_Z3_BACKEND
+    with _DEFAULT_BACKEND_LOCK:
+        if _DEFAULT_Z3_BACKEND is None:
+            _DEFAULT_Z3_BACKEND = Z3SubprocessBackend(persistent=True)
+        return _DEFAULT_Z3_BACKEND
