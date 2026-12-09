@@ -36,6 +36,19 @@ function chipTone(val: string): string {
   return 'chip-neutral';
 }
 
+function humanSpecLabel(val: string): string {
+  if (val === 'PASSED') return 'Aturan Sesuai';
+  if (val === 'INCONCLUSIVE') return 'Perlu Tinjauan';
+  if (val === 'UNSUPPORTED') return 'Di Luar Cakupan';
+  return 'Perlu Perbaikan';
+}
+
+function humanFeasLabel(val: string): string {
+  if (val === 'FEASIBLE') return 'Bisa Dihitung';
+  if (val === 'INFEASIBLE') return 'Ada Bentrok Aturan';
+  return 'Sedang Dicek';
+}
+
 export function InlineConfirmationCard({
   draft,
   isLatestDraft,
@@ -55,11 +68,11 @@ export function InlineConfirmationCard({
 
   const [ackInfeasible, setAckInfeasible] = useState(false);
   const [ackInfeasibleNote, setAckInfeasibleNote] = useState(
-    'Konflik kendala (MUS) telah ditinjau dan diakui sebagai kondisi bisnis.',
+    'Bentrok aturan telah ditinjau dan memang sesuai dengan kondisi di lapangan.',
   );
   const [ackUnbounded, setAckUnbounded] = useState(false);
   const [ackUnboundedNote, setAckUnboundedNote] = useState(
-    'Status UNBOUNDED telah ditinjau dan diakui oleh approver.',
+    'Kondisi hasil tanpa batas telah ditinjau dan disetujui.',
   );
 
   const [checkedOverrides, setCheckedOverrides] = useState<Record<string, boolean>>({});
@@ -75,7 +88,7 @@ export function InlineConfirmationCard({
 
     const trimmedApprover = approver.trim();
     if (!trimmedApprover) {
-      setValidationNotice('Isi nama atau ID approver terlebih dahulu.');
+      setValidationNotice('Isi nama penyetuju terlebih dahulu.');
       document.getElementById(`inline-approver-${draft.draftId}`)?.focus();
       return;
     }
@@ -86,7 +99,7 @@ export function InlineConfirmationCard({
       nextTouched[q.id] = true;
       if (!(questionAnswers[q.id] ?? '').trim()) {
         setTouchedQuestions(nextTouched);
-        setValidationNotice(`Jawab pertanyaan klarifikasi ${q.id} terlebih dahulu (atau balas langsung di kolom chat).`);
+        setValidationNotice('Jawab semua pertanyaan terlebih dahulu (atau balas langsung di kolom chat).');
         document.getElementById(`inline-q-${draft.draftId}-${q.id}`)?.focus();
         return;
       }
@@ -96,19 +109,17 @@ export function InlineConfirmationCard({
     // Verify all pending assumptions approved
     const missingAssumps = draft.pendingAssumptions.filter((a) => !checkedAssumptions[a.id]);
     if (missingAssumps.length > 0) {
-      setValidationNotice(
-        `Centang persetujuan untuk seluruh asumsi usulan (${missingAssumps.map((a) => a.id).join(', ')}).`,
-      );
+      setValidationNotice('Centang persetujuan untuk semua anggapan di atas sebelum melanjutkan.');
       return;
     }
 
     // Verify mandatory diagnostic acknowledgments
     if (draft.feasibility === 'INFEASIBLE' && !ackInfeasible) {
-      setValidationNotice('Centang pengakuan diagnostik INFEASIBLE (MUS) sebelum mengunci spesifikasi.');
+      setValidationNotice('Centang persetujuan kondisi aturan bertabrakan sebelum melanjutkan.');
       return;
     }
     if (draft.boundedness === 'UNBOUNDED' && !ackUnbounded) {
-      setValidationNotice('Centang pengakuan diagnostik UNBOUNDED sebelum mengunci spesifikasi.');
+      setValidationNotice('Centang persetujuan kondisi hasil tanpa batas sebelum melanjutkan.');
       return;
     }
 
@@ -117,14 +128,12 @@ export function InlineConfirmationCard({
     if (draft.specValidation === 'INCONCLUSIVE') {
       for (const inc of draft.inconclusiveRules) {
         if (!checkedOverrides[inc.ruleId]) {
-          setValidationNotice(
-            `Centang tinjauan manual untuk aturan ${inc.ruleId} (${inc.module}) sebelum mengunci spesifikasi.`,
-          );
+          setValidationNotice('Centang semua poin yang perlu tinjauan manual sebelum melanjutkan.');
           return;
         }
         const justif =
           (overrideNotes[inc.ruleId] ?? '').trim() ||
-          `Ditinjau dan disetujui secara manual oleh ${trimmedApprover}.`;
+          `Sudah ditinjau dan disetujui oleh ${trimmedApprover}.`;
         manualReviewOverrides.push({
           rule_id: inc.ruleId,
           item_ref: inc.ruleId,
@@ -138,19 +147,19 @@ export function InlineConfirmationCard({
     if (draft.feasibility === 'INFEASIBLE' && ackInfeasible) {
       acknowledgedDiagnostics.push({
         diagnostic_code: 'INFEASIBLE',
-        acknowledged_note: ackInfeasibleNote.trim() || 'Infeasibility MUS acknowledged.',
+        acknowledged_note: ackInfeasibleNote.trim() || 'Bentrok aturan disetujui.',
       });
     }
     if (draft.boundedness === 'UNBOUNDED' && ackUnbounded) {
       acknowledgedDiagnostics.push({
         diagnostic_code: 'UNBOUNDED',
-        acknowledged_note: ackUnboundedNote.trim() || 'Unbounded diagnostic acknowledged.',
+        acknowledged_note: ackUnboundedNote.trim() || 'Kondisi tak terbatas disetujui.',
       });
     }
     if (draft.hasIrrelevantDispositions) {
       acknowledgedDiagnostics.push({
         diagnostic_code: 'IRRELEVANT_ITEMS_REVIEWED',
-        acknowledged_note: 'Angka kontekstual IRRELEVANT telah ditinjau oleh approver.',
+        acknowledged_note: 'Angka tambahan yang tidak dipakai dalam hitungan sudah ditinjau.',
       });
     }
 
@@ -181,27 +190,27 @@ export function InlineConfirmationCard({
       {/* Header Row */}
       <div className="row-between">
         <div className="row-gap" style={{ gap: '0.4rem' }}>
-          <strong className="mono" style={{ fontSize: '0.82rem' }}>
-            {draft.problemId}
+          <strong style={{ fontSize: '0.84rem' }}>
+            {draft.problemId.replaceAll('_', ' ')}
           </strong>
           <span className={`chip ${chipTone(draft.specValidation)}`}>
-            Spec: {draft.specValidation}
+            {humanSpecLabel(draft.specValidation)}
           </span>
           <span className={`chip ${chipTone(draft.feasibility)}`}>
-            Z3: {draft.feasibility}
+            {humanFeasLabel(draft.feasibility)}
           </span>
           {draft.boundedness === 'UNBOUNDED' && (
-            <span className="chip chip-warning">UNBOUNDED</span>
+            <span className="chip chip-warning">Hasil Tak Terbatas</span>
           )}
         </div>
         <button
           type="button"
           className="btn btn-outlined btn-sm"
           onClick={onOpenPsveStudio}
-          title="Lihat keterlacakan span dan tabel PSV-01..10 secara detail"
+          title="Lihat asal angka dan kalimat yang dipakai"
         >
           <FileSearch size={13} aria-hidden="true" />
-          <span>Inspeksi Span</span>
+          <span>Cek Sumber</span>
         </button>
       </div>
 
@@ -209,29 +218,28 @@ export function InlineConfirmationCard({
       {formulation && (
         <div className="readable-math-box stack-sm">
           <div>
-            <div className="math-section-label">Tujuan ({formulation.objective_label})</div>
+            <div className="math-section-label">Target ({formulation.objective_label})</div>
             <div className="math-eq mono">{formulation.objective_equation}</div>
           </div>
 
           {formulation.constraints.length > 0 && (
             <div>
               <div className="math-section-label">
-                Kendala Terverifikasi ({formulation.constraints.length})
+                Batasan &amp; Aturan ({formulation.constraints.length})
               </div>
               <ol className="math-constraint-list">
-                {formulation.constraints.map((c) => (
+                {formulation.constraints.map((c, idx) => (
                   <li key={c.id} className="math-constraint-item">
                     <div className="row-between" style={{ gap: '0.4rem' }}>
-                      <span style={{ fontWeight: 600, fontSize: '0.8rem' }}>{c.statement}</span>
-                      <span className="chip chip-neutral mono" style={{ fontSize: '0.68rem', paddingBlock: 1, paddingInline: 6 }}>
-                        {c.id}
+                      <span style={{ fontWeight: 600, fontSize: '0.8rem' }}>
+                        {idx + 1}. {c.statement}
                       </span>
                     </div>
                     <div className="math-eq mono" style={{ marginBlockStart: '0.25rem' }}>
                       {c.equation}
                     </div>
                     {c.source_quote && (
-                      <div className="math-quote">Sumber: &ldquo;{c.source_quote}&rdquo;</div>
+                      <div className="math-quote">Dari teks Anda: &ldquo;{c.source_quote}&rdquo;</div>
                     )}
                   </li>
                 ))}
@@ -241,13 +249,13 @@ export function InlineConfirmationCard({
 
           {formulation.variables.length > 0 && (
             <div>
-              <div className="math-section-label">Variabel Keputusan &amp; Domain</div>
+              <div className="math-section-label">Keputusan yang Akan Dihitung</div>
               <div className="row-gap" style={{ gap: '0.4rem', marginBlockStart: '0.2rem' }}>
                 {formulation.variables.map((v) => (
-                  <span key={v.id} className="chip chip-neutral mono" style={{ fontSize: '0.74rem' }}>
-                    {v.id}
-                    {v.axes_members.length > 0 ? `[${v.axes_members.map((m) => m.join(', ')).join(' × ')}]` : ''}:{' '}
-                    {v.domain_label} ({v.bounds}){v.unit ? ` · ${v.unit}` : ''}
+                  <span key={v.id} className="chip chip-neutral" style={{ fontSize: '0.74rem' }}>
+                    <strong>{v.id}</strong>
+                    {v.axes_members.length > 0 ? ` (${v.axes_members.map((m) => m.join(', ')).join(' × ')})` : ''}:{' '}
+                    {v.domain_label}{v.unit ? ` · ${v.unit}` : ''}
                   </span>
                 ))}
               </div>
@@ -256,10 +264,10 @@ export function InlineConfirmationCard({
         </div>
       )}
 
-      {/* Deterministic Back-Translation Disclosure (Collapsed by default when ReadableFormulation is shown) */}
+      {/* Optional Detail Disclosure */}
       {draft.renderedMarkdown && (
         <details className="mwg-details" open={!formulation && isLatestDraft && !isLocked}>
-          <summary>Lihat Ringkasan AST Deterministik (PSV-09 · 0 LLM)</summary>
+          <summary>Lihat Detail Ringkasan Lengkap</summary>
           <div className="mwg-details-body">
             <pre className="code-pane scroller" style={{ maxBlockSize: '13rem' }}>
               {draft.renderedMarkdown}
@@ -275,21 +283,19 @@ export function InlineConfirmationCard({
           <div className="stack-sm" style={{ gap: '0.35rem' }}>
             <strong>
               {draft.specValidation === 'UNSUPPORTED'
-                ? 'Di luar cakupan LP / IP / MILP deterministik'
-                : 'Verifikasi deterministik PSVE belum lulus — butuh klarifikasi'}
+                ? 'Jenis perhitungan ini belum didukung oleh sistem saat ini'
+                : 'Ada bagian yang masih perlu diperjelas sebelum bisa dihitung'}
             </strong>
             {draft.failedRuleNotes.length > 0 && (
               <ul style={{ margin: 0, paddingInlineStart: '1.1rem', fontSize: '0.8rem' }}>
                 {draft.failedRuleNotes.map((n, idx) => (
-                  <li key={`${n.ruleId}-${idx}`}>
-                    <strong className="mono">{n.ruleId}:</strong> {n.detail}
-                  </li>
+                  <li key={`${n.ruleId}-${idx}`}>{n.detail}</li>
                 ))}
               </ul>
             )}
             <div style={{ fontSize: '0.8rem' }}>
-              Cukup balas langsung di kolom chat di bawah (misalnya meluruskan angka, satuan, atau batas
-              maksimal/minimal) agar asisten mengekstrak ulang secara otomatis.
+              Silakan balas langsung di kolom chat di bawah (misalnya meluruskan angka, satuan, atau batas
+              maksimal/minimal) agar sistem menyusun ulang secara otomatis.
             </div>
           </div>
         </div>
@@ -298,25 +304,25 @@ export function InlineConfirmationCard({
       {/* Case 2: Already Locked or Superseded */}
       {canConfirmSpec && !isLatestDraft && (
         <div style={{ fontSize: '0.78rem', color: 'var(--md-on-surface-muted)' }}>
-          Draft versi sebelumnya — lanjutkan konfirmasi pada pesan terbaru di bawah.
+          Versi sebelumnya — silakan lanjutkan persetujuan pada ringkasan terbaru di bawah.
         </div>
       )}
 
       {canConfirmSpec && isLatestDraft && isLocked && (
         <div className="row-gap" style={{ fontSize: '0.8rem', color: 'var(--md-success-ink)' }}>
           <CheckCircle2 size={15} aria-hidden="true" />
-          <span>Spesifikasi sudah dikonfirmasi dan dikunci dengan 3-hash SHA-256.</span>
+          <span>Rencana dan aturan ini sudah Anda setujui dan tersimpan aman.</span>
         </div>
       )}
 
       {/* Case 3: Active Inline Confirmation Form right inside Chat! */}
       {canConfirmSpec && isLatestDraft && !isLocked && (
         <form className="inline-confirm-form stack-sm" noValidate onSubmit={handleFormSubmit}>
-          {/* Unresolved Questions (PSV-08) */}
+          {/* Unresolved Questions */}
           {draft.unresolvedQuestions.length > 0 && (
             <div className="stack-sm" style={{ gap: '0.45rem' }}>
               <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--md-warning-ink)' }}>
-                Pertanyaan Klarifikasi ({draft.unresolvedQuestions.length}) — jawab di sini atau balas lewat chat:
+                Pertanyaan Singkat ({draft.unresolvedQuestions.length}) — jawab di sini atau balas lewat chat:
               </div>
               {draft.unresolvedQuestions.map((q) => {
                 const val = questionAnswers[q.id] ?? '';
@@ -325,8 +331,8 @@ export function InlineConfirmationCard({
                 const errId = `${inputId}-err`;
                 return (
                   <div key={q.id} className="stack-sm" style={{ gap: '0.25rem' }}>
-                    <label htmlFor={inputId} style={{ fontSize: '0.8rem' }}>
-                      <strong className="mono">{q.id}</strong>: {q.question}
+                    <label htmlFor={inputId} style={{ fontSize: '0.8rem', fontWeight: 500 }}>
+                      {q.question}
                     </label>
                     <input
                       id={inputId}
@@ -340,11 +346,11 @@ export function InlineConfirmationCard({
                       onBlur={() => setTouchedQuestions((prev) => ({ ...prev, [q.id]: true }))}
                       aria-invalid={isInvalid ? 'true' : 'false'}
                       aria-describedby={isInvalid ? errId : undefined}
-                      placeholder="Contoh: Boleh pecahan (kontinu) / harus bilangan bulat (integer)…"
+                      placeholder="Contoh: Boleh angka pecahan / harus bilangan bulat…"
                       disabled={Boolean(busyStage)}
                     />
                     <span id={errId} className="field-error-msg">
-                      Jawaban {q.id} wajib diisi untuk mengunci spesifikasi.
+                      Mohon isi jawaban ini agar perhitungan bisa dilanjutkan.
                     </span>
                   </div>
                 );
@@ -352,12 +358,12 @@ export function InlineConfirmationCard({
             </div>
           )}
 
-          {/* Pending Assumptions (PSV-08) */}
+          {/* Pending Assumptions */}
           {draft.pendingAssumptions.length > 0 && (
             <div className="stack-sm" style={{ gap: '0.4rem' }}>
               <div className="row-between">
                 <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--md-on-surface-variant)' }}>
-                  Asumsi Usulan Wajib Disetujui ({draft.pendingAssumptions.length})
+                  Anggapan yang Perlu Disetujui ({draft.pendingAssumptions.length})
                 </span>
                 {draft.pendingAssumptions.length > 1 && (
                   <button
@@ -383,21 +389,19 @@ export function InlineConfirmationCard({
                     }
                     disabled={Boolean(busyStage)}
                   />
-                  <span>
-                    <strong className="mono">{a.id}</strong>: {a.statement}
-                  </span>
+                  <span>{a.statement}</span>
                 </label>
               ))}
             </div>
           )}
 
-          {/* INFEASIBLE MUS Diagnostic Ack */}
+          {/* Conflict Warning */}
           {draft.feasibility === 'INFEASIBLE' && (
             <div className="alert-banner warning" style={{ marginBlockEnd: 0, flexDirection: 'column', gap: '0.45rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                 <AlertTriangle size={15} aria-hidden="true" />
                 <strong>
-                  Diagnostik INFEASIBLE (MUS: {draft.conflictMus.join(' ∩ ') || 'konflik kendala'})
+                  Ada aturan yang saling bertabrakan ({draft.conflictMus.join(', ') || 'kapasitas tidak mencukupi'})
                 </strong>
               </div>
               <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: '0.8rem', cursor: 'pointer' }}>
@@ -408,11 +412,11 @@ export function InlineConfirmationCard({
                   disabled={Boolean(busyStage)}
                   style={{ marginBlockStart: 2 }}
                 />
-                <span>Saya memahami spesifikasi ini sah namun tidak memiliki solusi layak (infeasible).</span>
+                <span>Saya paham aturan ini memang tidak memiliki solusi yang memenuhi semua syarat sekaligus.</span>
               </label>
               <input
                 type="text"
-                aria-label="Catatan pengakuan diagnostik infeasible"
+                aria-label="Catatan persetujuan kondisi bentrok"
                 className="input"
                 value={ackInfeasibleNote}
                 onChange={(e) => setAckInfeasibleNote(e.target.value)}
@@ -421,12 +425,12 @@ export function InlineConfirmationCard({
             </div>
           )}
 
-          {/* UNBOUNDED Diagnostic Ack */}
+          {/* Unbounded Warning */}
           {draft.boundedness === 'UNBOUNDED' && (
             <div className="alert-banner warning" style={{ marginBlockEnd: 0, flexDirection: 'column', gap: '0.45rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                 <AlertTriangle size={15} aria-hidden="true" />
-                <strong>Diagnostik UNBOUNDED — objektif tidak terbatas oleh kendala saat ini</strong>
+                <strong>Target belum memiliki batas atas — hasil bisa naik tanpa batas</strong>
               </div>
               <label style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem', fontSize: '0.8rem', cursor: 'pointer' }}>
                 <input
@@ -436,11 +440,11 @@ export function InlineConfirmationCard({
                   disabled={Boolean(busyStage)}
                   style={{ marginBlockStart: 2 }}
                 />
-                <span>Saya mengakui kondisi UNBOUNDED ini untuk tetap melanjutkan.</span>
+                <span>Saya memahami kondisi ini dan tetap ingin melanjutkan.</span>
               </label>
               <input
                 type="text"
-                aria-label="Catatan pengakuan diagnostik unbounded"
+                aria-label="Catatan persetujuan kondisi tak terbatas"
                 className="input"
                 value={ackUnboundedNote}
                 onChange={(e) => setAckUnboundedNote(e.target.value)}
@@ -449,11 +453,11 @@ export function InlineConfirmationCard({
             </div>
           )}
 
-          {/* INCONCLUSIVE Manual Review Overrides */}
+          {/* Manual Review Overrides */}
           {draft.specValidation === 'INCONCLUSIVE' && draft.inconclusiveRules.length > 0 && (
             <div className="stack-sm" style={{ gap: '0.4rem' }}>
               <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--md-warning-ink)' }}>
-                Tinjauan Manual Wajib (aturan INCONCLUSIVE tidak pernah diluluskan otomatis):
+                Perlu Pemeriksaan Singkat dari Anda:
               </span>
               {draft.inconclusiveRules.map((inc) => (
                 <div key={inc.ruleId} className="inline-check-card" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
@@ -467,20 +471,18 @@ export function InlineConfirmationCard({
                       disabled={Boolean(busyStage)}
                       style={{ marginBlockStart: 2 }}
                     />
-                    <span>
-                      <strong className="mono">{inc.ruleId}</strong> ({inc.module}): {inc.detail}
-                    </span>
+                    <span>{inc.detail}</span>
                   </label>
                   <input
                     type="text"
-                    aria-label={`Justifikasi tinjauan manual ${inc.ruleId}`}
+                    aria-label="Catatan tinjauan"
                     className="input"
                     style={{ marginBlockStart: '0.35rem', fontSize: '0.78rem', paddingBlock: '0.35rem' }}
                     value={overrideNotes[inc.ruleId] ?? ''}
                     onChange={(e) =>
                       setOverrideNotes((prev) => ({ ...prev, [inc.ruleId]: e.target.value }))
                     }
-                    placeholder="Justifikasi singkat tinjauan manual (opsional)…"
+                    placeholder="Tambahkan catatan singkat (opsional)…"
                     disabled={Boolean(busyStage)}
                   />
                 </div>
@@ -492,7 +494,7 @@ export function InlineConfirmationCard({
           <div className="inline-confirm-footer">
             <div style={{ flex: '1 1 13rem' }}>
               <label htmlFor={`inline-approver-${draft.draftId}`} className="field-label" style={{ marginBlockEnd: '0.2rem' }}>
-                Nama / ID Approver (diredaksi oleh Privacy Proxy)
+                Nama Penyetuju (dirahasiakan dari AI)
               </label>
               <input
                 id={`inline-approver-${draft.draftId}`}
@@ -509,7 +511,7 @@ export function InlineConfirmationCard({
                 disabled={Boolean(busyStage)}
               />
               <span id={`inline-approver-err-${draft.draftId}`} className="field-error-msg">
-                Nama approver wajib diisi.
+                Nama penyetuju wajib diisi.
               </span>
             </div>
 
@@ -523,10 +525,10 @@ export function InlineConfirmationCard({
                 <Play size={13} aria-hidden="true" />
                 <span>
                   {busyStage === 'confirm'
-                    ? 'Mengunci 3-Hash…'
+                    ? 'Menyimpan Persetujuan…'
                     : busyStage === 'solve'
-                      ? 'Mengompilasi & Verifikasi Z3 + HiGHS…'
-                      : 'Setujui & Hitung Optimal (< 1 dtk)'}
+                      ? 'Menghitung Hasil Optimal…'
+                      : 'Setujui & Hitung Sekarang'}
                 </span>
               </button>
 
@@ -538,7 +540,7 @@ export function InlineConfirmationCard({
                 onClick={() => submitConfirmation(false)}
               >
                 <Lock size={13} aria-hidden="true" />
-                <span>Kunci 3-Hash Saja</span>
+                <span>Simpan Persetujuan Saja</span>
               </button>
             </div>
           </div>
@@ -550,23 +552,23 @@ export function InlineConfirmationCard({
             </div>
           )}
 
-          {/* Collapsible 3-Hash Preview */}
+          {/* Collapsible Verification Code */}
           <details className="mwg-details">
             <summary>
               <ShieldCheck size={13} aria-hidden="true" style={{ marginInlineEnd: 4 }} />
-              Lihat 3-Hash Integritas ({draft.attemptsUsed} percobaan PSVE)
+              Lihat Kode Verifikasi Keaslian Data
             </summary>
             <div className="mwg-details-body stack-sm" style={{ gap: '0.3rem', marginBlockStart: '0.4rem' }}>
               <div className="hash-row">
-                <span>source_sha256</span>
+                <span>Kode Teks Sumber</span>
                 <span className="hash-value">{draft.corpusSha256.slice(0, 28)}…</span>
               </div>
               <div className="hash-row">
-                <span>psir_sha256</span>
+                <span>Kode Aturan</span>
                 <span className="hash-value">{draft.psirSha256.slice(0, 28)}…</span>
               </div>
               <div className="hash-row">
-                <span>report_sha256</span>
+                <span>Kode Laporan Pemeriksaan</span>
                 <span className="hash-value">{draft.reportSha256.slice(0, 28)}…</span>
               </div>
             </div>

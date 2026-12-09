@@ -22,10 +22,10 @@ interface TopBarProps {
 }
 
 const TABS: Array<{ id: WorkspaceTab; label: string; Icon: typeof ShieldCheck }> = [
-  { id: 'workbench', label: 'Workbench', Icon: SlidersHorizontal },
-  { id: 'psve', label: 'PSVE Studio', Icon: FileSearch },
-  { id: 'privacy', label: 'Privacy Proxy', Icon: Lock },
-  { id: 'governance', label: 'Governance', Icon: Activity },
+  { id: 'workbench', label: 'Chat Optimasi', Icon: SlidersHorizontal },
+  { id: 'psve', label: 'Cek Sumber Data', Icon: FileSearch },
+  { id: 'privacy', label: 'Privasi Data', Icon: Lock },
+  { id: 'governance', label: 'Riwayat & Audit', Icon: Activity },
 ];
 
 const SUPPORTS_POPOVER =
@@ -48,9 +48,9 @@ export function TopBar({
 
   const dotClass = health ? 'ok' : healthError ? 'err' : 'warn';
   const statusLabel = health
-    ? `API v${health.api_version}`
+    ? 'Terhubung'
     : healthError
-      ? 'API Offline'
+      ? 'Tidak Terhubung'
       : 'Menghubungkan…';
 
   const closeSettings = () => {
@@ -65,15 +65,15 @@ export function TopBar({
     <header className="topbar" role="banner">
       <div className="brand">
         <div className="brand-mark" aria-hidden="true">
-          OR
+          OP
         </div>
         <div className="brand-text">
-          <span className="brand-title">OR-LLM Verification Workbench</span>
-          <span className="brand-sub">PSVE · MMVE (Z3) · Privacy Proxy · HiGHS</span>
+          <span className="brand-title">Asisten Optimasi Bisnis</span>
+          <span className="brand-sub">Cek Kesesuaian · Perhitungan Terjamin · Privasi Data</span>
         </div>
       </div>
 
-      <nav className="nav-tabs" role="tablist" aria-label="Navigasi ruang kerja">
+      <nav className="nav-tabs" role="tablist" aria-label="Navigasi utama">
         {TABS.map(({ id, label, Icon }) => (
           <button
             key={id}
@@ -102,7 +102,7 @@ export function TopBar({
                 onClick: () => setFallbackOpen((prev) => !prev),
                 'aria-expanded': fallbackOpen,
               })}
-          aria-label="Status dan konfigurasi koneksi FastAPI"
+          aria-label="Status dan pengaturan koneksi server"
         >
           <span className={`status-dot ${dotClass}`} aria-hidden="true" />
           <span>{statusLabel}</span>
@@ -116,19 +116,19 @@ export function TopBar({
             ? { popover: 'auto' as const }
             : { hidden: !fallbackOpen })}
           className={`settings-popover ${SUPPORTS_POPOVER ? '' : 'settings-popover-fallback'}`}
-          aria-label="Konfigurasi koneksi FastAPI"
+          aria-label="Pengaturan koneksi server"
         >
           <div className="row-between" style={{ marginBlockEnd: '0.75rem' }}>
-            <strong style={{ fontSize: '0.875rem' }}>Koneksi FastAPI /api/v1</strong>
+            <strong style={{ fontSize: '0.875rem' }}>Pengaturan Koneksi Server</strong>
             <span className={`chip ${health ? 'chip-success' : 'chip-neutral'}`}>
-              {health ? `${health.solver_backend} · ${health.database_dialect}` : 'Belum terhubung'}
+              {health ? 'Server Siap' : 'Belum Terhubung'}
             </span>
           </div>
 
           <div className="stack-sm">
             <div>
               <label className="field-label" htmlFor="api-base-url-input">
-                Base URL (kosongkan untuk proxy Vite)
+                Alamat Server (kosongkan untuk bawaan)
               </label>
               <input
                 id="api-base-url-input"
@@ -142,7 +142,7 @@ export function TopBar({
 
             <div>
               <label className="field-label" htmlFor="api-key-input">
-                X-API-Key (opsional, bila auth aktif)
+                Kunci Akses (opsional)
               </label>
               <input
                 id="api-key-input"
@@ -151,7 +151,7 @@ export function TopBar({
                 className="input mono"
                 value={apiKey}
                 onChange={(e) => onChangeApiKey(e.target.value)}
-                placeholder="mmve_live_..."
+                placeholder="Masukkan kunci akses bila diperlukan…"
               />
             </div>
 
@@ -172,7 +172,7 @@ export function TopBar({
                 className="btn btn-tonal btn-sm"
                 onClick={onCheckHealth}
               >
-                Uji /health
+                Cek Koneksi
               </button>
               <button
                 type="button"

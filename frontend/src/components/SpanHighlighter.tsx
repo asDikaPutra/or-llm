@@ -76,14 +76,14 @@ export function SpanHighlighter({
     <div className="stack-sm">
       <div className="row-between">
         <span className="field-label" style={{ marginBottom: 0 }}>
-          Dokumen Sumber Terkunci (klik kutipan untuk inspeksi)
+          Teks Asli Anda (klik bagian berwarna untuk melihat detailnya)
         </span>
         <span className="chip chip-neutral mono" title={sourceSha256}>
-          SHA-256: {sourceSha256.slice(0, 12)}…
+          Kode Asli: {sourceSha256.slice(0, 10)}…
         </span>
       </div>
 
-      <div className="source-doc-box" aria-label="Teks kebutuhan sumber dengan penanda span">
+      <div className="source-doc-box" aria-label="Teks kebutuhan asli dengan penanda warna">
         {segments.map((seg, idx) => {
           if (!seg.span) {
             return <span key={idx}>{seg.text}</span>;
@@ -97,7 +97,7 @@ export function SpanHighlighter({
               role="button"
               tabIndex={0}
               className={`span-mark ${toneClass} ${isActive ? 'active' : ''}`}
-              title={`${sp.span_id} [${sp.char_start}..${sp.char_end}]`}
+              title={`Kutipan [${sp.char_start}..${sp.char_end}]`}
               onClick={() => onSelectSpan(sp.span_id)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
@@ -113,11 +113,11 @@ export function SpanHighlighter({
       </div>
 
       <div className="row-gap" style={{ fontSize: 12, color: 'var(--md-on-surface-muted)' }}>
-        <span className="chip chip-primary">MAPPED</span>
-        <span className="chip chip-success">DERIVED (Konversi)</span>
-        <span className="chip chip-neutral">IRRELEVANT</span>
-        <span className="chip chip-warning">AMBIGUOUS</span>
-        <span className="chip chip-error">MUS Conflict</span>
+        <span className="chip chip-primary">Dipakai Hitung</span>
+        <span className="chip chip-success">Hasil Konversi</span>
+        <span className="chip chip-neutral">Tidak Dipakai</span>
+        <span className="chip chip-warning">Perlu Kejelasan</span>
+        <span className="chip chip-error">Aturan Bertabrakan</span>
       </div>
     </div>
   );

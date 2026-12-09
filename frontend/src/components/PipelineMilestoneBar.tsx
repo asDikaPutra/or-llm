@@ -46,26 +46,27 @@ function getSpecStep(
   psveReport: PSVEReport | null,
   busyStage: string | null,
 ): { tone: MilestoneTone; label: string } {
-  if (busyStage === 'extract') return { tone: 'running', label: 'Mengekstrak…' };
+  if (busyStage === 'extract') return { tone: 'running', label: 'Memeriksa…' };
   const v = psveReport?.gate.specification_validation;
   if (!v) return { tone: 'idle', label: 'Menunggu' };
-  if (v === 'PASSED') return { tone: 'success', label: 'PASSED' };
-  if (v === 'INCONCLUSIVE') return { tone: 'warning', label: 'INCONCLUSIVE' };
-  return { tone: 'error', label: v };
+  if (v === 'PASSED') return { tone: 'success', label: 'Sesuai' };
+  if (v === 'INCONCLUSIVE') return { tone: 'warning', label: 'Perlu Tinjauan' };
+  if (v === 'UNSUPPORTED') return { tone: 'error', label: 'Di Luar Cakupan' };
+  return { tone: 'error', label: 'Perlu Perbaikan' };
 }
 
 function getDiagStep(
   psveReport: PSVEReport | null,
   busyStage: string | null,
 ): { tone: MilestoneTone; label: string } {
-  if (busyStage === 'extract') return { tone: 'running', label: 'Uji Z3…' };
+  if (busyStage === 'extract') return { tone: 'running', label: 'Mengecek…' };
   const f = psveReport?.diagnostics.feasibility;
   const b = psveReport?.diagnostics.boundedness;
   if (!f) return { tone: 'idle', label: 'Menunggu' };
-  if (f === 'FEASIBLE' && b === 'UNBOUNDED') return { tone: 'warning', label: 'UNBOUNDED' };
-  if (f === 'FEASIBLE') return { tone: 'success', label: 'FEASIBLE' };
-  if (f === 'INFEASIBLE') return { tone: 'error', label: 'INFEASIBLE' };
-  return { tone: 'warning', label: f };
+  if (f === 'FEASIBLE' && b === 'UNBOUNDED') return { tone: 'warning', label: 'Tak Terbatas' };
+  if (f === 'FEASIBLE') return { tone: 'success', label: 'Layak Dihitung' };
+  if (f === 'INFEASIBLE') return { tone: 'error', label: 'Ada Bentrok Aturan' };
+  return { tone: 'warning', label: 'Perlu Dicek' };
 }
 
 function getLockStep(
@@ -73,13 +74,13 @@ function getLockStep(
   isLocked: boolean,
   busyStage: string | null,
 ): { tone: MilestoneTone; label: string } {
-  if (busyStage === 'confirm') return { tone: 'running', label: 'Mengunci…' };
-  if (isLocked) return { tone: 'success', label: 'CONFIRMED' };
+  if (busyStage === 'confirm') return { tone: 'running', label: 'Menyimpan…' };
+  if (isLocked) return { tone: 'success', label: 'Disetujui' };
   const c = psveReport?.gate.user_confirmation;
   if (!c) return { tone: 'idle', label: 'Menunggu' };
-  if (c === 'INVALIDATED') return { tone: 'error', label: 'INVALIDATED' };
-  if (c === 'PENDING') return { tone: 'warning', label: 'PENDING' };
-  return { tone: 'idle', label: c };
+  if (c === 'INVALIDATED') return { tone: 'error', label: 'Perlu Setuju Ulang' };
+  if (c === 'PENDING') return { tone: 'warning', label: 'Menunggu Anda' };
+  return { tone: 'idle', label: 'Menunggu' };
 }
 
 function getMmveStep(
@@ -87,32 +88,31 @@ function getMmveStep(
   isLocked: boolean,
   busyStage: string | null,
 ): { tone: MilestoneTone; label: string } {
-  if (busyStage === 'solve') return { tone: 'running', label: 'Bukti Z3…' };
+  if (busyStage === 'solve') return { tone: 'running', label: 'Memvalidasi…' };
   const st = solveResponse?.generation.status;
-  if (!st) return { tone: 'idle', label: isLocked ? 'Siap jalan' : 'Belum jalan' };
-  if (st === 'VERIFIED') return { tone: 'success', label: 'VERIFIED' };
-  if (st === 'NEEDS_CLARIFICATION') return { tone: 'warning', label: 'KLARIFIKASI' };
-  return { tone: 'error', label: st };
+  if (!st) return { tone: 'idle', label: isLocked ? 'Siap Dihitung' : 'Belum Mulai' };
+  if (st === 'VERIFIED') return { tone: 'success', label: 'Tervalidasi' };
+  if (st === 'NEEDS_CLARIFICATION') return { tone: 'warning', label: 'Perlu Kejelasan' };
+  return { tone: 'error', label: 'Perlu Tinjauan' };
 }
 
 function getSolverStep(
   solveResponse: GenerateAndSolveResponse | null,
   busyStage: string | null,
 ): { tone: MilestoneTone; label: string } {
-  if (busyStage === 'solve') return { tone: 'running', label: 'HiGHS…' };
+  if (busyStage === 'solve') return { tone: 'running', label: 'Menghitung…' };
   const sr = solveResponse?.solve?.solver_result;
-  if (!sr) return { tone: 'idle', label: 'Terkunci' };
+  if (!sr) return { tone: 'idle', label: 'Belum Ada Hasil' };
   if (sr.status === 'OPTIMAL') {
     const label =
       sr.objective_value !== null && sr.objective_value !== undefined
         ? sr.objective_value.toLocaleString('id-ID')
-        : 'OPTIMAL';
+        : 'Optimal';
     return { tone: 'success', label };
   }
-  if (sr.status === 'INFEASIBLE' || sr.status === 'UNBOUNDED') {
-    return { tone: 'warning', label: sr.status };
-  }
-  return { tone: 'error', label: sr.status };
+  if (sr.status === 'INFEASIBLE') return { tone: 'warning', label: 'Tidak Ada Solusi' };
+  if (sr.status === 'UNBOUNDED') return { tone: 'warning', label: 'Tak Terbatas' };
+  return { tone: 'error', label: 'Belum Selesai' };
 }
 
 function MilestoneIcon({ tone, index }: { tone: MilestoneTone; index: number }) {
@@ -156,8 +156,8 @@ export function PipelineMilestoneBar({
     {
       id: 'ms-psve-spec',
       index: 1,
-      title: 'PSVE Spec',
-      subtitle: 'PSV-01..06',
+      title: 'Cek Kesesuaian',
+      subtitle: 'Cocok dengan teks',
       statusLabel: s1.label,
       tone: s1.tone,
       isCurrent: busyStage === 'extract' || (!psveReport && !busyStage),
@@ -166,8 +166,8 @@ export function PipelineMilestoneBar({
     {
       id: 'ms-z3-diag',
       index: 2,
-      title: 'Z3 Diagnostics',
-      subtitle: 'PSV-07',
+      title: 'Cek Kelayakan',
+      subtitle: 'Bebas bentrok aturan',
       statusLabel: s2.label,
       tone: s2.tone,
       isCurrent: busyStage === 'extract',
@@ -176,8 +176,8 @@ export function PipelineMilestoneBar({
     {
       id: 'ms-hash-lock',
       index: 3,
-      title: 'Kunci 3-Hash',
-      subtitle: 'PSV-10',
+      title: 'Persetujuan',
+      subtitle: 'Konfirmasi Anda',
       statusLabel: s3.label,
       tone: s3.tone,
       isCurrent: busyStage === 'confirm' || (Boolean(psveReport) && !isLocked),
@@ -185,8 +185,8 @@ export function PipelineMilestoneBar({
     {
       id: 'ms-mmve-formal',
       index: 4,
-      title: 'MMVE Formal',
-      subtitle: 'Z3 Equivalence',
+      title: 'Validasi Rumus',
+      subtitle: 'Keakuratan hitungan',
       statusLabel: s4.label,
       tone: s4.tone,
       isCurrent: busyStage === 'solve' || (isLocked && !solveResponse),
@@ -194,37 +194,41 @@ export function PipelineMilestoneBar({
     {
       id: 'ms-highs-solver',
       index: 5,
-      title: 'HiGHS + Verifier',
-      subtitle: 'Solusi Eksak',
+      title: 'Hasil Optimal',
+      subtitle: 'Keputusan terbaik',
       statusLabel: s5.label,
       tone: s5.tone,
       isCurrent: busyStage === 'solve' || Boolean(solveResponse?.solve),
     },
   ];
 
+  const readableSessionName = psir
+    ? String(psir.problem_id ?? 'draf').replaceAll('_', ' ')
+    : 'belum ada sesi';
+
   return (
-    <section className="milestone-bar-card" aria-label="Milestone status pipeline verifikasi">
+    <section className="milestone-bar-card" aria-label="Tahapan proses optimasi">
       {/* Compact Top Meta & Quick Actions */}
       <div className="milestone-bar-head">
         <div className="row-gap" style={{ gap: '0.5rem' }}>
           <ShieldCheck size={16} aria-hidden="true" style={{ color: 'var(--md-primary)' }} />
           <strong style={{ fontSize: '0.86rem', fontFamily: 'var(--font-display)' }}>
-            Milestone Pipeline Verifikasi
+            Tahapan Proses Optimasi
           </strong>
-          <span className="chip chip-neutral mono" style={{ fontSize: '0.72rem' }}>
-            {psir ? String(psir.problem_id ?? 'draft') : 'belum ada sesi'}
+          <span className="chip chip-neutral" style={{ fontSize: '0.72rem' }}>
+            {readableSessionName}
           </span>
         </div>
 
         <div className="milestone-bar-actions">
-          <label className="milestone-privacy-toggle" title="Zero-Data-Exposure Privacy Proxy aktif saat generasi model MIR">
+          <label className="milestone-privacy-toggle" title="Sembunyikan nama dan angka bisnis Anda sebelum diproses oleh AI">
             <input
               id="rail-privacy-toggle"
               type="checkbox"
               checked={privacyEnabled}
               onChange={(e) => onTogglePrivacy(e.target.checked)}
             />
-            <span>Privacy Proxy</span>
+            <span>Sembunyikan Data Rahasia</span>
           </label>
 
           {psveReport && (
@@ -232,10 +236,10 @@ export function PipelineMilestoneBar({
               type="button"
               className="btn btn-outlined btn-sm"
               onClick={onOpenPsveStudio}
-              title="Inspeksi keterlacakan span & PSV-01..10 di PSVE Studio"
+              title="Lihat sumber teks dan daftar angka yang dipakai"
             >
               <FileSearch size={13} aria-hidden="true" />
-              <span>PSVE Studio</span>
+              <span>Cek Sumber</span>
             </button>
           )}
 
@@ -244,10 +248,10 @@ export function PipelineMilestoneBar({
               type="button"
               className="btn btn-outlined btn-sm"
               onClick={onOpenPrivacyTab}
-              title="Audit payload anonimisasi Zero-Data-Exposure Privacy Proxy"
+              title="Periksa data apa saja yang disembunyikan sebelum ke AI"
             >
               <Lock size={13} aria-hidden="true" />
-              <span>Audit Wire</span>
+              <span>Cek Privasi</span>
             </button>
           )}
 
@@ -259,7 +263,7 @@ export function PipelineMilestoneBar({
               onClick={onRunGenerateAndSolve}
             >
               <Play size={13} aria-hidden="true" />
-              <span>{solveResponse ? 'Hitung Ulang' : 'Jalankan Solver'}</span>
+              <span>{solveResponse ? 'Hitung Ulang' : 'Mulai Hitung'}</span>
             </button>
           )}
 
@@ -270,7 +274,7 @@ export function PipelineMilestoneBar({
               onClick={onDownloadCertificate}
             >
               <Download size={13} aria-hidden="true" />
-              <span>Sertifikat JSON</span>
+              <span>Unduh Laporan</span>
             </button>
           )}
         </div>
@@ -308,7 +312,7 @@ export function PipelineMilestoneBar({
                       type="button"
                       className="milestone-title-btn"
                       onClick={step.onClick}
-                      title={`Buka detail ${step.title}`}
+                      title={`Lihat detail ${step.title}`}
                     >
                       {step.title}
                     </button>
@@ -319,7 +323,7 @@ export function PipelineMilestoneBar({
                 </div>
               </div>
 
-              <span className={`milestone-badge badge-${step.tone} mono`}>
+              <span className={`milestone-badge badge-${step.tone}`}>
                 {step.statusLabel}
               </span>
             </li>

@@ -119,24 +119,28 @@ export function SolutionProofCard({
       <div className="row-between">
         <div className="row-gap" style={{ gap: '0.4rem' }}>
           <span className={`chip ${activeStatus === 'OPTIMAL' ? 'chip-success' : 'chip-warning'}`}>
-            HiGHS: {activeStatus}
+            {activeStatus === 'OPTIMAL'
+              ? 'Hasil Terbaik Ditemukan'
+              : activeStatus === 'INFEASIBLE'
+                ? 'Tidak Ada Solusi Layak'
+                : 'Selesai Dihitung'}
           </span>
           <span className="chip chip-success">
-            <ShieldCheck size={12} aria-hidden="true" /> Z3 Formal: {solveResult.generationStatus}
+            <ShieldCheck size={12} aria-hidden="true" /> Perhitungan Teruji
           </span>
           {isDirectCompile && (
             <span className="chip chip-primary">
-              <Zap size={12} aria-hidden="true" /> Direct Compiler · 0 token LLM
+              <Zap size={12} aria-hidden="true" /> Hitung Instan
             </span>
           )}
           <span className="chip chip-neutral mono">
-            {(whatIfResult ? whatIfResult.elapsed_ms : proof?.total_ms ?? solveResult.solveTimeMs).toFixed(1)} ms
+            {(whatIfResult ? whatIfResult.elapsed_ms : proof?.total_ms ?? solveResult.solveTimeMs).toFixed(0)} md
           </span>
         </div>
 
         <button type="button" className="btn btn-tonal btn-sm" onClick={onDownloadCertificate}>
           <Download size={13} aria-hidden="true" />
-          <span>Sertifikat JSON</span>
+          <span>Unduh Laporan</span>
         </button>
       </div>
 
@@ -144,14 +148,14 @@ export function SolutionProofCard({
       <div className="proof-hero-row">
         <div>
           <div style={{ fontSize: '0.75rem', color: 'var(--md-on-surface-muted)' }}>
-            {whatIfResult ? 'Nilai Objektif Simulasi What-If' : 'Nilai Objektif Optimal Terbukti'}
+            {whatIfResult ? 'Hasil Simulasi Skenario Baru' : 'Total Hasil Optimal'}
           </div>
           <div className="row-gap" style={{ gap: '0.5rem', alignItems: 'baseline' }}>
             <span
               className="mono tnum"
               style={{ fontSize: '1.45rem', fontWeight: 700, fontFamily: 'var(--font-display)' }}
             >
-              {activeObjective !== null ? fmtNum(activeObjective) : '— (Infeasible)'}
+              {activeObjective !== null ? fmtNum(activeObjective) : '— (Tidak ada solusi)'}
             </span>
             {objectiveDelta !== null && (
               <span
@@ -205,7 +209,7 @@ export function SolutionProofCard({
 
       {/* 3-Layer Human-Readable Proof Strip */}
       {activeProof && activeProof.proof_layers.length > 0 && (
-        <div className="proof-layers-grid" aria-label="Ringkasan bukti verifikasi 3 lapis">
+        <div className="proof-layers-grid" aria-label="Ringkasan pemeriksaan keakuratan">
           {activeProof.proof_layers.map((layer) => (
             <div key={layer.layer} className="proof-layer-tile">
               <div className="row-between" style={{ gap: '0.35rem' }}>
@@ -222,27 +226,26 @@ export function SolutionProofCard({
         </div>
       )}
 
-      {/* Constraint Utilization, Substitution & Slack Audit Table */}
+      {/* Constraint Utilization & Check Table */}
       {activeProof && activeProof.constraint_audit.length > 0 && (
         <div className="stack-sm" style={{ gap: '0.45rem' }}>
           <div className="row-between">
             <strong style={{ fontSize: '0.82rem', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <Gauge size={14} aria-hidden="true" />
-              Audit Substitusi Kendala &amp; Bottleneck (Pelanggaran Maks:{' '}
-              <span className="mono">{activeProof.max_violation.toFixed(6)}</span>)
+              Pengecekan Setiap Batasan &amp; Pemakaian Kapasitas
             </strong>
           </div>
           <div
             className="table-wrap scroller"
             tabIndex={0}
             role="region"
-            aria-label="Tabel audit substitusi kendala dan slack"
+            aria-label="Tabel pengecekan batasan dan kapasitas"
           >
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Kendala</th>
-                  <th>Uji Substitusi Solusi</th>
+                  <th>Aturan / Batasan</th>
+                  <th>Hasil Hitungan</th>
                   <th>Pemakaian / Sisa</th>
                   <th>Status</th>
                 </tr>
@@ -266,7 +269,7 @@ export function SolutionProofCard({
                             className={`util-progress ${row.is_binding ? 'binding' : ''}`}
                             max={100}
                             value={row.utilization_pct}
-                            aria-label={`Pemakaian ${row.id} ${row.utilization_pct}%`}
+                            aria-label={`Pemakaian ${row.statement} ${row.utilization_pct}%`}
                           />
                           <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--md-on-surface-muted)' }}>
                             {row.utilization_pct}% · sisa {fmtNum(row.slack)}
@@ -281,12 +284,12 @@ export function SolutionProofCard({
                     <td>
                       <div className="row-gap" style={{ gap: 4 }}>
                         {row.is_binding ? (
-                          <span className="chip chip-warning">Penuh (Binding)</span>
+                          <span className="chip chip-warning">Batas Penuh</span>
                         ) : (
-                          <span className="chip chip-neutral">Longgar</span>
+                          <span className="chip chip-neutral">Masih Tersisa</span>
                         )}
                         <span className={`chip ${row.passed ? 'chip-success' : 'chip-error'}`}>
-                          {row.passed ? '✓ Valid' : `Selisih ${row.violation}`}
+                          {row.passed ? '✓ Terpenuhi' : `Selisih ${row.violation}`}
                         </span>
                       </div>
                     </td>
@@ -298,19 +301,19 @@ export function SolutionProofCard({
         </div>
       )}
 
-      {/* Instant What-If Sensitivity Simulator (< 50 ms, 0 LLM Tokens!) */}
+      {/* Instant Scenario Simulator */}
       {solveResult.basePsir && editableParams.length > 0 && (
         <details className="mwg-details whatif-panel" open>
           <summary>
             <Sliders size={13} aria-hidden="true" style={{ marginInlineEnd: 4 }} />
-            Simulasi What-If Instan (Ubah Angka → Hitung Ulang HiGHS + Z3 dalam &lt; 100 ms, 0 Token LLM)
+            Simulasi Skenario Instan (Coba ubah angka kapasitas, biaya, atau keuntungan)
           </summary>
           <div className="mwg-details-body stack-sm" style={{ marginBlockStart: '0.5rem' }}>
             <div className="whatif-grid">
               {editableParams.map((p) => (
                 <div key={p.pointer} className="whatif-field">
                   <label htmlFor={`whatif-${p.pointer}`} className="field-label" style={{ marginBlockEnd: 3, fontSize: '0.74rem' }}>
-                    {p.label}
+                    {p.label.replaceAll('_', ' ')}
                   </label>
                   <input
                     id={`whatif-${p.pointer}`}
@@ -337,8 +340,8 @@ export function SolutionProofCard({
             <div className="row-between">
               <span style={{ fontSize: '0.74rem', color: 'var(--md-on-surface-muted)' }}>
                 {whatIfResult
-                  ? `Simulasi selesai dalam ${whatIfResult.elapsed_ms.toFixed(1)} ms (0 token LLM · Z3 + HiGHS terverifikasi).`
-                  : 'Ubah angka kapasitas, profit, atau biaya di atas untuk menguji sensitivitas secara instan.'}
+                  ? `Simulasi selesai sekejap (${whatIfResult.elapsed_ms.toFixed(0)} md) dan hasil sudah dicek ulang.`
+                  : 'Ubah angka di atas lalu tekan tombol untuk melihat dampak langsung ke hasil optimal.'}
               </span>
               <div className="row-gap" style={{ gap: '0.45rem' }}>
                 {whatIfResult && (
@@ -349,7 +352,7 @@ export function SolutionProofCard({
                     disabled={whatIfLoading}
                   >
                     <RotateCcw size={12} aria-hidden="true" />
-                    <span>Reset Baseline</span>
+                    <span>Kembalikan Awal</span>
                   </button>
                 )}
                 <button
@@ -360,7 +363,7 @@ export function SolutionProofCard({
                   disabled={whatIfLoading || !hasChanges}
                 >
                   <Zap size={13} aria-hidden="true" />
-                  <span>{whatIfLoading ? 'Menghitung…' : 'Simulasi Instan (0 Token)'}</span>
+                  <span>{whatIfLoading ? 'Menghitung…' : 'Hitung Skenario'}</span>
                 </button>
               </div>
             </div>

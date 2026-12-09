@@ -137,13 +137,13 @@ export function PromptComposerPanel({
       />
 
       {/* Main: Full-Width Flowing Conversational Workspace */}
-      <div className="chat-card" aria-label="Ruang percakapan verifikasi optimasi">
+      <div className="chat-card" aria-label="Ruang percakapan optimasi">
         <div className="chat-header">
           <div className="row-gap">
             <h1 style={{ margin: 0, fontSize: '1.05rem', fontFamily: 'var(--font-display)', fontWeight: 700 }}>
-              OR-LLM Chat Workbench
+              Chat Optimasi
             </h1>
-            <span className="chip chip-primary">Pre-LLM Guardrails</span>
+            <span className="chip chip-primary">Pemeriksaan Otomatis</span>
           </div>
 
           <div className="row-gap">
@@ -157,7 +157,7 @@ export function PromptComposerPanel({
                 onClick={() => onChangePromptMode('extract')}
               >
                 <Sparkles size={12} aria-hidden="true" style={{ marginInlineEnd: 4, verticalAlign: '-1px' }} />
-                Chat Optimasi
+                Tanya &amp; Hitung
               </button>
               <button
                 id="prompt-mode-brainstorm"
@@ -168,7 +168,7 @@ export function PromptComposerPanel({
                 onClick={() => onChangePromptMode('brainstorm')}
               >
                 <Compass size={12} aria-hidden="true" style={{ marginInlineEnd: 4, verticalAlign: '-1px' }} />
-                Brainstorm OR
+                Diskusi Masalah
               </button>
               <button
                 id="prompt-mode-revise"
@@ -180,7 +180,7 @@ export function PromptComposerPanel({
                 disabled={!psir || reqIds.length === 0}
               >
                 <Edit3 size={12} aria-hidden="true" style={{ marginInlineEnd: 4, verticalAlign: '-1px' }} />
-                Revisi Aturan
+                Ubah Aturan
               </button>
             </div>
 
@@ -191,7 +191,7 @@ export function PromptComposerPanel({
                 className="btn btn-outlined btn-sm"
                 onClick={onResetSession}
                 disabled={Boolean(busyStage)}
-                title="Mulai sesi percakapan optimasi baru"
+                title="Mulai percakapan baru"
               >
                 <RotateCcw size={13} aria-hidden="true" />
                 <span>Sesi Baru</span>
@@ -205,12 +205,16 @@ export function PromptComposerPanel({
           {messages.map((msg) => (
             <div key={msg.id} className={`chat-msg ${msg.role}`}>
               <div className="chat-msg-meta">
-                <span>{msg.role === 'user' ? 'Anda' : 'OR-LLM Assistant'}</span>
+                <span>{msg.role === 'user' ? 'Anda' : 'Asisten Optimasi'}</span>
                 <span aria-hidden="true">·</span>
                 <span className="mono">{msg.timestamp.slice(11, 19)}</span>
                 {msg.mode !== 'system' && (
                   <span className="chip chip-neutral" style={{ fontSize: '0.68rem', paddingBlock: 1, paddingInline: 6 }}>
-                    {msg.mode}
+                    {msg.mode === 'extract'
+                      ? 'Hitung'
+                      : msg.mode === 'brainstorm'
+                        ? 'Diskusi'
+                        : 'Ubah Aturan'}
                   </span>
                 )}
               </div>
@@ -223,7 +227,7 @@ export function PromptComposerPanel({
                   <div className="alert-banner error" role="alert" style={{ marginBlockStart: '0.625rem', marginBlockEnd: 0 }}>
                     <ShieldAlert size={16} aria-hidden="true" style={{ flexShrink: 0, marginBlockStart: 2 }} />
                     <div>
-                      <strong className="mono">{msg.guardrailBlocked.code}</strong>
+                      <strong>Perlu Perhatian</strong>
                       <div style={{ marginBlockStart: 2 }}>{msg.guardrailBlocked.message}</div>
                     </div>
                   </div>
@@ -233,20 +237,20 @@ export function PromptComposerPanel({
                 {msg.brainstorm && (
                   <div className="chat-artifact-box">
                     <div className="row-between">
-                      <strong style={{ fontSize: '0.84rem' }}>Framing Masalah Optimasi</strong>
-                      <span className="chip chip-primary mono">
-                        Kelas Model: {msg.brainstorm.recommended_model_class}
+                      <strong style={{ fontSize: '0.84rem' }}>Ringkasan Rencana Optimasi</strong>
+                      <span className="chip chip-primary">
+                        Siap Diformulasikan
                       </span>
                     </div>
                     <div style={{ fontSize: '0.82rem' }}>{msg.brainstorm.problem_framing}</div>
                     {msg.brainstorm.candidate_decisions.length > 0 && (
                       <div style={{ fontSize: '0.82rem' }}>
-                        <strong>Kandidat Keputusan:</strong> {msg.brainstorm.candidate_decisions.join('; ')}
+                        <strong>Hal yang Perlu Diputuskan:</strong> {msg.brainstorm.candidate_decisions.join('; ')}
                       </div>
                     )}
                     {msg.brainstorm.candidate_constraints.length > 0 && (
                       <div style={{ fontSize: '0.82rem' }}>
-                        <strong>Kandidat Kendala:</strong>
+                        <strong>Batasan Utama:</strong>
                         <ul style={{ marginBlock: '0.25rem 0', marginInline: '1.125rem 0', padding: 0 }}>
                           {msg.brainstorm.candidate_constraints.map((c, i) => (
                             <li key={i}>{c}</li>
@@ -256,7 +260,7 @@ export function PromptComposerPanel({
                     )}
                     {msg.brainstorm.clarifying_questions.length > 0 && (
                       <div style={{ fontSize: '0.82rem' }}>
-                        <strong>Pertanyaan Klarifikasi:</strong>
+                        <strong>Pertanyaan Pendukung:</strong>
                         <ul style={{ marginBlock: '0.25rem 0', marginInline: '1.125rem 0', padding: 0 }}>
                           {msg.brainstorm.clarifying_questions.map((q, i) => (
                             <li key={i}>{q}</li>
@@ -273,13 +277,13 @@ export function PromptComposerPanel({
                         className="btn btn-tonal btn-sm"
                         onClick={() => onChangePromptMode('extract')}
                       >
-                        Lanjut ke Chat Optimasi
+                        Lanjut Hitung Sekarang
                       </button>
                     </div>
                   </div>
                 )}
 
-                {/* Inline PSVE Verification & Confirmation Card (No Step Jumping!) */}
+                {/* Inline Confirmation Card */}
                 {msg.psveDraft && (
                   <InlineConfirmationCard
                     draft={msg.psveDraft}
@@ -293,27 +297,27 @@ export function PromptComposerPanel({
                   />
                 )}
 
-                {/* 3-Hash Confirmation Receipt Card */}
+                {/* Approval Receipt Card */}
                 {msg.confirmationReceipt && (
                   <div className="chat-artifact-box">
                     <div className="row-between">
                       <span className="chip chip-success">
                         <CheckCircle2 size={13} aria-hidden="true" />
-                        Terkunci 3-Hash ({msg.confirmationReceipt.gateAction})
+                        Persetujuan Tersimpan
                       </span>
-                      <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--md-on-surface-muted)' }}>
-                        Approver: {msg.confirmationReceipt.confirmedBy}
+                      <span style={{ fontSize: '0.74rem', color: 'var(--md-on-surface-muted)' }}>
+                        Disetujui oleh: <strong>{msg.confirmationReceipt.confirmedBy}</strong>
                       </span>
                     </div>
                     <details className="mwg-details">
-                      <summary>Lihat Digest SHA-256 Konfirmasi</summary>
+                      <summary>Lihat Kode Bukti Persetujuan</summary>
                       <div className="mwg-details-body stack-sm" style={{ gap: '0.3rem' }}>
                         <div className="hash-row">
-                          <span>psir_sha256</span>
+                          <span>Kode Aturan</span>
                           <span className="hash-value">{msg.confirmationReceipt.psirSha256.slice(0, 28)}…</span>
                         </div>
                         <div className="hash-row">
-                          <span>confirmation_sha256</span>
+                          <span>Kode Persetujuan</span>
                           <span className="hash-value">{msg.confirmationReceipt.confirmationSha256.slice(0, 28)}…</span>
                         </div>
                       </div>
@@ -321,7 +325,7 @@ export function PromptComposerPanel({
                     {isLocked && !solveResponse && (
                       <div className="row-between">
                         <span style={{ fontSize: '0.78rem', color: 'var(--md-on-surface-muted)' }}>
-                          Siap menjalankan generasi MIR + bukti formal MMVE (Z3) + HiGHS.
+                          Aturan sudah disetujui dan siap dihitung untuk mencari keputusan terbaik.
                         </span>
                         <button
                           type="button"
@@ -330,7 +334,7 @@ export function PromptComposerPanel({
                           onClick={onRunGenerateAndSolve}
                         >
                           <Play size={13} aria-hidden="true" />
-                          <span>{busyStage === 'solve' ? 'Memproses Z3 & HiGHS…' : 'Jalankan MMVE & HiGHS'}</span>
+                          <span>{busyStage === 'solve' ? 'Menghitung Hasil…' : 'Hitung Hasil Optimal'}</span>
                         </button>
                       </div>
                     )}
@@ -341,17 +345,17 @@ export function PromptComposerPanel({
                 {msg.revisionSummary && (
                   <div className="chat-artifact-box">
                     <div className="row-between">
-                      <span className="chip chip-warning mono">
-                        Revisi v{msg.revisionSummary.newRevision} · baseline = draft
+                      <span className="chip chip-warning">
+                        Pembaruan Versi {msg.revisionSummary.newRevision}
                       </span>
                       <span style={{ fontSize: '0.78rem', color: 'var(--md-on-surface-muted)' }}>
-                        Konfirmasi sebelumnya dibatalkan otomatis (fail-closed).
+                        Karena ada perubahan, persetujuan sebelumnya perlu dikonfirmasi ulang.
                       </span>
                     </div>
                   </div>
                 )}
 
-                {/* Full HiGHS Optimal Solution, 3-Layer Proof, Constraint Audit & Instant What-If Simulator */}
+                {/* Optimal Solution & Scenario Simulator Card */}
                 {msg.solveResult && (
                   <SolutionProofCard
                     solveResult={msg.solveResult}
@@ -366,18 +370,18 @@ export function PromptComposerPanel({
           {busyStage && (
             <div className="chat-msg assistant">
               <div className="chat-msg-meta">
-                <span>OR-LLM Assistant</span>
+                <span>Asisten Optimasi</span>
               </div>
               <div className="chat-bubble" role="status">
                 {busyStage === 'extract'
-                  ? 'Mengekstrak spesifikasi PSIR & menjalankan verifikasi deterministik PSV-01..PSV-10…'
+                  ? 'Sedang membaca kebutuhan Anda dan memeriksa kecocokan semua angka serta aturan…'
                   : busyStage === 'confirm'
-                    ? 'Memverifikasi kelengkapan konfirmasi & mengunci 3-hash SHA-256…'
+                    ? 'Sedang menyimpan persetujuan Anda…'
                     : busyStage === 'solve'
-                      ? 'Menjalankan Direct Deterministic Compiler → Bukti Formal MMVE (Z3) → HiGHS Solver…'
+                      ? 'Sedang menghitung keputusan terbaik dan memeriksa keakuratan setiap batasan…'
                       : busyStage === 'brainstorm'
-                        ? 'Menyusun framing model optimasi…'
-                        : 'Memproses permintaan…'}
+                        ? 'Sedang merangkum gambaran masalah Anda…'
+                        : 'Sedang memproses permintaan Anda…'}
               </div>
             </div>
           )}
@@ -390,7 +394,7 @@ export function PromptComposerPanel({
           <div className="row-between">
             <div className="row-gap">
               <label htmlFor="llm-provider-select" className="visually-hidden">
-                Provider LLM
+                Layanan AI
               </label>
               <select
                 id="llm-provider-select"
@@ -398,14 +402,14 @@ export function PromptComposerPanel({
                 value={provider}
                 onChange={(e) => onChangeProvider(e.target.value as LLMProvider)}
               >
-                <option value="gemini">Google AI Studio (Gemini)</option>
+                <option value="gemini">Google Gemini</option>
                 <option value="openai">OpenAI</option>
                 <option value="anthropic">Anthropic</option>
-                <option value="ollama">Ollama (Lokal)</option>
+                <option value="ollama">AI Lokal (Ollama)</option>
               </select>
 
               <label htmlFor="llm-model-input" className="visually-hidden">
-                Nama model LLM
+                Model AI
               </label>
               <input
                 id="llm-model-input"
@@ -423,7 +427,7 @@ export function PromptComposerPanel({
                   htmlFor="revise-req-select"
                   style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--md-on-surface-variant)' }}
                 >
-                  Target Aturan:
+                  Pilih Aturan:
                 </label>
                 <select
                   id="revise-req-select"
@@ -442,7 +446,7 @@ export function PromptComposerPanel({
 
             {promptMode === 'extract' && hasActiveContext && (
               <span className="chip chip-neutral" style={{ fontSize: '0.72rem' }}>
-                Konteks chat aktif · ketik klarifikasi atau ubahan langsung
+                Percakapan aktif · ketik perubahan atau tambahan langsung di sini
               </span>
             )}
           </div>
@@ -459,12 +463,12 @@ export function PromptComposerPanel({
               onKeyDown={handleTextareaKeyDown}
               placeholder={
                 promptMode === 'brainstorm'
-                  ? 'Ceritakan masalah operasional/bisnis Anda untuk dibantu framing LP/IP/MILP…'
+                  ? 'Ceritakan masalah bisnis atau operasional Anda untuk didiskusikan bersama…'
                   : promptMode === 'revise'
-                    ? `Tulis pernyataan revisi baru untuk ${effectiveReqId || 'aturan PSIR'}…`
+                    ? 'Tulis bunyi aturan yang baru untuk menggantikan aturan terpilih…'
                     : hasActiveContext
-                      ? 'Ketik klarifikasi, jawaban domain, atau perubahan angka/kendala untuk melanjutkan percakapan…'
-                      : 'Ceritakan masalah optimasi Anda (produk/keputusan, kapasitas/kendala, satuan, tujuan)…'
+                      ? 'Ketik penjelasan tambahan, jawaban, atau perubahan angka untuk melanjutkan…'
+                      : 'Ceritakan kebutuhan Anda (produk/kegiatan, batas kapasitas/biaya, satuan, dan target yang ingin dicapai)…'
               }
             />
             <button
@@ -481,8 +485,7 @@ export function PromptComposerPanel({
 
           <div className="row-between" style={{ fontSize: '0.74rem', color: 'var(--md-on-surface-muted)' }}>
             <span>
-              <kbd className="mono">Enter</kbd> kirim · <kbd className="mono">Shift+Enter</kbd> baris baru ·
-              Konfirmasi &amp; solver berjalan langsung di dalam utas chat.
+              Tekan <kbd className="mono">Enter</kbd> untuk mengirim · <kbd className="mono">Shift+Enter</kbd> untuk baris baru.
             </span>
           </div>
         </form>

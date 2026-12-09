@@ -32,6 +32,29 @@ function statusChipClass(status: string): string {
   return 'chip-neutral';
 }
 
+function humanStatusLabel(status: string): string {
+  const map: Record<string, string> = {
+    PASSED: 'Sesuai',
+    MAPPED: 'Dipakai Hitung',
+    DERIVED: 'Hasil Konversi',
+    IRRELEVANT: 'Tidak Dipakai',
+    AMBIGUOUS: 'Perlu Kejelasan',
+    UNMAPPED: 'Belum Masuk',
+    UNSUPPORTED: 'Di Luar Cakupan',
+    CONFIRMED: 'Disetujui',
+    FEASIBLE: 'Layak Dihitung',
+    INFEASIBLE: 'Ada Bentrok Aturan',
+    BOUNDED: 'Memiliki Batas',
+    UNBOUNDED: 'Tak Terbatas',
+    FAILED: 'Perlu Perbaikan',
+    INCONCLUSIVE: 'Perlu Tinjauan',
+    PENDING: 'Menunggu',
+    INVALIDATED: 'Perlu Setuju Ulang',
+    NOT_APPLICABLE: 'Tidak Berlaku',
+  };
+  return map[status] ?? status;
+}
+
 export function PsveStudioView({ psir, traceBundle, report, onOpenWorkbench }: PsveStudioViewProps) {
   const [subTab, setSubTab] = useState<StudioSubTab>('dispositions');
   const [selectedSpanId, setSelectedSpanId] = useState<string | null>(null);
@@ -53,23 +76,22 @@ export function PsveStudioView({ psir, traceBundle, report, onOpenWorkbench }: P
       <section id="panel-psve" className="stack-md">
         <div className="page-header" style={{ marginBlockEnd: '0.5rem' }}>
           <div>
-            <h1>PSVE Traceability &amp; Clarification Studio</h1>
+            <h1>Cek Sumber Data &amp; Aturan</h1>
             <p className="page-subtitle">
-              Inspeksi bi-directional grounding antara teks sumber terkunci, 6 status disposisi data, 10 modul{' '}
-              <span className="mono">PSV-01..PSV-10</span>, diagnostik MUS Z3, dan back-translation deterministik{' '}
-              <span className="mono">PSV-09</span>.
+              Cocokkan setiap angka, satuan, dan batasan yang dipakai dalam perhitungan dengan kalimat asli dari
+              cerita Anda.
             </p>
           </div>
         </div>
         <div className="empty-state-box">
           <FileSearch size={28} color="var(--md-primary)" aria-hidden="true" />
-          <h2 className="section-title">Belum Ada Laporan PSVE Aktif</h2>
+          <h2 className="section-title">Belum Ada Data untuk Diperiksa</h2>
           <p>
-            Jalankan ekstraksi kebutuhan pada <strong>Prompt Studio</strong> di tab Workbench terlebih dahulu untuk
-            menginspeksi keterlacakan span, disposisi angka, bukti derivasi, MUS Z3, dan kartu penjelasan PSV-09.
+            Mulai cerita di tab <strong>Chat Optimasi</strong> terlebih dahulu agar Anda bisa memeriksa asal setiap
+            angka dan aturan di halaman ini.
           </p>
           <button type="button" className="btn btn-primary btn-sm" onClick={onOpenWorkbench}>
-            Buka Prompt Studio
+            Buka Chat Optimasi
           </button>
         </div>
       </section>
@@ -82,15 +104,13 @@ export function PsveStudioView({ psir, traceBundle, report, onOpenWorkbench }: P
     <section id="panel-psve" className="stack-md">
       <div className="page-header" style={{ marginBlockEnd: '0.5rem' }}>
         <div>
-          <h1>PSVE Traceability &amp; Clarification Studio</h1>
+          <h1>Cek Sumber Data &amp; Aturan</h1>
           <p className="page-subtitle">
-            Inspeksi bi-directional grounding antara teks sumber terkunci, 6 status disposisi data, 10 modul{' '}
-            <span className="mono">PSV-01..PSV-10</span>, diagnostik MUS Z3, dan back-translation deterministik{' '}
-            <span className="mono">PSV-09</span>.
+            Pastikan setiap angka, konversi satuan, dan aturan yang dihitung benar-benar berasal dari teks Anda.
           </p>
         </div>
         <span className={`chip ${statusChipClass(report.gate.specification_validation)}`}>
-          Spec: {report.gate.specification_validation} · Gate: {report.gate.gate_action}
+          Status: {humanStatusLabel(report.gate.specification_validation)}
         </span>
       </div>
 
@@ -113,20 +133,20 @@ export function PsveStudioView({ psir, traceBundle, report, onOpenWorkbench }: P
 
           <div>
             <h3 className="section-title" style={{ fontSize: '0.9rem' }}>
-              Requirement &amp; Objective Trace Links
+              Daftar Aturan &amp; Target dari Teks Anda
             </h3>
             <div
               className="table-wrap scroller"
               tabIndex={0}
               role="region"
-              aria-label="Tabel keterlacakan aturan dan objektif"
+              aria-label="Tabel daftar aturan dan target"
             >
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>ID Aturan</th>
-                    <th>Epistemic Origin</th>
-                    <th>Spans</th>
+                    <th>Aturan / Target</th>
+                    <th>Asal Informasi</th>
+                    <th>Kutipan</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -138,15 +158,15 @@ export function PsveStudioView({ psir, traceBundle, report, onOpenWorkbench }: P
                         className={`clickable ${lk.source_span_ids.includes(selectedSpanId ?? '') ? 'selected' : ''}`}
                         onClick={() => lk.source_span_ids[0] && setSelectedSpanId(lk.source_span_ids[0])}
                       >
-                        <td className="mono">
+                        <td>
                           <strong>{lk.requirement_id}</strong>{' '}
-                          {isMus && <span className="chip chip-error">MUS</span>}
+                          {isMus && <span className="chip chip-error">Bertabrakan</span>}
                         </td>
                         <td>
-                          <span className="chip chip-neutral">{lk.epistemic_origin}</span>
+                          <span className="chip chip-neutral">{lk.epistemic_origin.replaceAll('_', ' ')}</span>
                         </td>
                         <td className="mono" style={{ fontSize: '0.76rem' }}>
-                          {lk.source_span_ids.join(', ')}
+                          {lk.source_span_ids.length} bagian teks
                         </td>
                       </tr>
                     );
@@ -158,14 +178,16 @@ export function PsveStudioView({ psir, traceBundle, report, onOpenWorkbench }: P
                       setSelectedSpanId(traceBundle.objective_link.source_span_ids[0])
                     }
                   >
-                    <td className="mono">
-                      <strong>{traceBundle.objective_link.objective_id}</strong>
+                    <td>
+                      <strong>Target Utama</strong>
                     </td>
                     <td>
-                      <span className="chip chip-primary">{traceBundle.objective_link.epistemic_origin}</span>
+                      <span className="chip chip-primary">
+                        {traceBundle.objective_link.epistemic_origin.replaceAll('_', ' ')}
+                      </span>
                     </td>
                     <td className="mono" style={{ fontSize: '0.76rem' }}>
-                      {traceBundle.objective_link.source_span_ids.join(', ')}
+                      {traceBundle.objective_link.source_span_ids.length} bagian teks
                     </td>
                   </tr>
                 </tbody>
@@ -176,7 +198,7 @@ export function PsveStudioView({ psir, traceBundle, report, onOpenWorkbench }: P
 
         {/* Right: Tabbed Inspector */}
         <div className="surface-card">
-          <div className="subtabs" role="tablist" aria-label="Inspector PSVE">
+          <div className="subtabs" role="tablist" aria-label="Pilihan detail pemeriksaan">
             <button
               type="button"
               role="tab"
@@ -184,7 +206,7 @@ export function PsveStudioView({ psir, traceBundle, report, onOpenWorkbench }: P
               className={`subtab ${subTab === 'dispositions' ? 'active' : ''}`}
               onClick={() => setSubTab('dispositions')}
             >
-              Disposisi &amp; Derivasi ({traceBundle.dispositions.length})
+              Daftar Angka ({traceBundle.dispositions.length})
             </button>
             <button
               type="button"
@@ -193,7 +215,7 @@ export function PsveStudioView({ psir, traceBundle, report, onOpenWorkbench }: P
               className={`subtab ${subTab === 'rules' ? 'active' : ''}`}
               onClick={() => setSubTab('rules')}
             >
-              PSV-01..10
+              Hasil Cek ({report.rules.length})
             </button>
             <button
               type="button"
@@ -202,7 +224,7 @@ export function PsveStudioView({ psir, traceBundle, report, onOpenWorkbench }: P
               className={`subtab ${subTab === 'mus' ? 'active' : ''}`}
               onClick={() => setSubTab('mus')}
             >
-              Diagnostik &amp; MUS
+              Cek Kelayakan
             </button>
             <button
               type="button"
@@ -211,7 +233,7 @@ export function PsveStudioView({ psir, traceBundle, report, onOpenWorkbench }: P
               className={`subtab ${subTab === 'explanation' ? 'active' : ''}`}
               onClick={() => setSubTab('explanation')}
             >
-              Kartu PSV-09
+              Ringkasan Lengkap
             </button>
           </div>
 
@@ -221,14 +243,14 @@ export function PsveStudioView({ psir, traceBundle, report, onOpenWorkbench }: P
                 className="table-wrap scroller"
                 tabIndex={0}
                 role="region"
-                aria-label="Tabel disposisi data dan entitas"
+                aria-label="Tabel daftar angka dari teks"
               >
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Teks Mentah</th>
+                      <th>Teks / Angka Asli</th>
                       <th>Status</th>
-                      <th>Target Pointer / Catatan</th>
+                      <th>Keterangan Pemakaian</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -238,20 +260,20 @@ export function PsveStudioView({ psir, traceBundle, report, onOpenWorkbench }: P
                         className={`clickable ${selectedSpanId === d.span_id ? 'selected' : ''}`}
                         onClick={() => setSelectedSpanId(d.span_id)}
                       >
-                        <td className="mono">
+                        <td>
                           <strong>{d.raw_text}</strong>
-                          <div style={{ fontSize: '0.7rem', color: 'var(--md-on-surface-muted)' }}>{d.span_id}</div>
                         </td>
                         <td>
-                          <span className={`chip ${statusChipClass(d.status)}`}>{d.status}</span>
+                          <span className={`chip ${statusChipClass(d.status)}`}>{humanStatusLabel(d.status)}</span>
                         </td>
                         <td style={{ fontSize: '0.8rem' }}>
-                          {d.target_pointers && d.target_pointers.length > 0 ? (
-                            <div className="mono">{d.target_pointers.join(', ')}</div>
-                          ) : null}
-                          {d.justification && (
+                          {d.justification ? (
                             <div style={{ color: 'var(--md-on-surface-variant)' }}>{d.justification}</div>
-                          )}
+                          ) : d.target_pointers && d.target_pointers.length > 0 ? (
+                            <div style={{ color: 'var(--md-on-surface-variant)' }}>
+                              Dipakai pada data: {d.target_pointers.map((p) => p.replace('/data/', '').replaceAll('_', ' ')).join(', ')}
+                            </div>
+                          ) : null}
                         </td>
                       </tr>
                     ))}
@@ -261,14 +283,16 @@ export function PsveStudioView({ psir, traceBundle, report, onOpenWorkbench }: P
 
               {traceBundle.derivations.length > 0 && (
                 <div className="tonal-panel stack-sm">
-                  <strong style={{ fontSize: '0.825rem' }}>DerivationProof Eksak (PSV-03 / PSV-05)</strong>
+                  <strong style={{ fontSize: '0.825rem' }}>Konversi Satuan Otomatis</strong>
                   {traceBundle.derivations.map((drv) => (
                     <div key={drv.derivation_id} className="row-between" style={{ fontSize: '0.8rem' }}>
                       <span className="mono">
-                        <strong>{drv.derivation_id}</strong>: {drv.raw_values.join(', ')} {drv.raw_unit ?? ''} ×{' '}
-                        {drv.exact_factor ?? '1'} = <strong>{drv.target_value} {drv.target_unit ?? ''}</strong>
+                        {drv.raw_values.join(', ')} {drv.raw_unit ?? ''} × {drv.exact_factor ?? '1'} ={' '}
+                        <strong>
+                          {drv.target_value} {drv.target_unit ?? ''}
+                        </strong>
                       </span>
-                      <span className="chip chip-success mono">{drv.target_pointer}</span>
+                      <span className="chip chip-success">Terverifikasi</span>
                     </div>
                   ))}
                 </div>
@@ -281,32 +305,24 @@ export function PsveStudioView({ psir, traceBundle, report, onOpenWorkbench }: P
               className="table-wrap scroller"
               tabIndex={0}
               role="region"
-              aria-label="Tabel hasil 10 modul PSV-01 sampai PSV-10"
+              aria-label="Tabel hasil pemeriksaan otomatis"
             >
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Rule</th>
-                    <th>Modul</th>
-                    <th>Severity</th>
+                    <th>Pemeriksaan</th>
                     <th>Status</th>
-                    <th>Waktu</th>
+                    <th>Kecepatan</th>
                   </tr>
                 </thead>
                 <tbody>
                   {report.rules.map((r) => (
                     <tr key={r.rule_id}>
-                      <td className="mono">
-                        <strong>{r.rule_id}</strong>
-                      </td>
                       <td>{r.module}</td>
                       <td>
-                        <span className="chip chip-neutral">{r.severity}</span>
+                        <span className={`chip ${statusChipClass(r.status)}`}>{humanStatusLabel(r.status)}</span>
                       </td>
-                      <td>
-                        <span className={`chip ${statusChipClass(r.status)}`}>{r.status}</span>
-                      </td>
-                      <td className="mono tnum">{r.elapsed_ms.toFixed(1)} ms</td>
+                      <td className="mono tnum">{r.elapsed_ms.toFixed(0)} md</td>
                     </tr>
                   ))}
                 </tbody>
@@ -318,20 +334,28 @@ export function PsveStudioView({ psir, traceBundle, report, onOpenWorkbench }: P
             <div className="stack-md">
               <div className="gate-3d-grid" style={{ marginBlockEnd: 0 }}>
                 <div className="gate-dim">
-                  <span className="gate-dim-label">Feasibility</span>
+                  <span className="gate-dim-label">Kelayakan Solusi</span>
                   <span className={`chip ${statusChipClass(report.diagnostics.feasibility)}`}>
-                    {report.diagnostics.feasibility}
+                    {humanStatusLabel(report.diagnostics.feasibility)}
                   </span>
                 </div>
                 <div className="gate-dim">
-                  <span className="gate-dim-label">Boundedness</span>
+                  <span className="gate-dim-label">Batas Target</span>
                   <span className={`chip ${statusChipClass(report.diagnostics.boundedness)}`}>
-                    {report.diagnostics.boundedness}
+                    {humanStatusLabel(report.diagnostics.boundedness)}
                   </span>
                 </div>
                 <div className="gate-dim">
-                  <span className="gate-dim-label">Cardinality</span>
-                  <span className="chip chip-neutral">{report.diagnostics.cardinality_hint}</span>
+                  <span className="gate-dim-label">Jumlah Pilihan</span>
+                  <span className="chip chip-neutral">
+                    {report.diagnostics.cardinality_hint === 'MULTIPLE'
+                      ? 'Banyak pilihan'
+                      : report.diagnostics.cardinality_hint === 'SINGLETON'
+                        ? 'Hanya 1 pilihan'
+                        : report.diagnostics.cardinality_hint === 'EMPTY'
+                          ? 'Tidak ada pilihan'
+                          : report.diagnostics.cardinality_hint}
+                  </span>
                 </div>
               </div>
 
@@ -339,13 +363,11 @@ export function PsveStudioView({ psir, traceBundle, report, onOpenWorkbench }: P
                 <div className="alert-banner error" style={{ marginBlockEnd: 0 }}>
                   <ShieldAlert size={18} aria-hidden="true" style={{ flexShrink: 0, marginBlockStart: 2 }} />
                   <div>
-                    <strong>Minimal Unsatisfiable Subset (MUS) Terverifikasi:</strong>{' '}
-                    <span className="mono">{report.diagnostics.conflict_mus.join(' ∩ ')}</span>
+                    <strong>Aturan yang Saling Bertabrakan:</strong>{' '}
+                    <span>{report.diagnostics.conflict_mus.join(', ')}</span>
                     <div style={{ marginBlockStart: '0.25rem', fontSize: '0.8rem' }}>
-                      Minimality verified:{' '}
-                      <strong className="mono">{String(report.diagnostics.mus_minimality_verified)}</strong>.
-                      Sesuai desain PSVE, kontradiksi bisnis asli tidak menolak validitas spesifikasi —
-                      pengguna cukup meninjau &amp; mengakui MUS ini sebelum meneruskan ke MMVE.
+                      Aturan-aturan di atas tidak bisa dipenuhi bersamaan. Anda dapat melonggarkan salah satunya di
+                      halaman chat atau menyetujui kondisi ini jika memang sesuai keadaan di lapangan.
                     </div>
                   </div>
                 </div>
@@ -353,7 +375,7 @@ export function PsveStudioView({ psir, traceBundle, report, onOpenWorkbench }: P
                 <div className="alert-banner success" style={{ marginBlockEnd: 0 }}>
                   <CheckCircle2 size={18} aria-hidden="true" style={{ flexShrink: 0, marginBlockStart: 2 }} />
                   <div>
-                    Tidak ada konflik kendala (Z3 membuktikan himpunan solusi layak tidak kosong).
+                    Tidak ada bentrok aturan — tersedia solusi yang memenuhi seluruh batasan Anda.
                   </div>
                 </div>
               )}
@@ -362,12 +384,10 @@ export function PsveStudioView({ psir, traceBundle, report, onOpenWorkbench }: P
                 <div className="alert-banner warning" style={{ marginBlockEnd: 0 }}>
                   <AlertTriangle size={18} aria-hidden="true" style={{ flexShrink: 0, marginBlockStart: 2 }} />
                   <div>
-                    <strong>Pertanyaan Klarifikasi Aktif (PSV-08):</strong>
+                    <strong>Pertanyaan yang Perlu Dijawab:</strong>
                     <ul style={{ marginBlock: '0.375rem 0', marginInline: '1rem 0', padding: 0 }}>
                       {report.unresolved_questions.map((q, i) => (
-                        <li key={i}>
-                          <span className="mono">{String(q.id ?? `Q-${i + 1}`)}</span>: {String(q.question ?? '')}
-                        </li>
+                        <li key={i}>{String(q.question ?? '')}</li>
                       ))}
                     </ul>
                   </div>
@@ -381,21 +401,21 @@ export function PsveStudioView({ psir, traceBundle, report, onOpenWorkbench }: P
               <div>
                 <div className="row-between" style={{ marginBlockEnd: '0.5rem' }}>
                   <span className="field-label" style={{ marginBlockEnd: 0 }}>
-                    Back-Translation Deterministik (0 LLM)
+                    Ringkasan Aturan Otomatis
                   </span>
-                  <span className="chip chip-neutral mono">
-                    <FileCode2 size={12} aria-hidden="true" /> AST → Prose
+                  <span className="chip chip-neutral">
+                    <FileCode2 size={12} aria-hidden="true" /> Dibuat Langsung dari Data
                   </span>
                 </div>
                 <pre className="code-pane scroller">
-                  {report.explanation?.rendered_spec_markdown || 'Ringkasan back-translation PSV-09 belum tersedia.'}
+                  {report.explanation?.rendered_spec_markdown || 'Ringkasan belum tersedia.'}
                 </pre>
               </div>
 
               {(report.explanation?.concrete_examples?.length ?? 0) > 0 && (
                 <div className="stack-sm">
                   <span className="field-label" style={{ marginBlockEnd: 0 }}>
-                    Contoh Keputusan Konkret Sintesis Z3
+                    Contoh Keputusan yang Memenuhi Syarat
                   </span>
                   {(report.explanation?.concrete_examples ?? []).map((ex, i) => (
                     <div
@@ -411,7 +431,9 @@ export function PsveStudioView({ psir, traceBundle, report, onOpenWorkbench }: P
                               : 'chip-success'
                           }`}
                         >
-                          {String(ex.kind ?? 'EXAMPLE')}
+                          {String(ex.kind).includes('INFEASIBLE') || String(ex.kind).includes('CONFLICT')
+                            ? 'Bentrok Aturan'
+                            : 'Contoh Layak'}
                         </span>
                         {ex.objective ? <strong className="mono">{String(ex.objective)}</strong> : null}
                       </div>
@@ -431,7 +453,7 @@ export function PsveStudioView({ psir, traceBundle, report, onOpenWorkbench }: P
               {psir && (
                 <details>
                   <summary style={{ cursor: 'pointer', fontSize: '0.8rem', fontWeight: 600, color: 'var(--md-primary)' }}>
-                    Lihat JSON PSIR 0.1.0 Mentah
+                    Lihat Data Mentah (Untuk Keperluan Teknis)
                   </summary>
                   <pre className="code-pane scroller" style={{ marginBlockStart: '0.5rem' }}>
                     {JSON.stringify(psir, null, 2)}

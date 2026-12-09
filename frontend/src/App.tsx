@@ -55,7 +55,7 @@ function makeWelcomeMessages(): ChatMessage[] {
       timestamp: new Date().toISOString(),
       mode: 'system',
       text:
-        'Halo! Ceritakan masalah optimasi Anda (LP, IP, atau MILP) langsung di sini. Saya akan mengekstrak formulasi matematika yang mudah dibaca, memverifikasi keakuratannya dengan PSVE & Z3, lalu menghitung solusi optimal HiGHS (< 1 detik setelah konfirmasi) lengkap dengan Simulator What-If instan.',
+        'Halo! Ceritakan masalah perencanaan atau optimasi Anda langsung di sini (misalnya rencana produksi, alokasi anggaran, atau jadwal). Saya akan merangkum aturannya agar mudah dicek, lalu menghitung keputusan terbaik lengkap dengan simulasi skenario instan.',
     },
   ];
 }
@@ -82,24 +82,24 @@ function summarizeRuleEvidence(rule: PSVRuleResult): string {
     const nums = (ev.unmapped_numbers as Array<Record<string, unknown>>)
       .map((u) => String(u.raw_text ?? ''))
       .filter(Boolean);
-    return `Angka pada teks sumber belum terpetakan di disposisi: ${nums.join(', ')}.`;
+    return `Ada angka di teks Anda yang belum masuk ke hitungan: ${nums.join(', ')}.`;
   }
   if (Array.isArray(ev.omitted_quantitative_clauses) && ev.omitted_quantitative_clauses.length > 0) {
     const first = ev.omitted_quantitative_clauses[0] as Record<string, unknown>;
-    return `Klausa kuantitatif belum terhubung ke PSIR: "${String(first.text ?? '')}".`;
+    return `Kalimat ini belum masuk ke daftar aturan: "${String(first.text ?? '')}".`;
   }
   if (Array.isArray(ev.dead_data_pointers) && ev.dead_data_pointers.length > 0) {
-    return `Data PSIR tidak dipakai oleh aturan atau objektif: ${(ev.dead_data_pointers as string[]).join(', ')}.`;
+    return 'Ada angka yang tercatat tetapi belum dipakai pada aturan atau target.';
   }
   if (Array.isArray(ev.pre01_issues) && ev.pre01_issues.length > 0) {
     const first = ev.pre01_issues[0] as Record<string, unknown>;
-    return String(first.message ?? first.code ?? 'Skema PSIR tidak valid.');
+    return String(first.message ?? first.code ?? 'Susunan aturan belum lengkap.');
   }
   if (Array.isArray(ev.pre03_issues) && ev.pre03_issues.length > 0) {
     const first = ev.pre03_issues[0] as Record<string, unknown>;
-    return String(first.message ?? first.code ?? 'Struktur matematis PSIR belum konsisten.');
+    return String(first.message ?? first.code ?? 'Ada perhitungan yang belum konsisten.');
   }
-  return `Status ${rule.status} pada modul ${rule.module}.`;
+  return 'Bagian ini perlu diperiksa kembali sebelum dihitung.';
 }
 
 function buildPsveDraftCard(
@@ -128,7 +128,7 @@ function buildPsveDraftCard(
         const id = item.trim();
         return {
           id,
-          statement: assumptionStmtById.get(id) ?? `Asumsi usulan (${id}) dari spesifikasi.`,
+          statement: assumptionStmtById.get(id) ?? 'Anggapan tambahan yang digunakan dalam perhitungan.',
         };
       }
       const rec = item as unknown as Record<string, unknown>;
@@ -141,7 +141,7 @@ function buildPsveDraftCard(
   const unresolvedQuestions = (report.unresolved_questions ?? [])
     .map((q) => ({
       id: String(q.id ?? '').trim(),
-      question: String(q.question ?? 'Mohon klarifikasi parameter ini.').trim(),
+      question: String(q.question ?? 'Mohon jelaskan bagian ini.').trim(),
     }))
     .filter((q) => q.id.length > 0);
 
@@ -155,7 +155,7 @@ function buildPsveDraftCard(
 
   return {
     draftId,
-    problemId: String(psir?.problem_id ?? 'draft_psir'),
+    problemId: String(psir?.problem_id ?? 'rencana_optimasi'),
     attemptsUsed,
     specValidation: report.gate.specification_validation,
     feasibility: report.diagnostics.feasibility,
@@ -184,13 +184,13 @@ function formatConfirmFailureDetails(report: PSVEReport): string {
   const missingD = Array.isArray(ev.missing_diagnostic_acks) ? (ev.missing_diagnostic_acks as string[]) : [];
   const missingM = Array.isArray(ev.missing_manual_overrides) ? (ev.missing_manual_overrides as string[]) : [];
 
-  if (missingA.length > 0) parts.push(`Asumsi belum disetujui: ${missingA.join(', ')}`);
-  if (missingQ.length > 0) parts.push(`Pertanyaan belum dijawab: ${missingQ.join(', ')}`);
-  if (missingD.length > 0) parts.push(`Diagnostik belum diakui: ${missingD.join(', ')}`);
-  if (missingM.length > 0) parts.push(`Tinjauan manual belum disetujui: ${missingM.join(', ')}`);
+  if (missingA.length > 0) parts.push('Masih ada anggapan yang belum dicentang');
+  if (missingQ.length > 0) parts.push('Masih ada pertanyaan yang belum dijawab');
+  if (missingD.length > 0) parts.push('Masih ada peringatan yang belum disetujui');
+  if (missingM.length > 0) parts.push('Masih ada poin tinjauan yang belum dicentang');
 
   if (parts.length > 0) return parts.join(' · ');
-  return report.gate.reasons.join(' ') || `Gate status: ${report.gate.gate_action}`;
+  return report.gate.reasons.join(' ') || 'Persetujuan belum lengkap.';
 }
 
 export function App() {
@@ -340,16 +340,13 @@ export function App() {
       if (res.solve && !res.solve.blocked_by_gate) {
         const solverRes = res.solve.solver_result;
         const win = res.generation.winning_result;
-        const isDirect = res.proof_summary?.compile_mode === 'direct_deterministic';
         appendMessage({
           role: 'assistant',
           mode: 'system',
           text:
             solverRes?.status === 'OPTIMAL'
-              ? isDirect
-                ? 'Selesai instan via Direct Deterministic Compiler (0 token LLM tahap kedua) — diverifikasi penuh oleh Z3 Formal & HiGHS Solution Verifier:'
-                : 'Verifikasi formal MMVE (Z3) lulus dan solusi optimal HiGHS telah diverifikasi secara independen:'
-              : `Verifikasi formal MMVE (Z3) lulus (${res.generation.status}). Status solver HiGHS: ${solverRes?.status ?? 'SELESAI'}.`,
+              ? 'Perhitungan selesai! Berikut keputusan terbaik yang sudah dipastikan sesuai dengan semua batasan Anda:'
+              : 'Perhitungan selesai, tetapi kombinasi batasan saat ini tidak memiliki solusi yang memenuhi semua syarat sekaligus:',
           solveResult: {
             generationStatus: res.generation.status,
             solverStatus: solverRes?.status ?? 'DONE',
@@ -368,9 +365,9 @@ export function App() {
         appendMessage({
           role: 'assistant',
           mode: 'system',
-          text: 'Pipeline MMVE tidak dapat meloloskan kandidat model ke solver HiGHS:',
+          text: 'Perhitungan belum bisa dilanjutkan karena hasil validasi rumus belum sesuai:',
           guardrailBlocked: {
-            code: res.generation.status || 'MMVE_GATE_BLOCKED',
+            code: res.generation.status || 'VALIDASI_GAGAL',
             message: res.solve?.message || res.generation.summary,
           },
         });
@@ -381,7 +378,7 @@ export function App() {
       appendMessage({
         role: 'assistant',
         mode: 'system',
-        text: 'Eksekusi MMVE / HiGHS gagal diproses:',
+        text: 'Terjadi kendala saat menghitung hasil:',
         guardrailBlocked: { code, message: msg },
       });
     } finally {
@@ -399,7 +396,7 @@ export function App() {
     appendMessage({ role: 'user', mode: activeMode, text });
     setRequirementsText('');
 
-    // Mode 1: Brainstorm OR
+    // Mode 1: Discussion / Brainstorm
     if (activeMode === 'brainstorm') {
       setBusyStage('brainstorm');
       try {
@@ -411,7 +408,7 @@ export function App() {
         appendMessage({
           role: 'assistant',
           mode: 'brainstorm',
-          text: 'Berikut hasil framing terstruktur untuk masalah optimasi Anda:',
+          text: 'Berikut ringkasan struktur masalah yang saya tangkap dari cerita Anda:',
           brainstorm: res.proposal,
         });
       } catch (err) {
@@ -420,7 +417,7 @@ export function App() {
         appendMessage({
           role: 'assistant',
           mode: 'brainstorm',
-          text: 'Permintaan brainstorm ditolak atau gagal diproses:',
+          text: 'Permintaan belum dapat diproses:',
           guardrailBlocked: { code, message: msg },
         });
       } finally {
@@ -429,13 +426,13 @@ export function App() {
       return;
     }
 
-    // Mode 2: Revise active PSIR requirement
+    // Mode 2: Revise active rule
     if (activeMode === 'revise') {
       if (!psir || !targetReqId) {
         appendMessage({
           role: 'assistant',
           mode: 'revise',
-          text: 'Belum ada PSIR aktif yang bisa direvisi. Kirim kebutuhan optimasi terlebih dahulu.',
+          text: 'Belum ada aturan yang bisa diubah. Ceritakan kebutuhan Anda terlebih dahulu.',
         });
         return;
       }
@@ -457,7 +454,7 @@ export function App() {
               user_confirmation: 'INVALIDATED',
               gate_action: 'RECONFIRM_REQUIRED',
               can_proceed_to_mmve: false,
-              reasons: [`Revisi v${res.revision} pada ${targetReqId} memerlukan konfirmasi ulang 3-hash.`],
+              reasons: [`Perubahan versi ${res.revision} memerlukan persetujuan ulang.`],
             },
           };
           setPsveReport(updatedReport);
@@ -465,7 +462,7 @@ export function App() {
         appendMessage({
           role: 'assistant',
           mode: 'revise',
-          text: `Aturan ${targetReqId} diperbarui di server menjadi revisi v${res.revision} (baseline="draft").`,
+          text: `Aturan sudah diperbarui menjadi versi ${res.revision}.`,
           revisionSummary: { requirementId: targetReqId, newRevision: res.revision },
         });
       } catch (err) {
@@ -474,7 +471,7 @@ export function App() {
         appendMessage({
           role: 'assistant',
           mode: 'revise',
-          text: 'Revisi PSIR gagal diproses:',
+          text: 'Perubahan aturan belum bisa disimpan:',
           guardrailBlocked: { code, message: msg },
         });
       } finally {
@@ -483,7 +480,7 @@ export function App() {
       return;
     }
 
-    // Mode 3: Flowing Multi-Turn Optimization Chat (Extract & PSVE Verification)
+    // Mode 3: Flowing Multi-Turn Optimization Chat
     setHandoff(null);
     setSolveResponse(null);
     setBusyStage('extract');
@@ -532,12 +529,12 @@ export function App() {
         const canConfirm =
           draftCard.specValidation === 'PASSED' || draftCard.specValidation === 'INCONCLUSIVE';
         const assistantCopy = !canConfirm
-          ? 'Draft spesifikasi belum lulus pemeriksaan deterministik PSVE. Silakan lihat detail di bawah dan balas langsung di chat untuk meluruskan kebutuhan Anda:'
+          ? 'Ada beberapa angka atau aturan yang masih belum cocok dengan teks Anda. Silakan lihat catatannya di bawah dan balas langsung di chat untuk meluruskannya:'
           : draftCard.unresolvedQuestions.length > 0
-            ? 'Spesifikasi sudah saya pahami, tetapi masih ada pertanyaan klarifikasi sebelum kita kunci dan jalankan solver. Anda bisa menjawab langsung di kartu di bawah atau membalas lewat chat:'
+            ? 'Saya sudah memahami kebutuhan Anda, tinggal beberapa pertanyaan singkat sebelum kita hitung hasilnya. Anda bisa menjawab langsung di bawah atau membalas lewat chat:'
             : draftCard.feasibility === 'INFEASIBLE'
-              ? 'Spesifikasi sesuai dengan teks Anda, tetapi Z3 mendeteksi kontradiksi kendala (INFEASIBLE). Anda bisa memperbaiki kendala lewat chat atau mengakui diagnostik ini langsung di kartu bawah:'
-              : 'Spesifikasi sudah diverifikasi PSVE dan siap dikunci. Tinjau formulasi matematikanya lalu klik "Setujui & Hitung Optimal (< 1 dtk)" di bawah (atau ketik perubahan jika masih ada revisi):';
+              ? 'Semua aturan sudah sesuai dengan teks Anda, tetapi ada syarat yang saling bertabrakan sehingga tidak ada solusi yang memenuhi semuanya sekaligus. Anda bisa melonggarkan syarat lewat chat atau menyetujuinya di bawah:'
+              : 'Saya sudah merangkum dan memeriksa semua aturan dari cerita Anda. Jika sudah sesuai, klik "Setujui & Hitung Sekarang" di bawah (atau ketik perubahan jika masih ada yang ingin diubah):';
 
         appendMessage({
           role: 'assistant',
@@ -549,16 +546,16 @@ export function App() {
         appendMessage({
           role: 'assistant',
           mode: 'extract',
-          text: ext.summary || 'Ekstraksi selesai tanpa laporan PSVE.',
+          text: ext.summary || 'Ringkasan selesai dibuat.',
         });
       }
     } catch (err) {
-      const code = err instanceof ApiError ? err.code : 'PSVE_EXTRACT_ERROR';
+      const code = err instanceof ApiError ? err.code : 'EXTRACT_ERROR';
       const msg = err instanceof Error ? err.message : String(err);
       appendMessage({
         role: 'assistant',
         mode: 'extract',
-        text: 'Ekstraksi PSVE ditolak atau gagal diproses:',
+        text: 'Permintaan belum dapat diproses:',
         guardrailBlocked: { code, message: msg },
       });
     } finally {
@@ -571,14 +568,12 @@ export function App() {
     setErrorBanner(null);
     setBusyStage('confirm');
 
-    const userNoteParts = [`Konfirmasi spesifikasi oleh ${payload.confirmedBy}`];
+    const userNoteParts = [`Disetujui oleh ${payload.confirmedBy}`];
     if (payload.resolvedQuestions.length > 0) {
-      userNoteParts.push(
-        payload.resolvedQuestions.map((q) => `${q.id}: ${q.answer}`).join('; '),
-      );
+      userNoteParts.push(payload.resolvedQuestions.map((q) => q.answer).join('; '));
     }
     if (payload.confirmedAssumptions.length > 0) {
-      userNoteParts.push(`Asumsi disetujui: ${payload.confirmedAssumptions.join(', ')}`);
+      userNoteParts.push(`${payload.confirmedAssumptions.length} anggapan disetujui`);
     }
     appendMessage({
       role: 'user',
@@ -612,8 +607,8 @@ export function App() {
           role: 'assistant',
           mode: 'system',
           text: payload.autoSolve
-            ? 'Spesifikasi berhasil dikunci dengan 3-hash SHA-256. Menjalankan Direct Deterministic Compiler → Z3 Formal → HiGHS Solver…'
-            : 'Spesifikasi berhasil dikunci dengan 3-hash SHA-256 dan siap masuk ke tahap MMVE & HiGHS.',
+            ? 'Persetujuan tersimpan. Sedang menghitung keputusan terbaik untuk Anda…'
+            : 'Persetujuan tersimpan. Anda bisa mulai menghitung kapan saja.',
           confirmationReceipt: {
             confirmedBy: lockedHandoff.confirmed_by,
             evidenceLevel: lockedHandoff.evidence_level,
@@ -634,21 +629,21 @@ export function App() {
         appendMessage({
           role: 'assistant',
           mode: 'system',
-          text: 'Penguncian 3-hash belum dapat dilanjutkan oleh PSVE Gate:',
+          text: 'Persetujuan belum dapat disimpan:',
           guardrailBlocked: {
-            code: res.gate_action || 'PSVE_CONFIRM_PENDING',
+            code: res.gate_action || 'PERLU_KELENGKAPAN',
             message: detail,
           },
         });
         setBusyStage(null);
       }
     } catch (err) {
-      const code = err instanceof ApiError ? err.code : 'PSVE_CONFIRM_ERROR';
+      const code = err instanceof ApiError ? err.code : 'CONFIRM_ERROR';
       const msg = err instanceof Error ? err.message : String(err);
       appendMessage({
         role: 'assistant',
         mode: 'system',
-        text: 'Terjadi kesalahan saat mengonfirmasi spesifikasi:',
+        text: 'Terjadi kendala saat menyimpan persetujuan:',
         guardrailBlocked: { code, message: msg },
       });
       setBusyStage(null);
