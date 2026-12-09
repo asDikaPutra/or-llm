@@ -158,26 +158,47 @@ def confirm_psve_specification(
     psir_copy = copy.deepcopy(psir)
     trace_copy = copy.deepcopy(trace_bundle)
 
+    # Normalize confirmation inputs (strip blank entries; fail-closed PSV-10 still verifies completeness)
+    clean_assumptions = [str(a).strip() for a in (confirmed_assumptions or []) if str(a).strip()]
+    clean_questions = [
+        {"id": str(q["id"]).strip(), "answer": str(q["answer"]).strip()}
+        for q in (resolved_questions or [])
+        if str(q.get("id", "")).strip() and str(q.get("answer", "")).strip()
+    ]
+    clean_diagnostics = [
+        {
+            "diagnostic_code": str(d["diagnostic_code"]).strip(),
+            "acknowledged_note": str(d["acknowledged_note"]).strip(),
+        }
+        for d in (acknowledged_diagnostics or [])
+        if str(d.get("diagnostic_code", "")).strip() and str(d.get("acknowledged_note", "")).strip()
+    ]
+    clean_overrides = [
+        {
+            "rule_id": str(o["rule_id"]).strip(),
+            "item_ref": str(o["item_ref"]).strip(),
+            "reviewer_decision": str(o["reviewer_decision"]).strip(),
+            "justification": str(o["justification"]).strip(),
+        }
+        for o in (manual_review_overrides or [])
+        if str(o.get("rule_id", "")).strip()
+        and str(o.get("item_ref", "")).strip()
+        and str(o.get("reviewer_decision", "")).strip()
+        and str(o.get("justification", "")).strip()
+    ]
+
     # Mark explicitly confirmed assumptions & resolved questions on PSIR copy before computing final hash
-    conf_assump_set = set(confirmed_assumptions or [])
+    conf_assump_set = set(clean_assumptions)
     for a in psir_copy.get("assumptions", []):
         if a.get("id") in conf_assump_set:
             a["status"] = "confirmed"
-    res_q_map = {q["id"]: q["answer"] for q in (resolved_questions or []) if "id" in q and "answer" in q}
+    res_q_map = {q["id"]: q["answer"] for q in clean_questions}
     for q in psir_copy.get("open_questions", []):
         if q.get("id") in res_q_map:
             q["status"] = "resolved"
             q["answer"] = res_q_map[q["id"]]
 
-    # First run PSVE to get canonical pre-confirmation report_sha256 on the updated PSIR
-    pre_report = verify_problem_specification(
-        psir=psir_copy,
-        trace_bundle=trace_copy,
-        z3_timeout_ms=z3_timeout_ms,
-    )
-
-    # Lock PSIR baseline only if PSVE specification checks are not FAILED/UNSUPPORTED
-    # (confirmation binds exact psir_sha256 after baseline update!)
+    # Lock PSIR baseline (confirmation binds exact psir_sha256 after baseline update)
     psir_copy["baseline"] = {"status": "confirmed", "authority": confirmed_by}
     locked_pre_report = verify_problem_specification(
         psir=psir_copy,
@@ -190,10 +211,10 @@ def confirm_psve_specification(
         psir_sha256=locked_pre_report.psir_sha256,
         report_sha256=locked_pre_report.report_sha256,
         confirmed_by=confirmed_by,
-        confirmed_assumptions=confirmed_assumptions,
-        resolved_questions=resolved_questions,
-        acknowledged_diagnostics=acknowledged_diagnostics,
-        manual_review_overrides=manual_review_overrides,
+        confirmed_assumptions=clean_assumptions,
+        resolved_questions=clean_questions,
+        acknowledged_diagnostics=clean_diagnostics,
+        manual_review_overrides=clean_overrides or None,
     )
     trace_copy["confirmation_record"] = conf_rec
 

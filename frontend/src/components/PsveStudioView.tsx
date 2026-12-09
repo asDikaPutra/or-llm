@@ -387,15 +387,17 @@ export function PsveStudioView({ psir, traceBundle, report, onOpenWorkbench }: P
                     <FileCode2 size={12} aria-hidden="true" /> AST → Prose
                   </span>
                 </div>
-                <pre className="code-pane scroller">{report.explanation.rendered_spec_markdown}</pre>
+                <pre className="code-pane scroller">
+                  {report.explanation?.rendered_spec_markdown || 'Ringkasan back-translation PSV-09 belum tersedia.'}
+                </pre>
               </div>
 
-              {report.explanation.concrete_examples.length > 0 && (
+              {(report.explanation?.concrete_examples?.length ?? 0) > 0 && (
                 <div className="stack-sm">
                   <span className="field-label" style={{ marginBlockEnd: 0 }}>
                     Contoh Keputusan Konkret Sintesis Z3
                   </span>
-                  {report.explanation.concrete_examples.map((ex, i) => (
+                  {(report.explanation?.concrete_examples ?? []).map((ex, i) => (
                     <div
                       key={i}
                       className="tonal-panel"

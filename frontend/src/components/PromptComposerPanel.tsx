@@ -1,24 +1,27 @@
-import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
-  ArrowRight,
+  CheckCircle2,
   Compass,
+  Download,
   Edit3,
   FileSearch,
   Lock,
+  Play,
   RotateCcw,
   Send,
   ShieldAlert,
-  ShieldCheck,
   Sparkles,
 } from 'lucide-react';
 import type {
   ChatMessage,
+  ConfirmationSubmitPayload,
   GenerateAndSolveResponse,
   LLMProvider,
   PSVEConfirmedHandoff,
   PSVEReport,
   PromptMode,
 } from '../types/mmve';
+import { InlineConfirmationCard } from './InlineConfirmationCard';
 
 interface PromptComposerPanelProps {
   promptMode: PromptMode;
@@ -26,18 +29,26 @@ interface PromptComposerPanelProps {
   messages: ChatMessage[];
   draftText: string;
   onChangeDraftText: (t: string) => void;
+  hasActiveContext: boolean;
   provider: LLMProvider;
   onChangeProvider: (p: LLMProvider) => void;
   modelName: string;
   onChangeModelName: (m: string) => void;
+  privacyEnabled: boolean;
+  onTogglePrivacy: (v: boolean) => void;
+  defaultApprover: string;
+  onChangeDefaultApprover: (name: string) => void;
+  latestDraftId: string | null;
   psir: Record<string, unknown> | null;
   psveReport: PSVEReport | null;
   handoff: PSVEConfirmedHandoff | null;
   solveResponse: GenerateAndSolveResponse | null;
   busyStage: string | null;
   onSubmitPrompt: (text: string, overrideMode?: PromptMode, targetReqId?: string) => void;
+  onConfirmSpecification: (payload: ConfirmationSubmitPayload) => void;
+  onRunGenerateAndSolve: () => void;
+  onDownloadCertificate: () => void;
   onResetSession: () => void;
-  onGoToStep: (step: 1 | 2 | 3 | 4) => void;
   onOpenPsveStudio: () => void;
   onOpenPrivacyTab: () => void;
 }
@@ -48,24 +59,36 @@ export function PromptComposerPanel({
   messages,
   draftText,
   onChangeDraftText,
+  hasActiveContext,
   provider,
   onChangeProvider,
   modelName,
   onChangeModelName,
+  privacyEnabled,
+  onTogglePrivacy,
+  defaultApprover,
+  onChangeDefaultApprover,
+  latestDraftId,
   psir,
   psveReport,
   handoff,
   solveResponse,
   busyStage,
   onSubmitPrompt,
+  onConfirmSpecification,
+  onRunGenerateAndSolve,
+  onDownloadCertificate,
   onResetSession,
-  onGoToStep,
   onOpenPsveStudio,
   onOpenPrivacyTab,
 }: PromptComposerPanelProps) {
   const [reviseReqId, setReviseReqId] = useState<string>('');
   const formRef = useRef<HTMLFormElement | null>(null);
   const feedEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    feedEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages.length, busyStage]);
 
   const reqIds = Array.isArray(psir?.requirements)
     ? (psir.requirements as Array<Record<string, unknown>>)
@@ -74,13 +97,13 @@ export function PromptComposerPanel({
     : [];
 
   const effectiveReqId = reqIds.includes(reviseReqId) ? reviseReqId : (reqIds[0] ?? '');
+  const isLocked = Boolean(handoff && psveReport?.gate.can_proceed_to_mmve);
 
   const handleFormSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const trimmed = draftText.trim();
     if (!trimmed || busyStage) return;
     onSubmitPrompt(trimmed, promptMode, promptMode === 'revise' ? effectiveReqId : undefined);
-    setTimeout(() => feedEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 60);
   };
 
   // IME-safe Enter-to-submit (handles isComposing + Safari keyCode 229 fallback)
@@ -96,18 +119,18 @@ export function PromptComposerPanel({
 
   return (
     <div className="prompt-studio-grid">
-      {/* Left: Conversational Prompt Workspace */}
-      <div className="chat-card" aria-label="Ruang interaksi prompt optimasi">
+      {/* Left: Full Flowing Conversational Workspace */}
+      <div className="chat-card" aria-label="Ruang percakapan verifikasi optimasi">
         <div className="chat-header">
           <div className="row-gap">
-            <strong style={{ fontSize: '0.925rem', fontFamily: 'var(--font-display)' }}>
-              Prompt Studio
-            </strong>
-            <span className="chip chip-primary">Pre-LLM Guardrails Aktif</span>
+            <h1 style={{ margin: 0, fontSize: '1.05rem', fontFamily: 'var(--font-display)', fontWeight: 700 }}>
+              OR-LLM Chat Workbench
+            </h1>
+            <span className="chip chip-primary">Pre-LLM Guardrails</span>
           </div>
 
           <div className="row-gap">
-            <div className="subtabs" role="tablist" aria-label="Mode prompt" style={{ marginBlockEnd: 0 }}>
+            <div className="subtabs" role="tablist" aria-label="Mode percakapan" style={{ marginBlockEnd: 0 }}>
               <button
                 id="prompt-mode-extract"
                 type="button"
@@ -117,7 +140,7 @@ export function PromptComposerPanel({
                 onClick={() => onChangePromptMode('extract')}
               >
                 <Sparkles size={12} aria-hidden="true" style={{ marginInlineEnd: 4, verticalAlign: '-1px' }} />
-                Ekstrak &amp; PSVE
+                Chat Optimasi
               </button>
               <button
                 id="prompt-mode-brainstorm"
@@ -140,7 +163,7 @@ export function PromptComposerPanel({
                 disabled={!psir || reqIds.length === 0}
               >
                 <Edit3 size={12} aria-hidden="true" style={{ marginInlineEnd: 4, verticalAlign: '-1px' }} />
-                Revisi PSIR
+                Revisi Aturan
               </button>
             </div>
 
@@ -151,7 +174,7 @@ export function PromptComposerPanel({
                 className="btn btn-outlined btn-sm"
                 onClick={onResetSession}
                 disabled={Boolean(busyStage)}
-                title="Mulai sesi verifikasi baru"
+                title="Mulai sesi percakapan optimasi baru"
               >
                 <RotateCcw size={13} aria-hidden="true" />
                 <span>Sesi Baru</span>
@@ -160,8 +183,8 @@ export function PromptComposerPanel({
           </div>
         </div>
 
-        {/* Message Feed */}
-        <div className="chat-feed scroller" role="log" aria-live="polite" aria-label="Riwayat percakapan prompt">
+        {/* Continuous Message Feed */}
+        <div className="chat-feed scroller" role="log" aria-live="polite" aria-label="Riwayat percakapan">
           {messages.map((msg) => (
             <div key={msg.id} className={`chat-msg ${msg.role}`}>
               <div className="chat-msg-meta">
@@ -178,7 +201,7 @@ export function PromptComposerPanel({
               <div className="chat-bubble">
                 <div>{msg.text}</div>
 
-                {/* Guardrail Blocked Card */}
+                {/* Guardrail or API Error Card */}
                 {msg.guardrailBlocked && (
                   <div className="alert-banner error" role="alert" style={{ marginBlockStart: '0.625rem', marginBlockEnd: 0 }}>
                     <ShieldAlert size={16} aria-hidden="true" style={{ flexShrink: 0, marginBlockStart: 2 }} />
@@ -233,71 +256,67 @@ export function PromptComposerPanel({
                         className="btn btn-tonal btn-sm"
                         onClick={() => onChangePromptMode('extract')}
                       >
-                        Beralih ke Mode Ekstrak &amp; PSVE
+                        Lanjut ke Chat Optimasi
                       </button>
                     </div>
                   </div>
                 )}
 
-                {/* PSVE Extraction Result Card */}
-                {msg.psveSummary && (
+                {/* Inline PSVE Verification & Confirmation Card (No Step Jumping!) */}
+                {msg.psveDraft && (
+                  <InlineConfirmationCard
+                    draft={msg.psveDraft}
+                    isLatestDraft={msg.psveDraft.draftId === latestDraftId}
+                    isLocked={isLocked}
+                    busyStage={busyStage}
+                    defaultApprover={defaultApprover}
+                    onChangeDefaultApprover={onChangeDefaultApprover}
+                    onConfirm={onConfirmSpecification}
+                    onOpenPsveStudio={onOpenPsveStudio}
+                  />
+                )}
+
+                {/* 3-Hash Confirmation Receipt Card */}
+                {msg.confirmationReceipt && (
                   <div className="chat-artifact-box">
                     <div className="row-between">
-                      <strong className="mono" style={{ fontSize: '0.82rem' }}>
-                        {msg.psveSummary.problemId}
-                      </strong>
-                      <div className="row-gap" style={{ gap: '0.375rem' }}>
-                        <span
-                          className={`chip ${
-                            msg.psveSummary.specValidation === 'PASSED'
-                              ? 'chip-success'
-                              : 'chip-error'
-                          }`}
-                        >
-                          Spec: {msg.psveSummary.specValidation}
-                        </span>
-                        <span
-                          className={`chip ${
-                            msg.psveSummary.feasibility === 'INFEASIBLE'
-                              ? 'chip-error'
-                              : msg.psveSummary.feasibility === 'FEASIBLE'
-                                ? 'chip-success'
-                                : 'chip-neutral'
-                          }`}
-                        >
-                          Z3: {msg.psveSummary.feasibility}
-                        </span>
-                      </div>
+                      <span className="chip chip-success">
+                        <CheckCircle2 size={13} aria-hidden="true" />
+                        Terkunci 3-Hash ({msg.confirmationReceipt.gateAction})
+                      </span>
+                      <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--md-on-surface-muted)' }}>
+                        Approver: {msg.confirmationReceipt.confirmedBy}
+                      </span>
                     </div>
-
-                    {msg.psveSummary.conflictMus && msg.psveSummary.conflictMus.length > 0 && (
-                      <div style={{ fontSize: '0.82rem', color: 'var(--md-error-ink)' }}>
-                        <strong>Konflik MUS terverifikasi:</strong>{' '}
-                        <span className="mono">{msg.psveSummary.conflictMus.join(' ∩ ')}</span> — perlu
-                        pengakuan sadar di Tahap 2.
+                    <details className="mwg-details">
+                      <summary>Lihat Digest SHA-256 Konfirmasi</summary>
+                      <div className="mwg-details-body stack-sm" style={{ gap: '0.3rem' }}>
+                        <div className="hash-row">
+                          <span>psir_sha256</span>
+                          <span className="hash-value">{msg.confirmationReceipt.psirSha256.slice(0, 28)}…</span>
+                        </div>
+                        <div className="hash-row">
+                          <span>confirmation_sha256</span>
+                          <span className="hash-value">{msg.confirmationReceipt.confirmationSha256.slice(0, 28)}…</span>
+                        </div>
+                      </div>
+                    </details>
+                    {isLocked && !solveResponse && (
+                      <div className="row-between">
+                        <span style={{ fontSize: '0.78rem', color: 'var(--md-on-surface-muted)' }}>
+                          Siap menjalankan generasi MIR + bukti formal MMVE (Z3) + HiGHS.
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          disabled={Boolean(busyStage)}
+                          onClick={onRunGenerateAndSolve}
+                        >
+                          <Play size={13} aria-hidden="true" />
+                          <span>{busyStage === 'solve' ? 'Memproses Z3 & HiGHS…' : 'Jalankan MMVE & HiGHS'}</span>
+                        </button>
                       </div>
                     )}
-
-                    {msg.psveSummary.openQuestionsCount && msg.psveSummary.openQuestionsCount > 0 ? (
-                      <div style={{ fontSize: '0.82rem', color: 'var(--md-warning-ink)' }}>
-                        <strong>PSV-08:</strong> {msg.psveSummary.openQuestionsCount} pertanyaan ambiguitas
-                        wajib dijawab sebelum penguncian 3-hash.
-                      </div>
-                    ) : null}
-
-                    <div className="row-between" style={{ marginBlockStart: '0.125rem' }}>
-                      <span style={{ fontSize: '0.76rem', color: 'var(--md-on-surface-muted)' }}>
-                        {msg.psveSummary.attemptsUsed} percobaan PSVE · Gate: {msg.psveSummary.gateAction}
-                      </span>
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        onClick={() => onGoToStep(2)}
-                      >
-                        <span>Tinjau &amp; Kunci 3-Hash</span>
-                        <ArrowRight size={13} aria-hidden="true" />
-                      </button>
-                    </div>
                   </div>
                 )}
 
@@ -308,40 +327,122 @@ export function PromptComposerPanel({
                       <span className="chip chip-warning mono">
                         Revisi v{msg.revisionSummary.newRevision} · baseline = draft
                       </span>
-                      <button
-                        type="button"
-                        className="btn btn-tonal btn-sm"
-                        onClick={() => onGoToStep(2)}
-                      >
-                        Konfirmasi Ulang di Tahap 2
-                      </button>
+                      <span style={{ fontSize: '0.78rem', color: 'var(--md-on-surface-muted)' }}>
+                        Konfirmasi sebelumnya dibatalkan otomatis (fail-closed).
+                      </span>
                     </div>
                   </div>
                 )}
 
-                {/* Solve Summary Card */}
-                {msg.solveSummary && (
-                  <div className="chat-artifact-box">
+                {/* Full HiGHS Optimal Solution Card right inside Chat! */}
+                {msg.solveResult && (
+                  <div className="chat-artifact-box stack-sm">
                     <div className="row-between">
-                      <span className="chip chip-success">
-                        HiGHS: {msg.solveSummary.solverStatus}
-                        {msg.solveSummary.objectiveValue !== null
-                          ? ` · ${msg.solveSummary.objectiveValue.toLocaleString('id-ID')}`
-                          : ''}
-                      </span>
+                      <div className="row-gap" style={{ gap: '0.4rem' }}>
+                        <span
+                          className={`chip ${
+                            msg.solveResult.solverStatus === 'OPTIMAL' ? 'chip-success' : 'chip-warning'
+                          }`}
+                        >
+                          HiGHS: {msg.solveResult.solverStatus}
+                        </span>
+                        <span className="chip chip-success">
+                          MMVE: {msg.solveResult.generationStatus}
+                        </span>
+                        <span className="chip chip-neutral mono">
+                          {msg.solveResult.solveTimeMs.toFixed(1)} ms
+                        </span>
+                      </div>
                       <button
                         type="button"
                         className="btn btn-tonal btn-sm"
-                        onClick={() => onGoToStep(4)}
+                        onClick={onDownloadCertificate}
                       >
-                        Lihat Solusi Detail
+                        <Download size={13} aria-hidden="true" />
+                        <span>Unduh Sertifikat JSON</span>
                       </button>
+                    </div>
+
+                    <div className="row-between" style={{ paddingBlock: '0.25rem' }}>
+                      <div>
+                        <div style={{ fontSize: '0.74rem', color: 'var(--md-on-surface-muted)' }}>
+                          Nilai Objektif Optimal
+                        </div>
+                        <div
+                          className="mono tnum"
+                          style={{ fontSize: '1.25rem', fontWeight: 700, fontFamily: 'var(--font-display)' }}
+                        >
+                          {msg.solveResult.objectiveValue !== null
+                            ? msg.solveResult.objectiveValue.toLocaleString('id-ID')
+                            : '— (Infeasible)'}
+                        </div>
+                      </div>
+                      <div style={{ textAlign: 'end' }}>
+                        <div style={{ fontSize: '0.74rem', color: 'var(--md-on-surface-muted)' }}>
+                          Solution Verifier
+                        </div>
+                        <span className="chip chip-success">{msg.solveResult.verificationStatus}</span>
+                      </div>
+                    </div>
+
+                    {Object.keys(msg.solveResult.primalValues).length > 0 && (
+                      <div
+                        className="table-wrap scroller"
+                        tabIndex={0}
+                        role="region"
+                        aria-label="Tabel nilai variabel keputusan optimal"
+                      >
+                        <table className="data-table">
+                          <thead>
+                            <tr>
+                              <th>Variabel Keputusan</th>
+                              <th>Nilai Optimal</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {Object.entries(msg.solveResult.primalValues).map(([k, v]) => (
+                              <tr key={k}>
+                                <td className="mono">
+                                  <strong>{k}</strong>
+                                </td>
+                                <td className="mono tnum">{Number(v).toLocaleString('id-ID')}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+
+                    <div style={{ fontSize: '0.76rem', color: 'var(--md-on-surface-muted)' }}>
+                      {msg.solveResult.summary} ({msg.solveResult.attemptsUsed} percobaan MIR ·{' '}
+                      {msg.solveResult.tokensUsed.toLocaleString('id-ID')} token). Anda bisa langsung
+                      mengajukan perubahan skenario di chat bawah.
                     </div>
                   </div>
                 )}
               </div>
             </div>
           ))}
+
+          {busyStage && (
+            <div className="chat-msg assistant">
+              <div className="chat-msg-meta">
+                <span>OR-LLM Assistant</span>
+              </div>
+              <div className="chat-bubble" role="status">
+                {busyStage === 'extract'
+                  ? 'Mengekstrak spesifikasi PSIR & menjalankan verifikasi deterministik PSV-01..PSV-10…'
+                  : busyStage === 'confirm'
+                    ? 'Memverifikasi kelengkapan konfirmasi & mengunci 3-hash SHA-256…'
+                    : busyStage === 'solve'
+                      ? 'Menjalankan Zero-Data-Exposure Privacy Proxy → Generasi MIR → Bukti Formal MMVE (Z3) → HiGHS Solver…'
+                      : busyStage === 'brainstorm'
+                        ? 'Menyusun framing model optimasi…'
+                        : 'Memproses permintaan…'}
+              </div>
+            </div>
+          )}
+
           <div ref={feedEndRef} />
         </div>
 
@@ -399,11 +500,17 @@ export function PromptComposerPanel({
                 </select>
               </div>
             )}
+
+            {promptMode === 'extract' && hasActiveContext && (
+              <span className="chip chip-neutral" style={{ fontSize: '0.72rem' }}>
+                Konteks chat aktif · ketik klarifikasi atau ubahan langsung
+              </span>
+            )}
           </div>
 
           <div className="composer-shell">
             <label htmlFor="prompt-composer-textarea" className="visually-hidden">
-              Tulis kebutuhan optimasi atau pesan prompt
+              Tulis pesan atau kebutuhan optimasi
             </label>
             <textarea
               id="prompt-composer-textarea"
@@ -413,10 +520,12 @@ export function PromptComposerPanel({
               onKeyDown={handleTextareaKeyDown}
               placeholder={
                 promptMode === 'brainstorm'
-                  ? 'Ceritakan masalah operasional atau bisnis Anda untuk dibantu framing LP/IP/MILP…'
+                  ? 'Ceritakan masalah operasional/bisnis Anda untuk dibantu framing LP/IP/MILP…'
                   : promptMode === 'revise'
                     ? `Tulis pernyataan revisi baru untuk ${effectiveReqId || 'aturan PSIR'}…`
-                    : 'Tulis kebutuhan optimasi Anda (variabel keputusan, kapasitas/kendala, satuan, domain, tujuan)…'
+                    : hasActiveContext
+                      ? 'Ketik klarifikasi, jawaban domain, atau perubahan angka/kendala untuk melanjutkan percakapan…'
+                      : 'Ceritakan masalah optimasi Anda (produk/keputusan, kapasitas/kendala, satuan, tujuan)…'
               }
             />
             <button
@@ -424,29 +533,24 @@ export function PromptComposerPanel({
               type="submit"
               className="send-circle-btn"
               disabled={Boolean(busyStage) || !draftText.trim()}
-              aria-label="Kirim prompt"
-              title="Kirim prompt (Enter)"
+              aria-label="Kirim pesan"
+              title="Kirim pesan (Enter)"
             >
               <Send size={17} aria-hidden="true" />
             </button>
           </div>
 
-          <div className="row-between" style={{ fontSize: '0.75rem', color: 'var(--md-on-surface-muted)' }}>
+          <div className="row-between" style={{ fontSize: '0.74rem', color: 'var(--md-on-surface-muted)' }}>
             <span>
-              <kbd className="mono">Enter</kbd> kirim · <kbd className="mono">Shift+Enter</kbd> baris baru.
-              LLM tidak pernah boleh mengonfirmasi spesifikasinya sendiri.
+              <kbd className="mono">Enter</kbd> kirim · <kbd className="mono">Shift+Enter</kbd> baris baru ·
+              Konfirmasi &amp; solver berjalan langsung di dalam utas chat.
             </span>
-            {busyStage && (
-              <span className="chip chip-primary" role="status">
-                Memproses ({busyStage})…
-              </span>
-            )}
           </div>
         </form>
       </div>
 
-      {/* Right: Live Verification Pipeline Snapshot Rail */}
-      <aside className="pipeline-rail" aria-label="Ringkasan status verifikasi saat ini">
+      {/* Right: Compact Live Verification Pipeline Rail */}
+      <aside className="pipeline-rail" aria-label="Status pipeline verifikasi aktif">
         <div className="surface-card stack-sm">
           <div className="row-between">
             <strong style={{ fontSize: '0.9rem', fontFamily: 'var(--font-display)' }}>
@@ -463,9 +567,11 @@ export function PromptComposerPanel({
               className={`chip ${
                 psveReport?.gate.specification_validation === 'PASSED'
                   ? 'chip-success'
-                  : psveReport
-                    ? 'chip-error'
-                    : 'chip-neutral'
+                  : psveReport?.gate.specification_validation === 'INCONCLUSIVE'
+                    ? 'chip-warning'
+                    : psveReport
+                      ? 'chip-error'
+                      : 'chip-neutral'
               }`}
             >
               {psveReport?.gate.specification_validation ?? 'Menunggu'}
@@ -491,7 +597,7 @@ export function PromptComposerPanel({
             <span>3. Kunci 3-Hash (PSV-10)</span>
             <span
               className={`chip ${
-                handoff && psveReport?.gate.can_proceed_to_mmve
+                isLocked
                   ? 'chip-success'
                   : psveReport?.gate.user_confirmation === 'INVALIDATED'
                     ? 'chip-error'
@@ -516,7 +622,7 @@ export function PromptComposerPanel({
           </div>
 
           <div className="rail-step-row">
-            <span>5. HiGHS + Solution Verifier</span>
+            <span>5. HiGHS + Verifier</span>
             <span
               className={`chip ${
                 solveResponse?.solve?.solver_result?.status === 'OPTIMAL'
@@ -533,19 +639,43 @@ export function PromptComposerPanel({
             </span>
           </div>
 
-          <div className="divider" style={{ marginBlock: '0.375rem' }} />
+          <div className="divider" style={{ marginBlock: '0.35rem' }} />
 
-          <div className="stack-sm" style={{ gap: '0.5rem' }}>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              style={{ inlineSize: '100%' }}
-              disabled={!psveReport}
-              onClick={() => onGoToStep(2)}
-            >
-              <ShieldCheck size={14} aria-hidden="true" />
-              <span>Buka Tahap 2 · PSVE &amp; Kunci 3-Hash</span>
-            </button>
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: '0.5rem',
+              fontSize: '0.78rem',
+              color: 'var(--md-on-surface-variant)',
+              cursor: 'pointer',
+            }}
+          >
+            <input
+              id="rail-privacy-toggle"
+              type="checkbox"
+              checked={privacyEnabled}
+              onChange={(e) => onTogglePrivacy(e.target.checked)}
+              style={{ marginBlockStart: 2 }}
+            />
+            <span>
+              <strong>Zero-Data-Exposure Privacy Proxy</strong> aktif saat generasi model MIR
+            </span>
+          </label>
+
+          <div className="stack-sm" style={{ gap: '0.45rem', marginBlockStart: '0.25rem' }}>
+            {isLocked && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                style={{ inlineSize: '100%' }}
+                disabled={Boolean(busyStage)}
+                onClick={onRunGenerateAndSolve}
+              >
+                <Play size={14} aria-hidden="true" />
+                <span>{solveResponse ? 'Jalankan Ulang MMVE & HiGHS' : 'Jalankan MMVE & HiGHS'}</span>
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-outlined btn-sm"
@@ -564,29 +694,40 @@ export function PromptComposerPanel({
               onClick={onOpenPrivacyTab}
             >
               <Lock size={14} aria-hidden="true" />
-              <span>Cek Zero-Data-Exposure Privacy</span>
+              <span>Audit Wire Privacy Proxy</span>
             </button>
+            {solveResponse?.solve && (
+              <button
+                type="button"
+                className="btn btn-tonal btn-sm"
+                style={{ inlineSize: '100%' }}
+                onClick={onDownloadCertificate}
+              >
+                <Download size={14} aria-hidden="true" />
+                <span>Unduh Sertifikat JSON</span>
+              </button>
+            )}
           </div>
         </div>
 
-        <div className="surface-card stack-sm" style={{ paddingBlock: '1rem', paddingInline: '1.125rem' }}>
-          <strong style={{ fontSize: '0.85rem' }}>3 Lapisan Verifikasi Independen</strong>
+        <div className="surface-card stack-sm" style={{ paddingBlock: '0.9rem', paddingInline: '1.05rem' }}>
+          <strong style={{ fontSize: '0.825rem' }}>Alur Verifikasi Fail-Closed</strong>
           <ul
             style={{
               margin: 0,
-              paddingInlineStart: '1.125rem',
-              fontSize: '0.8rem',
+              paddingInlineStart: '1.1rem',
+              fontSize: '0.77rem',
               color: 'var(--md-on-surface-variant)',
             }}
           >
             <li>
-              <strong>PSVE:</strong> memastikan PSIR &amp; span akurat terhadap teks pengguna sebelum dikunci.
+              <strong>PSVE:</strong> validasi keterlacakan teks, angka, satuan &amp; Z3 sebelum dikunci.
             </li>
             <li>
-              <strong>MMVE (Z3):</strong> membuktikan model MIR ekuivalen formal dengan PSIR terkunci.
+              <strong>MMVE (Z3):</strong> bukti ekuivalensi formal model MIR terhadap PSIR terkunci.
             </li>
             <li>
-              <strong>Solution Verifier:</strong> memverifikasi solusi HiGHS secara independen.
+              <strong>HiGHS Verifier:</strong> verifikasi independen terhadap solusi optimal.
             </li>
           </ul>
         </div>

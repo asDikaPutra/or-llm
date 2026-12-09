@@ -248,17 +248,23 @@ def build_psve_repair_feedback(
     failed_rules: list[dict[str, Any]] = []
     for r in report.rules:
         if r.rule_id in {"PSV-01", "PSV-02", "PSV-03", "PSV-04", "PSV-05", "PSV-06"} and r.status == PSVRuleStatus.FAILED:
-            issues = (
-                (r.evidence.get("issues") or r.evidence.get("errors") or [])
-                if isinstance(r.evidence, dict)
-                else []
-            )
+            ev = r.evidence if isinstance(r.evidence, dict) else {}
+            issues: list[Any] = list(ev.get("issues") or ev.get("errors") or [])
+            if r.rule_id == "PSV-02" and not issues:
+                for u in ev.get("unmapped_numbers") or []:
+                    issues.append({"code": "PSV_UNMAPPED_NUMBER", "raw_text": u.get("raw_text"), "reason": u.get("reason")})
+                for c in ev.get("omitted_quantitative_clauses") or []:
+                    issues.append({"code": "PSV_OMITTED_CLAUSE", "text": c.get("text")})
+                for p in ev.get("dead_data_pointers") or []:
+                    issues.append({"code": "PSV_DEAD_DATA", "pointer": p})
+                for eid in ev.get("explicit_unmapped_ids") or []:
+                    issues.append({"code": "PSV_EXPLICIT_UNMAPPED", "item_id": eid})
             failed_rules.append(
                 {
                     "rule_id": r.rule_id,
                     "module": r.module,
                     "issues": issues,
-                    "evidence": r.evidence,
+                    "evidence": ev,
                 }
             )
 

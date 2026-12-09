@@ -213,6 +213,12 @@ export async function apiPsveConfirm(
     confirmed_assumptions: string[];
     resolved_questions: Array<{ id: string; answer: string }>;
     acknowledged_diagnostics: Array<{ diagnostic_code: string; acknowledged_note: string }>;
+    manual_review_overrides?: Array<{
+      rule_id: string;
+      item_ref: string;
+      reviewer_decision: 'accepted_after_review' | 'rejected_after_review';
+      justification: string;
+    }>;
   },
 ): Promise<{
   can_proceed_to_mmve: boolean;

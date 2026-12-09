@@ -26,6 +26,22 @@ export interface GuardrailAudit {
   } | null;
 }
 
+export interface ManualReviewOverride {
+  rule_id: string;
+  item_ref: string;
+  reviewer_decision: 'accepted_after_review' | 'rejected_after_review';
+  justification: string;
+}
+
+export interface ConfirmationSubmitPayload {
+  confirmedBy: string;
+  confirmedAssumptions: string[];
+  resolvedQuestions: Array<{ id: string; answer: string }>;
+  acknowledgedDiagnostics: Array<{ diagnostic_code: string; acknowledged_note: string }>;
+  manualReviewOverrides: ManualReviewOverride[];
+  autoSolve: boolean;
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
@@ -34,23 +50,47 @@ export interface ChatMessage {
   text: string;
   guardrailBlocked?: { code: string; message: string } | null;
   brainstorm?: BrainstormProposal | null;
-  psveSummary?: {
+  psveDraft?: {
+    draftId: string;
     problemId: string;
-    specValidation: string;
-    feasibility: string;
-    gateAction: string;
     attemptsUsed: number;
-    conflictMus?: string[];
-    openQuestionsCount?: number;
+    specValidation: PSVEReport['gate']['specification_validation'];
+    feasibility: MathematicalDiagnostics['feasibility'];
+    boundedness: MathematicalDiagnostics['boundedness'];
+    gateAction: PSVEGateDecision['gate_action'];
+    conflictMus: string[];
+    renderedMarkdown: string;
+    failedRuleNotes: Array<{ ruleId: string; detail: string }>;
+    inconclusiveRules: Array<{ ruleId: string; module: string; detail: string }>;
+    pendingAssumptions: Array<{ id: string; statement: string }>;
+    unresolvedQuestions: Array<{ id: string; question: string }>;
+    hasIrrelevantDispositions: boolean;
+    corpusSha256: string;
+    psirSha256: string;
+    reportSha256: string;
+  } | null;
+  confirmationReceipt?: {
+    confirmedBy: string;
+    evidenceLevel: string;
+    gateAction: string;
+    corpusSha256: string;
+    psirSha256: string;
+    confirmationSha256: string;
   } | null;
   revisionSummary?: {
     requirementId: string;
     newRevision: number;
   } | null;
-  solveSummary?: {
+  solveResult?: {
+    generationStatus: string;
     solverStatus: string;
     objectiveValue: number | null;
-    solutionVerification: string;
+    primalValues: Record<string, number>;
+    solveTimeMs: number;
+    verificationStatus: string;
+    summary: string;
+    attemptsUsed: number;
+    tokensUsed: number;
   } | null;
 }
 
@@ -124,12 +164,7 @@ export interface ConfirmationRecord {
   confirmed_assumptions: string[];
   resolved_questions: Array<{ id: string; answer: string }>;
   acknowledged_diagnostics: Array<{ diagnostic_code: string; acknowledged_note: string }>;
-  manual_review_overrides?: Array<{
-    rule_id: string;
-    item_ref: string;
-    reviewer_decision: string;
-    justification: string;
-  }>;
+  manual_review_overrides?: ManualReviewOverride[];
 }
 
 export interface TraceBundle {
@@ -164,7 +199,7 @@ export interface TraceBundle {
 export interface PSVRuleResult {
   rule_id: string;
   module: string;
-  severity: 'BLOCKING' | 'DIAGNOSTIC' | 'ADVISORY';
+  severity: 'BLOCKING' | 'CLARIFICATION' | 'DIAGNOSTIC' | 'ADVISORY';
   status: 'PASSED' | 'FAILED' | 'INCONCLUSIVE' | 'UNSUPPORTED' | 'NOT_APPLICABLE';
   elapsed_ms: number;
   evidence: Record<string, unknown>;
@@ -211,9 +246,9 @@ export interface PSVEReport {
   report_sha256: string;
   rules: PSVRuleResult[];
   diagnostics: MathematicalDiagnostics;
-  pending_assumptions: Array<Record<string, unknown>>;
+  pending_assumptions: string[];
   unresolved_questions: Array<Record<string, unknown>>;
-  explanation: PSVEExplanationCard;
+  explanation: PSVEExplanationCard | null;
   gate: PSVEGateDecision;
 }
 
