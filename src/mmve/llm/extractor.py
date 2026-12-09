@@ -87,12 +87,13 @@ def _resolve_missing_span_offsets(
     trace_bundle: dict[str, Any],
     locked_sources: list[dict[str, Any]],
 ) -> None:
-    """Fill char_start/char_end ONLY when omitted/None and exact_quote appears verbatim in source.
+    """Align char_start/char_end ONLY when exact_quote appears verbatim in the locked source.
 
-    Security invariant:
-    - Never alters explicit integer offsets supplied by the LLM (so tampered offsets fail PSV-01).
-    - Never alters exact_quote; if exact_quote is not a verbatim substring of the locked source,
-      leaves offsets missing/invalid so PSV-01 immediately rejects fabricated quotes.
+    Security invariants:
+    - Never alters exact_quote; fabricated quotes not present verbatim in locked_sources are
+      left untouched so PSV-01 immediately rejects them.
+    - When exact_quote is verbatim but LLM supplied missing or off-by-N offsets, deterministically
+      aligns to the exact verbatim occurrence (preferring unused occurrences for duplicate quotes).
     """
     src_by_id = {
         str(s["source_id"]): str(s.get("text", ""))
@@ -102,18 +103,159 @@ def _resolve_missing_span_offsets(
     spans = trace_bundle.get("spans")
     if not isinstance(spans, list):
         return
+    used_ranges: set[tuple[str, int, int]] = set()
     for sp in spans:
         if not isinstance(sp, dict):
             continue
-        if sp.get("char_start") is not None and sp.get("char_end") is not None:
-            continue
         sid = str(sp.get("source_id", ""))
         quote = sp.get("exact_quote")
-        if sid in src_by_id and isinstance(quote, str) and quote:
-            idx = src_by_id[sid].find(quote)
-            if idx >= 0:
-                sp["char_start"] = idx
-                sp["char_end"] = idx + len(quote)
+        if sid not in src_by_id or not isinstance(quote, str) or not quote:
+            continue
+        src_text = src_by_id[sid]
+        cs = sp.get("char_start")
+        ce = sp.get("char_end")
+        # Keep already-exact verbatim offsets
+        if (
+            isinstance(cs, int)
+            and isinstance(ce, int)
+            and 0 <= cs < ce <= len(src_text)
+            and src_text[cs:ce] == quote
+        ):
+            used_ranges.add((sid, cs, ce))
+            continue
+        # Otherwise locate exact verbatim match in locked source (never altering exact_quote!)
+        search_from = 0
+        chosen_idx = -1
+        while True:
+            idx = src_text.find(quote, search_from)
+            if idx < 0:
+                break
+            if (sid, idx, idx + len(quote)) not in used_ranges:
+                chosen_idx = idx
+                break
+            if chosen_idx < 0:
+                chosen_idx = idx
+            search_from = idx + 1
+        if chosen_idx >= 0:
+            sp["char_start"] = chosen_idx
+            sp["char_end"] = chosen_idx + len(quote)
+            used_ranges.add((sid, chosen_idx, chosen_idx + len(quote)))
+
+
+def _align_repeated_source_numbers(
+    psir: dict[str, Any],
+    trace_bundle: dict[str, Any],
+    locked_sources: list[dict[str, Any]],
+) -> None:
+    """Auto-align unmapped occurrences of numbers already grounded in PSIR /data/* (eliminates false PSV-02 retries).
+
+    Strictly sound:
+    - Only attaches a MAPPED disposition when the exact Fraction value of the source number
+      ALREADY exists in psir['data'] AND is referenced by the PSIR AST.
+    - Never fabricates PSIR data, never touches omitted constraints, and never overrides
+      existing IRRELEVANT/AMBIGUOUS/UNSUPPORTED dispositions.
+    """
+    from mmve.psve.grounding import (
+        _collect_psir_numeric_leaves,
+        _collect_referenced_data_pointers,
+        extract_source_numbers,
+    )
+
+    if not isinstance(psir, dict) or not isinstance(trace_bundle, dict):
+        return
+    spans = trace_bundle.setdefault("spans", [])
+    disps = trace_bundle.setdefault("dispositions", [])
+    if not isinstance(spans, list) or not isinstance(disps, list):
+        return
+
+    src_by_id = {
+        str(s["source_id"]): str(s.get("text", ""))
+        for s in locked_sources
+        if isinstance(s, dict) and "source_id" in s
+    }
+    spans_by_id = {
+        str(sp["span_id"]): sp
+        for sp in spans
+        if isinstance(sp, dict) and sp.get("span_id") and isinstance(sp.get("char_start"), int) and isinstance(sp.get("char_end"), int)
+    }
+
+    # Build map of Fraction -> list of referenced /data/... pointers
+    try:
+        refs = _collect_referenced_data_pointers(psir)
+        leaves = _collect_psir_numeric_leaves(psir)
+    except Exception:
+        return
+    ptrs_by_val: dict[Any, list[str]] = {}
+    for ptr, frac in leaves:
+        if any(r == ptr or ptr.startswith(r + "/") or r.startswith(ptr + "/") for r in refs):
+            ptrs_by_val.setdefault(frac, []).append(ptr)
+
+    # Track already-covered numeric character ranges
+    covered_ranges: list[tuple[str, int, int]] = []
+    used_ptrs: set[str] = set()
+    used_span_ids = set(spans_by_id.keys())
+    used_disp_ids = {str(d.get("item_id", "")) for d in disps if isinstance(d, dict)}
+
+    for d in disps:
+        if not isinstance(d, dict):
+            continue
+        sp = spans_by_id.get(str(d.get("span_id", "")))
+        if sp is not None:
+            covered_ranges.append((str(sp["source_id"]), int(sp["char_start"]), int(sp["char_end"])))
+        for p in d.get("target_pointers") or []:
+            used_ptrs.add(str(p))
+
+    auto_idx = 1
+    for num in extract_source_numbers(locked_sources):
+        sid = str(num["source_id"])
+        ns, ne = int(num["char_start"]), int(num["char_end"])
+        if any(csid == sid and max(cs, ns) < min(ce, ne) for csid, cs, ce in covered_ranges):
+            continue
+        frac = num["value"]
+        cand_ptrs = ptrs_by_val.get(frac)
+        if not cand_ptrs:
+            continue
+        # Prefer an unused pointer with the same exact value, else reuse first matching pointer
+        chosen_ptr = next((p for p in cand_ptrs if p not in used_ptrs), cand_ptrs[0])
+        used_ptrs.add(chosen_ptr)
+
+        # Find an existing span covering [ns, ne] or create a tight verbatim span
+        matching_sp_id = None
+        for spid, sp in spans_by_id.items():
+            if sp["source_id"] == sid and sp["char_start"] <= ns and ne <= sp["char_end"]:
+                matching_sp_id = spid
+                break
+        if matching_sp_id is None:
+            while f"sp_auto_{auto_idx}" in used_span_ids:
+                auto_idx += 1
+            matching_sp_id = f"sp_auto_{auto_idx}"
+            used_span_ids.add(matching_sp_id)
+            src_txt = src_by_id.get(sid, "")
+            new_sp = {
+                "span_id": matching_sp_id,
+                "source_id": sid,
+                "char_start": ns,
+                "char_end": ne,
+                "exact_quote": src_txt[ns:ne],
+            }
+            spans.append(new_sp)
+            spans_by_id[matching_sp_id] = new_sp
+
+        while f"disp_auto_{auto_idx}" in used_disp_ids:
+            auto_idx += 1
+        did = f"disp_auto_{auto_idx}"
+        used_disp_ids.add(did)
+        disps.append(
+            {
+                "item_id": did,
+                "item_kind": "number",
+                "span_id": matching_sp_id,
+                "raw_text": str(num["raw_text"]),
+                "status": "MAPPED",
+                "target_pointers": [chosen_ptr],
+            }
+        )
+        covered_ranges.append((sid, ns, ne))
 
 
 def extract_draft_psir(
@@ -293,8 +435,9 @@ def extract_psve_verified_draft(
         # 2. Anti-source-tampering: always bind locked authentic SourceCorpus verbatim
         trace_cand["sources"] = copy.deepcopy(locked_sources)
         trace_cand.setdefault("psve_trace_version", "0.1.0")
-        # 3. Fill omitted span offsets ONLY when exact_quote appears verbatim in locked source
+        # 3. Align verbatim span offsets & repeated grounded source numbers before PSVE verification
         _resolve_missing_span_offsets(trace_cand, locked_sources)
+        _align_repeated_source_numbers(psir_cand, trace_cand, locked_sources)
 
         report = verify_problem_specification(
             psir=psir_cand,

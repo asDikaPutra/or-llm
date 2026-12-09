@@ -16,6 +16,7 @@ import asyncio
 from contextlib import asynccontextmanager
 import json
 import os
+import time
 from typing import Any, AsyncIterator, Callable
 import uuid
 
@@ -57,8 +58,22 @@ from mmve.api.schemas import (
     ReadinessResponse,
     SolveRequest,
     VerifyRequest,
+    WhatIfRequest,
+    WhatIfResponse,
 )
 from mmve.psve import PSVEConfirmedHandoff, PSVEReport, verify_problem_specification
+from mmve.mir.psir_compiler import DirectMIRCompileUnsupported, compile_declarative_psir_to_mir
+from mmve.solver.audit_proof import (
+    apply_psir_data_overrides,
+    build_post_solve_proof_summary,
+    build_readable_formulation,
+)
+from mmve.llm.model_gen_engine import MultiCandidateGenerationResult
+from mmve.llm.schemas import (
+    AttemptRecord,
+    PipelineOutcomeStatus,
+    PipelineResult,
+)
 from mmve.api.security import (
     Principal,
     Role,
@@ -646,7 +661,10 @@ def create_app(
                 "total_tokens_used": ext.total_tokens_used,
             },
         )
-        return ext.model_dump(mode="json")
+        payload = ext.model_dump(mode="json")
+        if ext.psir is not None:
+            payload["readable_formulation"] = build_readable_formulation(ext.psir, ext.trace_bundle)
+        return payload
 
     @app.post("/api/v1/psve/verify", response_model=PSVEReport, tags=["psve"])
     def api_psve_verify(
@@ -722,14 +740,109 @@ def create_app(
         )
 
     def _exec_generate_and_solve(req: GenerateAndSolveRequest, model: Any) -> GenerateAndSolveResponse:
+        t0 = time.perf_counter()
         scale = _parse_scale_or_422(req.objective_unit_scale)
         handoff_obj = (
             PSVEConfirmedHandoff.model_validate(req.psve_handoff)
             if isinstance(req.psve_handoff, dict)
             else req.psve_handoff
         )
+        trace_bundle_dict = handoff_obj.trace_bundle if handoff_obj is not None else None
+
+        # Fast-path: Direct Deterministic PSIR -> MIR compiler (<100ms, 0 second-stage LLM tokens!)
+        # Still passes through FULL PSVE 3-hash anti-tamper + 8-stage MMVE (Z3) + HiGHS + Solution Verifier.
+        if (
+            req.prefer_direct_compile
+            and req.provider != "mock"
+            and req.solve_after_verify
+            and req.confirmed_psir.get("contract") == "declarative"
+        ):
+            try:
+                direct_mir, direct_mapping = compile_declarative_psir_to_mir(req.confirmed_psir)
+                e2e_direct = verify_and_solve(
+                    psir=req.confirmed_psir,
+                    mir=direct_mir,
+                    decision_mapping=direct_mapping,
+                    checks=req.checks,
+                    cases=req.cases,
+                    preferences=req.preferences,
+                    objective_unit_scale=scale,
+                    objective_regime=req.objective_regime,
+                    run_behavioral=False,
+                    run_formal=True,
+                    policy=GatePolicy.STRICT_FORMAL,
+                    solver_options=req.solver_options,
+                    solution_tolerances=req.solution_tolerances,
+                    psve_handoff=handoff_obj,
+                    require_psve_handoff=req.require_psve_handoff,
+                )
+                if not e2e_direct.blocked_by_gate and e2e_direct.solver_result is not None:
+                    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                    mir_sha = sha256_canonical_json(direct_mir)
+                    psir_sha = sha256_canonical_json(req.confirmed_psir)
+                    direct_pipeline = PipelineResult(
+                        status=PipelineOutcomeStatus.VERIFIED,
+                        psir_sha256=psir_sha,
+                        psir_revision=req.confirmed_psir.get("revision"),
+                        attempts_used=1,
+                        max_repairs=0,
+                        total_tokens_used=0,
+                        privacy_mode_used=True,
+                        privacy_summary={"entities_pseudonymized": 0, "numeric_parameters_substituted": 0},
+                        psve_verified=handoff_obj is not None,
+                        psve_evidence_level=handoff_obj.evidence_level if handoff_obj else None,
+                        psve_confirmation_sha256=handoff_obj.confirmation_record_sha256 if handoff_obj else None,
+                        verified_mir=direct_mir,
+                        verified_mapping=direct_mapping,
+                        final_report=e2e_direct.verification_report,
+                        history=[
+                            AttemptRecord(
+                                attempt=1,
+                                mir_sha256=mir_sha,
+                                gate_decision=e2e_direct.gate_decision,
+                                evidence_level=e2e_direct.verification_report.gate.evidence_level,
+                                elapsed_ms=round(elapsed_ms, 2),
+                                tokens_used=0,
+                            )
+                        ],
+                    )
+                    gen_direct = MultiCandidateGenerationResult(
+                        status=PipelineOutcomeStatus.VERIFIED,
+                        selected_candidate_index=0,
+                        candidates_tried=1,
+                        selected_patterns=["DIRECT-DETERMINISTIC-COMPILER"],
+                        winning_result=direct_pipeline,
+                        all_candidate_results=[direct_pipeline],
+                        summary=(
+                            f"Compiled deterministically from declarative PSIR to MIR (0 LLM tokens) "
+                            f"and formally verified by MMVE (Z3) + HiGHS in {elapsed_ms:.1f} ms."
+                        ),
+                    )
+                    proof_summary = build_post_solve_proof_summary(
+                        psir=req.confirmed_psir,
+                        primal_values=e2e_direct.solver_result.primal_values,
+                        solver_status=e2e_direct.solver_result.status.value,
+                        objective_value=e2e_direct.solver_result.objective_value,
+                        verification_status=(
+                            e2e_direct.solution_verification.status.value
+                            if e2e_direct.solution_verification
+                            else "UNKNOWN"
+                        ),
+                        compile_mode="direct_deterministic",
+                        total_ms=elapsed_ms,
+                        trace_bundle=trace_bundle_dict,
+                    )
+                    return GenerateAndSolveResponse(
+                        generation=gen_direct,
+                        solve=e2e_direct,
+                        proof_summary=proof_summary,
+                    )
+            except DirectMIRCompileUnsupported:
+                pass  # Transparently fall back to LLM MIR generator for non-elementary MILP reformulations
+
+        resolved_model = model if model is not None else _resolve_model(resolver, req.provider, req.model_name)
         engine = ModelGenerationEngine(
-            model,
+            resolved_model,
             guardrail_config=req.guardrail_config or GuardrailConfig(),
             privacy_config=req.privacy_config,
             require_psve_handoff=req.require_psve_handoff,
@@ -748,7 +861,24 @@ def create_app(
                 solution_tolerances=req.solution_tolerances,
                 psve_handoff=handoff_obj,
             )
-            return GenerateAndSolveResponse(generation=gen_res, solve=e2e)
+            proof_summary = None
+            if e2e is not None and not e2e.blocked_by_gate and e2e.solver_result is not None:
+                elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                proof_summary = build_post_solve_proof_summary(
+                    psir=req.confirmed_psir,
+                    primal_values=e2e.solver_result.primal_values,
+                    solver_status=e2e.solver_result.status.value,
+                    objective_value=e2e.solver_result.objective_value,
+                    verification_status=(
+                        e2e.solution_verification.status.value
+                        if e2e.solution_verification
+                        else "UNKNOWN"
+                    ),
+                    compile_mode="llm_verified",
+                    total_ms=elapsed_ms,
+                    trace_bundle=trace_bundle_dict,
+                )
+            return GenerateAndSolveResponse(generation=gen_res, solve=e2e, proof_summary=proof_summary)
         gen_res = engine.generate_verified_model(
             req.confirmed_psir,
             max_repairs=req.max_repairs,
@@ -804,7 +934,13 @@ def create_app(
         principal: Principal = Depends(_require_role(Role.OPERATOR)),
     ) -> GenerateAndSolveResponse:
         _check_psir_lock_or_409(req)
-        model = _resolve_model(resolver, req.provider, req.model_name)
+        can_direct = (
+            req.prefer_direct_compile
+            and req.provider != "mock"
+            and req.solve_after_verify
+            and req.confirmed_psir.get("contract") == "declarative"
+        )
+        model = None if can_direct else _resolve_model(resolver, req.provider, req.model_name)
         res = _exec_generate_and_solve(req, model)
         _audit(
             request,
@@ -815,6 +951,66 @@ def create_app(
             details={"candidates_tried": res.generation.candidates_tried},
         )
         return res
+
+    @app.post("/api/v1/what-if", response_model=WhatIfResponse, tags=["solver"])
+    def api_what_if(
+        req: WhatIfRequest,
+        request: Request,
+        principal: Principal = Depends(_require_role(Role.OPERATOR)),
+    ) -> WhatIfResponse:
+        """Instant (<100ms, 0 LLM tokens) deterministic What-If sensitivity re-solve via Z3 + HiGHS."""
+        t0 = time.perf_counter()
+        try:
+            mutated_psir = apply_psir_data_overrides(req.base_psir, req.data_overrides)
+            mir, mapping = compile_declarative_psir_to_mir(mutated_psir)
+        except (ValueError, DirectMIRCompileUnsupported) as exc:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)) from exc
+
+        e2e = verify_and_solve(
+            psir=mutated_psir,
+            mir=mir,
+            decision_mapping=mapping,
+            run_behavioral=False,
+            run_formal=True,
+            policy=GatePolicy.STRICT_FORMAL,
+            solver_options=req.solver_options,
+            solution_tolerances=req.solution_tolerances,
+        )
+        elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        solver_res = e2e.solver_result
+        verif_status = e2e.solution_verification.status.value if e2e.solution_verification else None
+        proof_summary = (
+            build_post_solve_proof_summary(
+                psir=mutated_psir,
+                primal_values=solver_res.primal_values,
+                solver_status=solver_res.status.value,
+                objective_value=solver_res.objective_value,
+                verification_status=verif_status or "UNKNOWN",
+                compile_mode="direct_deterministic",
+                total_ms=elapsed_ms,
+            )
+            if solver_res is not None
+            else None
+        )
+        _audit(
+            request,
+            principal,
+            action="mmve.what_if",
+            decision=solver_res.status.value if solver_res else e2e.gate_decision,
+            resource_id=str(req.base_psir.get("problem_id", "")),
+            details={"overrides": len(req.data_overrides), "elapsed_ms": elapsed_ms},
+        )
+        return WhatIfResponse(
+            elapsed_ms=elapsed_ms,
+            blocked_by_gate=e2e.blocked_by_gate,
+            gate_decision=e2e.gate_decision,
+            solver_status=solver_res.status.value if solver_res else "BLOCKED",
+            objective_value=solver_res.objective_value if solver_res else None,
+            primal_values=solver_res.primal_values if solver_res else {},
+            verification_status=verif_status,
+            proof_summary=proof_summary,
+            message=e2e.message,
+        )
 
     # -----------------------------------------------------------------------
     # Asynchronous Job Execution (Persistent + Tenant-Isolated + SSE + Webhooks)

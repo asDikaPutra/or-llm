@@ -21,9 +21,12 @@ import type {
   PSVEReport,
   PromptMode,
 } from '../types/mmve';
+import type { ApiClientConfig } from '../services/apiClient';
 import { InlineConfirmationCard } from './InlineConfirmationCard';
+import { SolutionProofCard } from './SolutionProofCard';
 
 interface PromptComposerPanelProps {
+  apiConfig: ApiClientConfig;
   promptMode: PromptMode;
   onChangePromptMode: (m: PromptMode) => void;
   messages: ChatMessage[];
@@ -54,6 +57,7 @@ interface PromptComposerPanelProps {
 }
 
 export function PromptComposerPanel({
+  apiConfig,
   promptMode,
   onChangePromptMode,
   messages,
@@ -334,91 +338,13 @@ export function PromptComposerPanel({
                   </div>
                 )}
 
-                {/* Full HiGHS Optimal Solution Card right inside Chat! */}
+                {/* Full HiGHS Optimal Solution, 3-Layer Proof, Constraint Audit & Instant What-If Simulator */}
                 {msg.solveResult && (
-                  <div className="chat-artifact-box stack-sm">
-                    <div className="row-between">
-                      <div className="row-gap" style={{ gap: '0.4rem' }}>
-                        <span
-                          className={`chip ${
-                            msg.solveResult.solverStatus === 'OPTIMAL' ? 'chip-success' : 'chip-warning'
-                          }`}
-                        >
-                          HiGHS: {msg.solveResult.solverStatus}
-                        </span>
-                        <span className="chip chip-success">
-                          MMVE: {msg.solveResult.generationStatus}
-                        </span>
-                        <span className="chip chip-neutral mono">
-                          {msg.solveResult.solveTimeMs.toFixed(1)} ms
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn btn-tonal btn-sm"
-                        onClick={onDownloadCertificate}
-                      >
-                        <Download size={13} aria-hidden="true" />
-                        <span>Unduh Sertifikat JSON</span>
-                      </button>
-                    </div>
-
-                    <div className="row-between" style={{ paddingBlock: '0.25rem' }}>
-                      <div>
-                        <div style={{ fontSize: '0.74rem', color: 'var(--md-on-surface-muted)' }}>
-                          Nilai Objektif Optimal
-                        </div>
-                        <div
-                          className="mono tnum"
-                          style={{ fontSize: '1.25rem', fontWeight: 700, fontFamily: 'var(--font-display)' }}
-                        >
-                          {msg.solveResult.objectiveValue !== null
-                            ? msg.solveResult.objectiveValue.toLocaleString('id-ID')
-                            : '— (Infeasible)'}
-                        </div>
-                      </div>
-                      <div style={{ textAlign: 'end' }}>
-                        <div style={{ fontSize: '0.74rem', color: 'var(--md-on-surface-muted)' }}>
-                          Solution Verifier
-                        </div>
-                        <span className="chip chip-success">{msg.solveResult.verificationStatus}</span>
-                      </div>
-                    </div>
-
-                    {Object.keys(msg.solveResult.primalValues).length > 0 && (
-                      <div
-                        className="table-wrap scroller"
-                        tabIndex={0}
-                        role="region"
-                        aria-label="Tabel nilai variabel keputusan optimal"
-                      >
-                        <table className="data-table">
-                          <thead>
-                            <tr>
-                              <th>Variabel Keputusan</th>
-                              <th>Nilai Optimal</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {Object.entries(msg.solveResult.primalValues).map(([k, v]) => (
-                              <tr key={k}>
-                                <td className="mono">
-                                  <strong>{k}</strong>
-                                </td>
-                                <td className="mono tnum">{Number(v).toLocaleString('id-ID')}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-
-                    <div style={{ fontSize: '0.76rem', color: 'var(--md-on-surface-muted)' }}>
-                      {msg.solveResult.summary} ({msg.solveResult.attemptsUsed} percobaan MIR ·{' '}
-                      {msg.solveResult.tokensUsed.toLocaleString('id-ID')} token). Anda bisa langsung
-                      mengajukan perubahan skenario di chat bawah.
-                    </div>
-                  </div>
+                  <SolutionProofCard
+                    solveResult={msg.solveResult}
+                    apiConfig={apiConfig}
+                    onDownloadCertificate={onDownloadCertificate}
+                  />
                 )}
               </div>
             </div>
@@ -435,7 +361,7 @@ export function PromptComposerPanel({
                   : busyStage === 'confirm'
                     ? 'Memverifikasi kelengkapan konfirmasi & mengunci 3-hash SHA-256…'
                     : busyStage === 'solve'
-                      ? 'Menjalankan Zero-Data-Exposure Privacy Proxy → Generasi MIR → Bukti Formal MMVE (Z3) → HiGHS Solver…'
+                      ? 'Menjalankan Direct Deterministic Compiler → Bukti Formal MMVE (Z3) → HiGHS Solver…'
                       : busyStage === 'brainstorm'
                         ? 'Menyusun framing model optimasi…'
                         : 'Memproses permintaan…'}

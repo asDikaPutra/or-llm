@@ -265,6 +265,7 @@ export async function apiGenerateAndSolve(
     model_name?: string;
     max_repairs?: number;
     privacy_enabled?: boolean;
+    prefer_direct_compile?: boolean;
   },
 ): Promise<GenerateAndSolveResponse> {
   return requestJson<GenerateAndSolveResponse>(cfg, '/api/v1/generate-and-solve', {
@@ -279,6 +280,7 @@ export async function apiGenerateAndSolve(
       model_name: payload.model_name || null,
       max_repairs: payload.max_repairs ?? 3,
       solve_after_verify: true,
+      prefer_direct_compile: payload.prefer_direct_compile ?? true,
       privacy_config: {
         enabled: payload.privacy_enabled ?? true,
         anonymize_entities: true,
@@ -288,6 +290,20 @@ export async function apiGenerateAndSolve(
         enforce_egress_leak_check: true,
       },
     }),
+  });
+}
+
+export async function apiWhatIf(
+  cfg: ApiClientConfig,
+  payload: {
+    base_psir: Record<string, unknown>;
+    data_overrides: Record<string, number | string>;
+  },
+): Promise<import('../types/mmve').WhatIfResponse> {
+  return requestJson(cfg, '/api/v1/what-if', {
+    method: 'POST',
+    timeoutMs: 20_000,
+    body: JSON.stringify(payload),
   });
 }
 

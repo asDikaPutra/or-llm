@@ -4,6 +4,86 @@ export type WorkspaceTab = 'workbench' | 'psve' | 'privacy' | 'governance';
 export type PromptMode = 'extract' | 'brainstorm' | 'revise';
 export type LLMProvider = 'gemini' | 'openai' | 'anthropic' | 'ollama';
 
+export interface EditableParameter {
+  pointer: string;
+  label: string;
+  value: number;
+  display_value: string;
+}
+
+export interface ReadableVariable {
+  id: string;
+  domain: string;
+  domain_label: string;
+  axes_members: string[][];
+  bounds: string;
+  unit: string;
+}
+
+export interface ReadableConstraint {
+  id: string;
+  statement: string;
+  equation: string;
+  relation: string;
+  relation_symbol: string;
+  rhs_value: number | null;
+  source_quote: string;
+}
+
+export interface ReadableFormulation {
+  problem_id: string;
+  objective_direction: string;
+  objective_label: string;
+  objective_equation: string;
+  variables: ReadableVariable[];
+  constraints: ReadableConstraint[];
+  editable_parameters: EditableParameter[];
+}
+
+export interface ConstraintAuditRow {
+  id: string;
+  statement: string;
+  equation: string;
+  substituted: string;
+  lhs_value: number;
+  rhs_value: number;
+  relation_symbol: string;
+  slack: number;
+  utilization_pct: number | null;
+  is_binding: boolean;
+  violation: number;
+  passed: boolean;
+}
+
+export interface ProofLayerItem {
+  layer: string;
+  title: string;
+  status: string;
+  detail: string;
+}
+
+export interface ProofSummary {
+  compile_mode: 'direct_deterministic' | 'llm_verified' | string;
+  total_ms: number;
+  max_violation: number;
+  objective_value: number | null;
+  formulation: ReadableFormulation;
+  constraint_audit: ConstraintAuditRow[];
+  proof_layers: ProofLayerItem[];
+}
+
+export interface WhatIfResponse {
+  elapsed_ms: number;
+  blocked_by_gate: boolean;
+  gate_decision: string;
+  solver_status: string;
+  objective_value: number | null;
+  primal_values: Record<string, number>;
+  verification_status: string | null;
+  proof_summary: ProofSummary | null;
+  message: string;
+}
+
 export interface BrainstormProposal {
   problem_framing: string;
   recommended_model_class: 'LP' | 'IP' | 'MILP' | 'NEEDS_REFORMULATION';
@@ -60,6 +140,7 @@ export interface ChatMessage {
     gateAction: PSVEGateDecision['gate_action'];
     conflictMus: string[];
     renderedMarkdown: string;
+    readableFormulation: ReadableFormulation | null;
     failedRuleNotes: Array<{ ruleId: string; detail: string }>;
     inconclusiveRules: Array<{ ruleId: string; module: string; detail: string }>;
     pendingAssumptions: Array<{ id: string; statement: string }>;
@@ -91,6 +172,8 @@ export interface ChatMessage {
     summary: string;
     attemptsUsed: number;
     tokensUsed: number;
+    proofSummary: ProofSummary | null;
+    basePsir: Record<string, unknown> | null;
   } | null;
 }
 
@@ -282,6 +365,7 @@ export interface PSVEDraftExtractionResult {
   psir: Record<string, unknown> | null;
   trace_bundle: TraceBundle | null;
   psve_report: PSVEReport | null;
+  readable_formulation?: ReadableFormulation | null;
   source_corpus_sha256: string;
   gate_action: string;
   specification_validation: string;
@@ -363,11 +447,13 @@ export interface EndToEndSolveResult {
     model_class: string;
   } | null;
   solver_result?: {
-    solver: string;
+    solver_name?: string;
+    solver?: string;
     status: string;
     objective_value: number | null;
     primal_values: Record<string, number>;
-    solve_time_ms: number;
+    runtime_ms?: number;
+    solve_time_ms?: number;
   } | null;
   solution_verification?: {
     status: string;
@@ -390,6 +476,7 @@ export interface GenerateAndSolveResponse {
     summary: string;
   };
   solve: EndToEndSolveResult | null;
+  proof_summary?: ProofSummary | null;
 }
 
 export interface HealthResponse {

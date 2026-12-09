@@ -247,6 +247,7 @@ class GenerateAndSolveRequest(BaseModel):
     solution_tolerances: SolutionTolerances = Field(default_factory=SolutionTolerances)
     guardrail_config: GuardrailConfig | None = None
     privacy_config: PrivacyConfig | None = None
+    prefer_direct_compile: bool = True
     webhook_url: str | None = None
     idempotency_key: str | None = None
 
@@ -256,6 +257,30 @@ class GenerateAndSolveResponse(BaseModel):
 
     generation: MultiCandidateGenerationResult
     solve: EndToEndSolveResult | None = None
+    proof_summary: dict[str, Any] | None = None
+
+
+class WhatIfRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    base_psir: dict[str, Any]
+    data_overrides: dict[str, float | int | str] = Field(default_factory=dict)
+    solver_options: SolverOptions = Field(default_factory=SolverOptions)
+    solution_tolerances: SolutionTolerances = Field(default_factory=SolutionTolerances)
+
+
+class WhatIfResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    elapsed_ms: float
+    blocked_by_gate: bool
+    gate_decision: str
+    solver_status: str
+    objective_value: float | None = None
+    primal_values: dict[str, float] = Field(default_factory=dict)
+    verification_status: str | None = None
+    proof_summary: dict[str, Any] | None = None
+    message: str = ""
 
 
 class JobStatus(StrEnum):

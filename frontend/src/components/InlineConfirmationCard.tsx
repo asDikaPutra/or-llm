@@ -46,7 +46,7 @@ export function InlineConfirmationCard({
   onConfirm,
   onOpenPsveStudio,
 }: InlineConfirmationCardProps) {
-  const [approver, setApprover] = useState(defaultApprover);
+  const [approver, setApprover] = useState(defaultApprover.trim() || 'Operator');
   const [approverTouched, setApproverTouched] = useState(false);
 
   const [checkedAssumptions, setCheckedAssumptions] = useState<Record<string, boolean>>({});
@@ -174,6 +174,7 @@ export function InlineConfirmationCard({
   };
 
   const approverInvalid = approverTouched && approver.trim().length === 0;
+  const formulation = draft.readableFormulation;
 
   return (
     <div className="chat-artifact-box stack-sm">
@@ -204,10 +205,61 @@ export function InlineConfirmationCard({
         </button>
       </div>
 
-      {/* Deterministic Back-Translation Disclosure */}
+      {/* Human-Readable Mathematical Formulation (Primary View) */}
+      {formulation && (
+        <div className="readable-math-box stack-sm">
+          <div>
+            <div className="math-section-label">Tujuan ({formulation.objective_label})</div>
+            <div className="math-eq mono">{formulation.objective_equation}</div>
+          </div>
+
+          {formulation.constraints.length > 0 && (
+            <div>
+              <div className="math-section-label">
+                Kendala Terverifikasi ({formulation.constraints.length})
+              </div>
+              <ol className="math-constraint-list">
+                {formulation.constraints.map((c) => (
+                  <li key={c.id} className="math-constraint-item">
+                    <div className="row-between" style={{ gap: '0.4rem' }}>
+                      <span style={{ fontWeight: 600, fontSize: '0.8rem' }}>{c.statement}</span>
+                      <span className="chip chip-neutral mono" style={{ fontSize: '0.68rem', paddingBlock: 1, paddingInline: 6 }}>
+                        {c.id}
+                      </span>
+                    </div>
+                    <div className="math-eq mono" style={{ marginBlockStart: '0.25rem' }}>
+                      {c.equation}
+                    </div>
+                    {c.source_quote && (
+                      <div className="math-quote">Sumber: &ldquo;{c.source_quote}&rdquo;</div>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
+          {formulation.variables.length > 0 && (
+            <div>
+              <div className="math-section-label">Variabel Keputusan &amp; Domain</div>
+              <div className="row-gap" style={{ gap: '0.4rem', marginBlockStart: '0.2rem' }}>
+                {formulation.variables.map((v) => (
+                  <span key={v.id} className="chip chip-neutral mono" style={{ fontSize: '0.74rem' }}>
+                    {v.id}
+                    {v.axes_members.length > 0 ? `[${v.axes_members.map((m) => m.join(', ')).join(' × ')}]` : ''}:{' '}
+                    {v.domain_label} ({v.bounds}){v.unit ? ` · ${v.unit}` : ''}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Deterministic Back-Translation Disclosure (Collapsed by default when ReadableFormulation is shown) */}
       {draft.renderedMarkdown && (
-        <details className="mwg-details" open={isLatestDraft && !isLocked}>
-          <summary>Ringkasan Spesifikasi Deterministik (PSV-09 · 0 LLM)</summary>
+        <details className="mwg-details" open={!formulation && isLatestDraft && !isLocked}>
+          <summary>Lihat Ringkasan AST Deterministik (PSV-09 · 0 LLM)</summary>
           <div className="mwg-details-body">
             <pre className="code-pane scroller" style={{ maxBlockSize: '13rem' }}>
               {draft.renderedMarkdown}
@@ -473,8 +525,8 @@ export function InlineConfirmationCard({
                   {busyStage === 'confirm'
                     ? 'Mengunci 3-Hash…'
                     : busyStage === 'solve'
-                      ? 'Memverifikasi Z3 & HiGHS…'
-                      : 'Konfirmasi & Jalankan Solver'}
+                      ? 'Mengompilasi & Verifikasi Z3 + HiGHS…'
+                      : 'Setujui & Hitung Optimal (< 1 dtk)'}
                 </span>
               </button>
 

@@ -1404,6 +1404,170 @@ body {
 }
 
 /* ==========================================================================
+   Readable Math Formulation, 3-Layer Proof Card & Instant What-If Simulator
+   ========================================================================== */
+
+.readable-math-box {
+  background: var(--md-surface);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--radius-md);
+  padding-block: 0.75rem;
+  padding-inline: 0.9rem;
+  gap: 0.65rem;
+}
+
+.math-section-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--md-on-surface-muted);
+  margin-block-end: 0.25rem;
+}
+
+.math-eq {
+  background: #f4f7fb;
+  border: 1px solid #e1e8f2;
+  border-radius: var(--radius-sm);
+  padding-block: 0.4rem;
+  padding-inline: 0.65rem;
+  font-size: 0.8rem;
+  color: #102a43;
+  overflow-wrap: anywhere;
+}
+
+.math-constraint-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.math-constraint-item {
+  background: var(--md-surface-low);
+  border-radius: var(--radius-sm);
+  padding-block: 0.5rem;
+  padding-inline: 0.65rem;
+}
+
+.math-quote {
+  margin-block-start: 0.25rem;
+  font-size: 0.73rem;
+  color: var(--md-on-surface-muted);
+  font-style: italic;
+}
+
+.proof-hero-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  background: var(--md-surface);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--radius-md);
+  padding-block: 0.75rem;
+  padding-inline: 0.95rem;
+}
+
+.decision-pill-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: stretch;
+}
+
+.decision-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  background: var(--md-surface-low);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--radius-sm);
+  padding-block: 0.375rem;
+  padding-inline: 0.65rem;
+  min-inline-size: 5.5rem;
+}
+
+.proof-layers-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.proof-layer-tile {
+  background: var(--md-surface);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--radius-md);
+  padding-block: 0.625rem;
+  padding-inline: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-inline-size: 0;
+}
+
+.util-progress {
+  inline-size: 100%;
+  block-size: 0.45rem;
+  appearance: none;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--md-surface-container);
+  overflow: hidden;
+  accent-color: var(--md-primary);
+}
+
+.util-progress::-webkit-progress-bar {
+  background: var(--md-surface-container);
+  border-radius: var(--radius-pill);
+}
+
+.util-progress::-webkit-progress-value {
+  background: var(--md-primary);
+  border-radius: var(--radius-pill);
+}
+
+.util-progress::-moz-progress-bar {
+  background: var(--md-primary);
+  border-radius: var(--radius-pill);
+}
+
+.util-progress.binding {
+  accent-color: #d97706;
+}
+
+.util-progress.binding::-webkit-progress-value {
+  background: #d97706;
+}
+
+.util-progress.binding::-moz-progress-bar {
+  background: #d97706;
+}
+
+.whatif-panel {
+  background: var(--md-surface);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--radius-md);
+  padding-block: 0.6rem;
+  padding-inline: 0.85rem;
+}
+
+.whatif-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.55rem;
+}
+
+.whatif-field {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+/* ==========================================================================
    Responsive Breakpoints (No Visual/DOM Focus Reordering)
    ========================================================================== */
 
@@ -1419,7 +1583,8 @@ body {
   }
   .grid-2,
   .grid-2-eq,
-  .gate-3d-grid {
+  .gate-3d-grid,
+  .proof-layers-grid {
     grid-template-columns: 1fr;
   }
   .kpi-strip {

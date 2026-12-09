@@ -8,9 +8,11 @@ import type {
   PSVEReport,
   PromptMode,
 } from '../types/mmve';
+import type { ApiClientConfig } from '../services/apiClient';
 import { PromptComposerPanel } from './PromptComposerPanel';
 
 interface WorkbenchViewProps {
+  apiConfig: ApiClientConfig;
   promptMode: PromptMode;
   onChangePromptMode: (m: PromptMode) => void;
   messages: ChatMessage[];
@@ -42,6 +44,7 @@ interface WorkbenchViewProps {
 }
 
 export function WorkbenchView({
+  apiConfig,
   promptMode,
   onChangePromptMode,
   messages,
@@ -81,6 +84,7 @@ export function WorkbenchView({
       )}
 
       <PromptComposerPanel
+        apiConfig={apiConfig}
         promptMode={promptMode}
         onChangePromptMode={onChangePromptMode}
         messages={messages}

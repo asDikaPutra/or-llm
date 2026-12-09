@@ -31,6 +31,7 @@ import type {
   PSVRuleResult,
   PrivacyPreviewResponse,
   PromptMode,
+  ReadableFormulation,
   TraceBundle,
   WorkspaceTab,
 } from './types/mmve';
@@ -54,7 +55,7 @@ function makeWelcomeMessages(): ChatMessage[] {
       timestamp: new Date().toISOString(),
       mode: 'system',
       text:
-        'Halo! Ceritakan masalah optimasi Anda (LP, IP, atau MILP) langsung di sini. Saya akan mengekstrak spesifikasi, memverifikasi keakuratannya dengan PSVE, lalu Anda bisa mengonfirmasi dan menjalankan solver HiGHS langsung di dalam percakapan ini.',
+        'Halo! Ceritakan masalah optimasi Anda (LP, IP, atau MILP) langsung di sini. Saya akan mengekstrak formulasi matematika yang mudah dibaca, memverifikasi keakuratannya dengan PSVE & Z3, lalu menghitung solusi optimal HiGHS (< 1 detik setelah konfirmasi) lengkap dengan Simulator What-If instan.',
     },
   ];
 }
@@ -107,6 +108,7 @@ function buildPsveDraftCard(
   traceBundle: TraceBundle | null,
   report: PSVEReport,
   attemptsUsed: number,
+  readableFormulation: ReadableFormulation | null,
 ): NonNullable<ChatMessage['psveDraft']> {
   const assumptionStmtById = new Map<string, string>();
   if (psir && Array.isArray(psir.assumptions)) {
@@ -161,6 +163,7 @@ function buildPsveDraftCard(
     gateAction: report.gate.gate_action,
     conflictMus: report.diagnostics.conflict_mus ?? [],
     renderedMarkdown: report.explanation?.rendered_spec_markdown ?? '',
+    readableFormulation,
     failedRuleNotes,
     inconclusiveRules,
     pendingAssumptions,
@@ -337,23 +340,28 @@ export function App() {
       if (res.solve && !res.solve.blocked_by_gate) {
         const solverRes = res.solve.solver_result;
         const win = res.generation.winning_result;
+        const isDirect = res.proof_summary?.compile_mode === 'direct_deterministic';
         appendMessage({
           role: 'assistant',
           mode: 'system',
           text:
             solverRes?.status === 'OPTIMAL'
-              ? 'Verifikasi formal MMVE (Z3) lulus dan solusi optimal HiGHS telah diverifikasi secara independen:'
+              ? isDirect
+                ? 'Selesai instan via Direct Deterministic Compiler (0 token LLM tahap kedua) — diverifikasi penuh oleh Z3 Formal & HiGHS Solution Verifier:'
+                : 'Verifikasi formal MMVE (Z3) lulus dan solusi optimal HiGHS telah diverifikasi secara independen:'
               : `Verifikasi formal MMVE (Z3) lulus (${res.generation.status}). Status solver HiGHS: ${solverRes?.status ?? 'SELESAI'}.`,
           solveResult: {
             generationStatus: res.generation.status,
             solverStatus: solverRes?.status ?? 'DONE',
             objectiveValue: solverRes?.objective_value ?? null,
             primalValues: solverRes?.primal_values ?? {},
-            solveTimeMs: solverRes?.solve_time_ms ?? 0,
+            solveTimeMs: solverRes?.runtime_ms ?? solverRes?.solve_time_ms ?? 0,
             verificationStatus: res.solve.solution_verification?.status ?? 'VERIFIED',
             summary: res.solve.solution_verification?.summary || res.solve.message,
             attemptsUsed: win?.attempts_used ?? 1,
             tokensUsed: win?.total_tokens_used ?? 0,
+            proofSummary: res.proof_summary ?? null,
+            basePsir: activeHandoff.psir,
           },
         });
       } else {
@@ -519,6 +527,7 @@ export function App() {
           ext.trace_bundle,
           ext.psve_report,
           ext.attempts_used,
+          ext.readable_formulation ?? null,
         );
         const canConfirm =
           draftCard.specValidation === 'PASSED' || draftCard.specValidation === 'INCONCLUSIVE';
@@ -528,7 +537,7 @@ export function App() {
             ? 'Spesifikasi sudah saya pahami, tetapi masih ada pertanyaan klarifikasi sebelum kita kunci dan jalankan solver. Anda bisa menjawab langsung di kartu di bawah atau membalas lewat chat:'
             : draftCard.feasibility === 'INFEASIBLE'
               ? 'Spesifikasi sesuai dengan teks Anda, tetapi Z3 mendeteksi kontradiksi kendala (INFEASIBLE). Anda bisa memperbaiki kendala lewat chat atau mengakui diagnostik ini langsung di kartu bawah:'
-              : 'Spesifikasi sudah diverifikasi PSVE dan siap dikunci. Tinjau ringkasannya lalu klik "Konfirmasi & Jalankan Solver" langsung di bawah (atau ketik perubahan jika masih ada revisi):';
+              : 'Spesifikasi sudah diverifikasi PSVE dan siap dikunci. Tinjau formulasi matematikanya lalu klik "Setujui & Hitung Optimal (< 1 dtk)" di bawah (atau ketik perubahan jika masih ada revisi):';
 
         appendMessage({
           role: 'assistant',
@@ -603,7 +612,7 @@ export function App() {
           role: 'assistant',
           mode: 'system',
           text: payload.autoSolve
-            ? 'Spesifikasi berhasil dikunci dengan 3-hash SHA-256. Melanjutkan ke generasi MIR, bukti formal MMVE (Z3), dan solver HiGHS…'
+            ? 'Spesifikasi berhasil dikunci dengan 3-hash SHA-256. Menjalankan Direct Deterministic Compiler → Z3 Formal → HiGHS Solver…'
             : 'Spesifikasi berhasil dikunci dengan 3-hash SHA-256 dan siap masuk ke tahap MMVE & HiGHS.',
           confirmationReceipt: {
             confirmedBy: lockedHandoff.confirmed_by,
@@ -653,6 +662,7 @@ export function App() {
       psve_handoff: handoff,
       mmve_generation: solveResponse?.generation,
       solver_and_verification: solveResponse?.solve,
+      proof_summary: solveResponse?.proof_summary,
     };
     const blob = new Blob([JSON.stringify(cert, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -688,6 +698,7 @@ export function App() {
       <main id="main-content" className="main-container">
         {activeTab === 'workbench' && (
           <WorkbenchView
+            apiConfig={apiConfig}
             promptMode={promptMode}
             onChangePromptMode={setPromptMode}
             messages={messages}
