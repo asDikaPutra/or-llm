@@ -2,10 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import {
   CheckCircle2,
   Compass,
-  Download,
   Edit3,
-  FileSearch,
-  Lock,
   Play,
   RotateCcw,
   Send,
@@ -23,6 +20,7 @@ import type {
 } from '../types/mmve';
 import type { ApiClientConfig } from '../services/apiClient';
 import { InlineConfirmationCard } from './InlineConfirmationCard';
+import { PipelineMilestoneBar } from './PipelineMilestoneBar';
 import { SolutionProofCard } from './SolutionProofCard';
 
 interface PromptComposerPanelProps {
@@ -122,8 +120,23 @@ export function PromptComposerPanel({
   };
 
   return (
-    <div className="prompt-studio-grid">
-      {/* Left: Full Flowing Conversational Workspace */}
+    <div className="prompt-studio-stack">
+      {/* Top: Horizontal Color-Coded Verification Pipeline Milestone Bar */}
+      <PipelineMilestoneBar
+        psir={psir}
+        psveReport={psveReport}
+        handoff={handoff}
+        solveResponse={solveResponse}
+        busyStage={busyStage}
+        privacyEnabled={privacyEnabled}
+        onTogglePrivacy={onTogglePrivacy}
+        onRunGenerateAndSolve={onRunGenerateAndSolve}
+        onOpenPsveStudio={onOpenPsveStudio}
+        onOpenPrivacyTab={onOpenPrivacyTab}
+        onDownloadCertificate={onDownloadCertificate}
+      />
+
+      {/* Main: Full-Width Flowing Conversational Workspace */}
       <div className="chat-card" aria-label="Ruang percakapan verifikasi optimasi">
         <div className="chat-header">
           <div className="row-gap">
@@ -474,190 +487,6 @@ export function PromptComposerPanel({
           </div>
         </form>
       </div>
-
-      {/* Right: Compact Live Verification Pipeline Rail */}
-      <aside className="pipeline-rail" aria-label="Status pipeline verifikasi aktif">
-        <div className="surface-card stack-sm">
-          <div className="row-between">
-            <strong style={{ fontSize: '0.9rem', fontFamily: 'var(--font-display)' }}>
-              Status Pipeline Aktif
-            </strong>
-            <span className="chip chip-neutral mono">
-              {psir ? String(psir.problem_id ?? 'draft') : 'belum ada'}
-            </span>
-          </div>
-
-          <div className="rail-step-row">
-            <span>1. PSVE Spec (PSV-01..06)</span>
-            <span
-              className={`chip ${
-                psveReport?.gate.specification_validation === 'PASSED'
-                  ? 'chip-success'
-                  : psveReport?.gate.specification_validation === 'INCONCLUSIVE'
-                    ? 'chip-warning'
-                    : psveReport
-                      ? 'chip-error'
-                      : 'chip-neutral'
-              }`}
-            >
-              {psveReport?.gate.specification_validation ?? 'Menunggu'}
-            </span>
-          </div>
-
-          <div className="rail-step-row">
-            <span>2. Z3 Diagnostics (PSV-07)</span>
-            <span
-              className={`chip ${
-                psveReport?.diagnostics.feasibility === 'FEASIBLE'
-                  ? 'chip-success'
-                  : psveReport?.diagnostics.feasibility === 'INFEASIBLE'
-                    ? 'chip-error'
-                    : 'chip-neutral'
-              }`}
-            >
-              {psveReport?.diagnostics.feasibility ?? 'Menunggu'}
-            </span>
-          </div>
-
-          <div className="rail-step-row">
-            <span>3. Kunci 3-Hash (PSV-10)</span>
-            <span
-              className={`chip ${
-                isLocked
-                  ? 'chip-success'
-                  : psveReport?.gate.user_confirmation === 'INVALIDATED'
-                    ? 'chip-error'
-                    : psveReport
-                      ? 'chip-warning'
-                      : 'chip-neutral'
-              }`}
-            >
-              {psveReport?.gate.user_confirmation ?? 'Menunggu'}
-            </span>
-          </div>
-
-          <div className="rail-step-row">
-            <span>4. MMVE Formal (Z3)</span>
-            <span
-              className={`chip ${
-                solveResponse?.generation.status === 'VERIFIED' ? 'chip-success' : 'chip-neutral'
-              }`}
-            >
-              {solveResponse?.generation.status ?? 'Belum jalan'}
-            </span>
-          </div>
-
-          <div className="rail-step-row">
-            <span>5. HiGHS + Verifier</span>
-            <span
-              className={`chip ${
-                solveResponse?.solve?.solver_result?.status === 'OPTIMAL'
-                  ? 'chip-success'
-                  : solveResponse?.solve?.solver_result?.status === 'INFEASIBLE'
-                    ? 'chip-warning'
-                    : 'chip-neutral'
-              }`}
-            >
-              {solveResponse?.solve?.solver_result?.objective_value !== null &&
-              solveResponse?.solve?.solver_result?.objective_value !== undefined
-                ? solveResponse.solve.solver_result.objective_value.toLocaleString('id-ID')
-                : (solveResponse?.solve?.solver_result?.status ?? 'Terkunci')}
-            </span>
-          </div>
-
-          <div className="divider" style={{ marginBlock: '0.35rem' }} />
-
-          <label
-            style={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: '0.5rem',
-              fontSize: '0.78rem',
-              color: 'var(--md-on-surface-variant)',
-              cursor: 'pointer',
-            }}
-          >
-            <input
-              id="rail-privacy-toggle"
-              type="checkbox"
-              checked={privacyEnabled}
-              onChange={(e) => onTogglePrivacy(e.target.checked)}
-              style={{ marginBlockStart: 2 }}
-            />
-            <span>
-              <strong>Zero-Data-Exposure Privacy Proxy</strong> aktif saat generasi model MIR
-            </span>
-          </label>
-
-          <div className="stack-sm" style={{ gap: '0.45rem', marginBlockStart: '0.25rem' }}>
-            {isLocked && (
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                style={{ inlineSize: '100%' }}
-                disabled={Boolean(busyStage)}
-                onClick={onRunGenerateAndSolve}
-              >
-                <Play size={14} aria-hidden="true" />
-                <span>{solveResponse ? 'Jalankan Ulang MMVE & HiGHS' : 'Jalankan MMVE & HiGHS'}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              className="btn btn-outlined btn-sm"
-              style={{ inlineSize: '100%' }}
-              disabled={!psveReport}
-              onClick={onOpenPsveStudio}
-            >
-              <FileSearch size={14} aria-hidden="true" />
-              <span>Inspeksi Span di PSVE Studio</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-outlined btn-sm"
-              style={{ inlineSize: '100%' }}
-              disabled={!psir}
-              onClick={onOpenPrivacyTab}
-            >
-              <Lock size={14} aria-hidden="true" />
-              <span>Audit Wire Privacy Proxy</span>
-            </button>
-            {solveResponse?.solve && (
-              <button
-                type="button"
-                className="btn btn-tonal btn-sm"
-                style={{ inlineSize: '100%' }}
-                onClick={onDownloadCertificate}
-              >
-                <Download size={14} aria-hidden="true" />
-                <span>Unduh Sertifikat JSON</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="surface-card stack-sm" style={{ paddingBlock: '0.9rem', paddingInline: '1.05rem' }}>
-          <strong style={{ fontSize: '0.825rem' }}>Alur Verifikasi Fail-Closed</strong>
-          <ul
-            style={{
-              margin: 0,
-              paddingInlineStart: '1.1rem',
-              fontSize: '0.77rem',
-              color: 'var(--md-on-surface-variant)',
-            }}
-          >
-            <li>
-              <strong>PSVE:</strong> validasi keterlacakan teks, angka, satuan &amp; Z3 sebelum dikunci.
-            </li>
-            <li>
-              <strong>MMVE (Z3):</strong> bukti ekuivalensi formal model MIR terhadap PSIR terkunci.
-            </li>
-            <li>
-              <strong>HiGHS Verifier:</strong> verifikasi independen terhadap solusi optimal.
-            </li>
-          </ul>
-        </div>
-      </aside>
     </div>
   );
 }
